@@ -9,7 +9,7 @@
  * render içinde ASLA yaratılmaz.
  */
 
-import { kurustanSayiya, type Kurus } from "./para";
+import { type Kurus, kurustanSayiya } from "./para";
 
 const paraFmt = new Intl.NumberFormat("tr-TR", {
   style: "currency",

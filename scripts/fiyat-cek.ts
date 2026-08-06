@@ -8,8 +8,8 @@
  *  4. Bir kaynak düşerse diğerleri devam eder, hata bildirilir
  */
 
-import { supabaseAdmin } from "./_lib/supabase-admin";
 import { tcmbGunlukKurlar } from "./_lib/saglayici-tcmb";
+import { supabaseAdmin } from "./_lib/supabase-admin";
 
 const gorev = process.argv.find((a) => a.startsWith("--gorev="))?.split("=")[1] ?? "hepsi";
 

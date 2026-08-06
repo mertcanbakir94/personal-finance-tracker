@@ -11,7 +11,7 @@
 export type KurKaydi = {
   kaynak_pb: string;
   hedef_pb: "TRY";
-  price_date: string;   // YYYY-MM-DD
+  price_date: string; // YYYY-MM-DD
   kur: number;
   kaynak: "tcmb";
 };

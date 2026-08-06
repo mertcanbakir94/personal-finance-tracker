@@ -59,7 +59,5 @@ export function bolustur(toplam: Kurus, adet: number): Kurus[] {
   const artik = toplam - taban * n;
   const isaret = artik >= 0n ? 1n : -1n;
   const mutlakArtik = artik < 0n ? -artik : artik;
-  return Array.from({ length: adet }, (_, i) =>
-    BigInt(i) < mutlakArtik ? taban + isaret : taban,
-  );
+  return Array.from({ length: adet }, (_, i) => (BigInt(i) < mutlakArtik ? taban + isaret : taban));
 }
