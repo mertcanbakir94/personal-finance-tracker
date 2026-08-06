@@ -1,0 +1,29 @@
+name: Haftalık yedek
+
+# Supabase Free'de OTOMATİK YEDEK YOK. Bu job olmadan yanlış bir DELETE
+# geri alınamaz. En kötü senaryo 7 günlük kayıp.
+on:
+  schedule:
+    - cron: "0 3 * * 0"       # Paz 06:00 TSİ
+  workflow_dispatch:
+
+jobs:
+  yedek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+
+      - name: pg_dump
+        run: |
+          mkdir -p yedek
+          supabase db dump --db-url "${{ secrets.SUPABASE_DB_URL }}" \
+            --data-only -f "yedek/$(date +%Y-%m-%d)-veri.sql"
+
+      - name: Yedek repo'suna gönder
+        uses: actions/upload-artifact@v4
+        with:
+          name: yedek-${{ github.run_number }}
+          path: yedek/
+          retention-days: 90

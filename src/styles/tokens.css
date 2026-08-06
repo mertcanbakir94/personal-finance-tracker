@@ -1,0 +1,118 @@
+/* ══════════════════════════════════════════════════════════════
+   Apple iOS 27 tasarım token'ları
+   Kaynak: Apple iOS & iPadOS 27 Figma UI Kit (variable tanımları)
+   Detay: ../../02-tasarim/tokenlar/tasarim-sistemi.md
+   ══════════════════════════════════════════════════════════════ */
+
+@theme {
+  /* ── Tipografi (iOS type scale, HIG typography.json) ── */
+  --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-large-title: 2.125rem;                  /* 34 */
+  --text-large-title--line-height: 2.5625rem;    /* 41 */
+  --text-large-title--letter-spacing: 0.0118em;  /* +0.4pt — POZİTİF */
+  --text-large-title--font-weight: 700;
+
+  --text-title-1: 1.75rem;   --text-title-1--line-height: 2.125rem;
+  --text-title-2: 1.375rem;  --text-title-2--line-height: 1.75rem;
+  --text-title-3: 1.25rem;   --text-title-3--line-height: 1.5625rem;
+
+  --text-headline: 1.0625rem;                    /* 17 */
+  --text-headline--line-height: 1.375rem;        /* 22 */
+  --text-headline--letter-spacing: -0.0253em;    /* −0.43pt */
+  --text-headline--font-weight: 590;             /* SF Pro Semibold */
+
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--letter-spacing: -0.0253em;
+
+  --text-callout: 1rem;       --text-callout--line-height: 1.3125rem;
+
+  --text-subhead: 0.9375rem;  --text-subhead--line-height: 1.25rem;
+  --text-subhead--letter-spacing: -0.0153em;     /* −0.23pt */
+
+  --text-footnote: 0.8125rem;  --text-footnote--line-height: 1.125rem;
+  --text-caption-1: 0.75rem;   --text-caption-1--line-height: 1rem;
+  --text-caption-2: 0.6875rem; --text-caption-2--line-height: 0.8125rem;
+
+  /* ── Radius (iOS 26+ büyüdü) ── */
+  --radius-ios-sm: 8px;
+  --radius-ios-md: 12px;
+  --radius-ios-lg: 18px;   /* kart / inset grouped bölüm */
+  --radius-ios-xl: 28px;   /* sheet, tab bar kapsülü */
+
+  /* ── Layout (Apple Figma) ── */
+  --spacing-safe: 16px;    /* iPhone içerik kenar boşluğu */
+  --spacing-tap: 44px;     /* minimum dokunma hedefi */
+}
+
+/* ── Renk (light-dark(); Baseline: Chrome 123+, Safari 17.5+, FF 120+) ── */
+:root {
+  color-scheme: light dark;
+
+  /* Accents — ⚠️ Blue #0088FF, #007AFF DEĞİL (iOS 26'da değişti) */
+  --blue:   light-dark(#0088ff, #0a84ff);
+  --green:  light-dark(#34c759, #30d158);
+  --red:    light-dark(#ff3b30, #ff453a);
+  --orange: light-dark(#ff9500, #ff9f0a);
+  --yellow: light-dark(#ffcc00, #ffd60a);
+  --cyan:   light-dark(#00c0e8, #64d2ff);
+  --indigo: light-dark(#6155f5, #6e63f7);
+  --purple: light-dark(#af52de, #bf5af2);
+
+  /* Labels */
+  --label:   light-dark(#000000, #ffffff);
+  --label-2: light-dark(#3c3c4399, #ebebf599);
+  --label-3: light-dark(#3c3c434d, #ebebf54d);
+
+  /* Vibrant — Liquid Glass yüzeyler üstündeki içerik */
+  --label-vib:   light-dark(#1a1a1a, #f5f5f5);
+  --label-vib-2: light-dark(#727272, #999999);
+
+  /* Backgrounds — grouped inversiyonu: light'ta kart AÇIK, dark'ta KOYU */
+  --bg:         light-dark(#ffffff, #000000);
+  --bg-grouped: light-dark(#f2f2f7, #000000);
+  --bg-card:    light-dark(#ffffff, #1c1c1e);
+
+  /* Fills & separators */
+  --fill-2:      light-dark(#78788029, #78788052);
+  --fill-3:      light-dark(#7676801f, #7676803d);
+  --separator:   light-dark(#c6c6c8, #38383a);
+  --separator-v: light-dark(#e6e6e6, #2c2c2e);
+
+  /* Grafik paleti — anlam taşır, dekoratif değil */
+  --chart-tl:    var(--blue);
+  --chart-altin: var(--yellow);
+  --chart-poz:   var(--green);
+  --chart-neg:   var(--red);
+  --chart-fon:   var(--purple);
+  --chart-hisse: var(--indigo);
+  --chart-kur:   var(--cyan);
+}
+
+/* ── Liquid Glass (Apple Figma: Frost 6 · Opacity 25 · Light Angle 0) ── */
+@utility glass {
+  background: light-dark(rgb(255 255 255 / 0.7), rgb(30 30 30 / 0.7));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
+  box-shadow:
+    inset 0 0.5px 0 0 rgb(255 255 255 / 0.55),
+    0 1px 24px rgb(0 0 0 / 0.16);
+}
+
+/* Medium glass — sheet/modal (Frost 16) */
+@utility glass-medium {
+  background: light-dark(rgb(255 255 255 / 0.82), rgb(30 30 30 / 0.82));
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+}
+
+/* Scroll edge effect (Apple Figma: Blur Radius 10) */
+@utility scroll-edge {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+}

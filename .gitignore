@@ -1,0 +1,31 @@
+# Next / build
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Bağımlılıklar
+/node_modules
+
+# Env — HİÇBİRİ COMMIT EDİLMEZ
+.env
+.env*.local
+.env.production
+
+# Supabase yerel
+/supabase/.branches
+/supabase/.temp
+
+# Vercel
+.vercel
+
+# OS / editör
+.DS_Store
+*.pem
+npm-debug.log*
+
+# ⚠️ Finansal veri asla girmez
+/veri/
+*.csv
+*.pdf
+!public/**/*.pdf

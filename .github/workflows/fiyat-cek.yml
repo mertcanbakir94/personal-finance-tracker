@@ -1,0 +1,53 @@
+name: Fiyat çek
+
+# ⚠️ Türkiye kalıcı UTC+3, yaz saati YOK. TSİ = UTC + 3.
+# ⚠️ Saat başına (:00) kurma — GitHub Actions zamanlayıcısı orada tıkanıyor,
+#    ölçümlerde yoğun günlerde 30+ dk kayma görülüyor.
+# ⚠️ GitHub kaçırdığı çalışmayı TEKRAR DENEMEZ — script idempotent olmalı
+#    ve her çalışmada son 30 günün eksiklerini doldurmalı.
+on:
+  schedule:
+    - cron: "30 16 * * 1-5"   # 19:30 TSİ — BIST kapanışı + TCMB kuru + altın → T
+    - cron: "7 8 * * 1-5"     # 11:07 TSİ — TEFAS fon NAV'ları        → T−1 ⚠️
+    - cron: "0 9 * * 6"       # Cts 12:00 TSİ — hafta sonu snapshot (bayat_mi=true)
+  workflow_dispatch:
+    inputs:
+      gorev:
+        description: "Hangi görev"
+        required: false
+        default: "hepsi"
+        type: choice
+        options: [hepsi, piyasa, tefas, haftasonu]
+
+concurrency:
+  group: fiyat-cek
+  cancel-in-progress: false
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+
+      - name: Görevi belirle
+        id: gorev
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ad=${{ inputs.gorev }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "7 8 * * 1-5" ]; then
+            echo "ad=tefas" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 9 * * 6" ]; then
+            echo "ad=haftasonu" >> "$GITHUB_OUTPUT"
+          else
+            echo "ad=piyasa" >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: npm run fiyat:cek -- --gorev=${{ steps.gorev.outputs.ad }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
