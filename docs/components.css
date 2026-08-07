@@ -222,7 +222,9 @@ body {
   opacity: 0.75;
 }
 
-.icerik {
+/* ⚠️ `.icerik` DEĞİL: o ad ListeSatir'ın iç sarmalayıcısına ait ve çakışırsa
+   dokümanın sütun dolgusu her liste satırına biner. */
+.sayfa-govde {
   min-width: 0;
   padding: 0 24px 120px;
 }
@@ -757,6 +759,11 @@ code {
 .satir-liste .alt {
   display: block;
   font-size: var(--text-footnote);
+  /* Satır yüksekliği de token'dan gelmeli: gövdeden miras kalan 22px, 13px
+     yazıyla birleşince alt başlıklı satırı 67px'e şişiriyordu (hedef 58–60).
+     Uygulamada Tailwind'in `text-footnote` sınıfı ikisini birlikte verdiği
+     için bu sapma yalnızca doküman kopyasındaydı. */
+  line-height: var(--lh-footnote);
   color: var(--label-2);
 }
 .satir-liste .sag {
