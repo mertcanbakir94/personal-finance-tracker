@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ikon } from "@/components/ikon";
+import { Ikon, type IkonAdi } from "@/components/ikon";
 import { sinif } from "@/lib/sinif";
 
 /** `profiller` tablosunun sidebar'a yansıyan alanları. */
@@ -17,14 +17,30 @@ interface SidebarProps {
   kapali: boolean;
   kapaliDegistir: (kapali: boolean) => void;
   kullanici: Kullanici;
+  cikisYap: () => void;
 }
 
-const SEKMELER = [
-  { href: "/", etiket: "Özet", ikon: "home" },
-  { href: "/portfoy", etiket: "Portföy", ikon: "chart-pie" },
-  { href: "/butce", etiket: "Bütçe", ikon: "wallet" },
-  { href: "/ayarlar", etiket: "Ayarlar", ikon: "settings" },
-] as const;
+/**
+ * Satır ikonu, macOS Ayarlar'daki gibi renkli yuvarlak kare bir tile içinde.
+ *
+ * Renkler beyaz glifle en az 4,5:1 verecek şekilde seçildi — ham `--green`
+ * (#34C759) beyaz altında 2,22:1'de kalıyor, o yüzden yeşil tile
+ * `--green-metin`. Ölçümler docs/design-system.md §13.3 mantığıyla aynı.
+ *
+ * Buradaki renk dekoratif değil yön bulma amaçlı: daraltılmış rayda etiket
+ * görünmediği için ayırt edici tek işaret ikon ve rengi kalıyor.
+ */
+const SEKMELER: ReadonlyArray<{
+  href: string;
+  etiket: string;
+  ikon: IkonAdi;
+  tile: string;
+}> = [
+  { href: "/", etiket: "Özet", ikon: "home", tile: "var(--blue-aksiyon)" },
+  { href: "/portfoy", etiket: "Portföy", ikon: "chart-pie", tile: "var(--indigo)" },
+  { href: "/butce", etiket: "Bütçe", ikon: "wallet", tile: "var(--green-metin)" },
+  { href: "/ayarlar", etiket: "Ayarlar", ikon: "settings", tile: "#636366" },
+];
 
 /** "Mertcan Bakır" → "MB" · "mertcan" → "ME" */
 function basHarfler(ad: string): string {
@@ -34,21 +50,40 @@ function basHarfler(ad: string): string {
   return (ikinci ? ilk.charAt(0) + ikinci.charAt(0) : ilk.slice(0, 2)).toLocaleUpperCase("tr");
 }
 
+/** Satır ikonu kabı — 28'lik renkli yuvarlak kare, içinde 16px beyaz glif. */
+function Tile({ ikon, renk }: { ikon: IkonAdi; renk: string }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-7 shrink-0 place-items-center rounded-[7px] text-white"
+      style={{ background: renk }}
+    >
+      <Ikon ad={ikon} boy={16} />
+    </span>
+  );
+}
+
+const SATIR =
+  "flex min-h-11 items-center gap-3 rounded-ios-md px-2 text-[15px] tracking-[-0.0153em] " +
+  "transition-colors duration-[var(--sure-hizli)] " +
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]";
+
 /**
- * Masaüstü dashboard kabuğu — daraltılabilir sidebar. Mobilde TabBar devreye
- * girer; bu bileşen `md:` altında hiç görünmez.
+ * Masaüstü dashboard sidebar'ı — yüzen panel, daraltılabilir.
+ * Mobilde TabBar devreye girer; bu bileşen `md:` altında hiç görünmez.
  *
- * Ölçüler Apple'ın iOS 27 kitinden (Sidebars sayfası 507:26013): sidebar
- * genişliği 260, satır yüksekliği 44. Daraltılınca 72px'lik ikon rayına iner.
+ * Panel kenara yapışmaz: macOS Ayarlar'daki gibi her yönden içeri alınmış,
+ * yuvarlatılmış ve gölgeli bir yüzey. Zemin `--bg-card` çünkü dark mode'da
+ * sayfa zemini de `--bg` de siyah — kart yüzeyi olmadan panel kaybolurdu.
+ *
+ * Ölçüler Apple'ın iOS 27 kitinden (Sidebars 507:26013): genişlik 260,
+ * satır 44. Daraltılınca 72px'lik ikon rayına iner.
  *
  * ⚠️ Genişlik animasyonu, "yalnızca compositor dostu özellik" kuralına bilinçli
  * bir istisna: bir sidebar'ın daralması doğası gereği düzen değiştirir ve
- * kullanıcının açık isteğiyle, sayfada tek seferde olur.
- *
- * Daraltılmışken etiketler `sr-only` olur — görsel olarak gizlenir ama ekran
- * okuyucuda kalır; fare kullanıcısına `title` ipucu verilir.
+ * kullanıcının açık isteğiyle, tek seferde olur.
  */
-export function Sidebar({ kapali, kapaliDegistir, kullanici }: SidebarProps) {
+export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: SidebarProps) {
   const yol = usePathname();
   const gorunenAd = kullanici.ad?.trim() || kullanici.kullaniciAdi;
 
@@ -57,40 +92,62 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici }: SidebarProps) {
       id="yan-menu"
       aria-label="Masaüstü gezinme"
       className={sinif(
-        "fixed inset-y-0 left-0 z-40 hidden flex-col gap-1 border-r border-[var(--separator-v)] bg-[var(--bg)] p-3 md:flex",
+        "fixed inset-y-3 left-3 z-40 hidden flex-col gap-1 md:flex",
+        "rounded-ios-lg border border-[var(--separator-v)] bg-[var(--bg-card)] p-3",
+        "shadow-[0_4px_20px_rgb(0_0_0/0.08)]",
         "w-[var(--yan-genislik)] transition-[width] duration-[var(--sure-normal)] ease-ios",
       )}
     >
-      {/* ── Profil ── */}
-      <Link
-        href="/ayarlar"
-        title={kapali ? gorunenAd : undefined}
-        className={sinif(
-          "flex min-h-11 items-center gap-3 rounded-ios-md p-1.5 transition-colors duration-[var(--sure-hizli)]",
-          "hover:bg-[var(--hover-yuzey)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
-          kapali && "justify-center",
-        )}
-      >
-        <span
-          aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--fill-2)] text-[13px] font-[590] text-[var(--label)]"
+      {/* ── Profil + daralt ── */}
+      <div className={sinif("flex items-center gap-2", kapali && "flex-col")}>
+        <Link
+          href="/ayarlar"
+          title={kapali ? gorunenAd : undefined}
+          className={sinif(
+            "flex min-w-0 items-center gap-3 rounded-ios-md p-1 transition-colors duration-[var(--sure-hizli)]",
+            "hover:bg-[var(--hover-yuzey)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
+            kapali ? "flex-none" : "flex-1",
+          )}
         >
-          {basHarfler(gorunenAd)}
-        </span>
-        <span className={sinif("min-w-0 flex-1", kapali && "sr-only")}>
-          <span className="block truncate text-[15px] font-[590] tracking-[-0.0153em]">
-            {gorunenAd}
+          {/* Avatar, yanındaki iki satırla TAM aynı yükseklikte: 20 + 20 = 40 */}
+          <span
+            aria-hidden
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--fill-2)] text-[15px] font-[590] text-[var(--label)]"
+          >
+            {basHarfler(gorunenAd)}
           </span>
-          <span className="block truncate text-footnote text-[var(--label-2)]">
-            @{kullanici.kullaniciAdi}
-            {kullanici.rol === "admin" && " · Yönetici"}
+          <span className={sinif("min-w-0 flex-1", kapali && "sr-only")}>
+            <span className="block truncate text-[15px]/[20px] font-[590] tracking-[-0.0153em]">
+              {gorunenAd}
+            </span>
+            <span className="block truncate text-[13px]/[20px] text-[var(--label-2)]">
+              @{kullanici.kullaniciAdi}
+              {kullanici.rol === "admin" && " · Yönetici"}
+            </span>
           </span>
-        </span>
-      </Link>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => kapaliDegistir(!kapali)}
+          aria-expanded={!kapali}
+          aria-controls="yan-menu"
+          aria-label={kapali ? "Menüyü genişlet" : "Menüyü daralt"}
+          title={kapali ? "Menüyü genişlet" : "Menüyü daralt"}
+          className={sinif(
+            "grid size-8 shrink-0 place-items-center rounded-ios-sm text-[var(--label-2)]",
+            "transition-colors duration-[var(--sure-hizli)]",
+            "hover:bg-[var(--hover-yuzey)] hover:text-[var(--label)]",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
+          )}
+        >
+          <Ikon ad={kapali ? "sidebar-flip" : "sidebar"} boy={18} />
+        </button>
+      </div>
 
       {/* ── Gezinme ── */}
       <nav aria-label="Ana gezinme" className="mt-2 flex flex-1 flex-col gap-0.5">
-        {SEKMELER.map(({ href, etiket, ikon }) => {
+        {SEKMELER.map(({ href, etiket, ikon, tile }) => {
           const aktif = href === "/" ? yol === "/" : yol.startsWith(href);
           return (
             <Link
@@ -99,53 +156,34 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici }: SidebarProps) {
               aria-current={aktif ? "page" : undefined}
               title={kapali ? etiket : undefined}
               className={sinif(
-                "flex min-h-11 items-center gap-3 rounded-ios-md px-3 text-[15px] tracking-[-0.0153em]",
-                "transition-colors duration-[var(--sure-hizli)]",
-                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
-                kapali && "justify-center px-0",
+                SATIR,
+                kapali && "justify-center",
                 aktif
                   ? "bg-[var(--fill-3)] font-[590] text-[var(--blue-metin)]"
                   : "text-[var(--label)] hover:bg-[var(--hover-yuzey)]",
               )}
             >
-              <Ikon ad={ikon} boy={20} />
+              <Tile ikon={ikon} renk={tile} />
               <span className={sinif(kapali && "sr-only")}>{etiket}</span>
             </Link>
           );
         })}
       </nav>
 
-      {/* ── Aksiyon ── */}
-      <Link
-        href="/islem/yeni"
-        title={kapali ? "İşlem ekle" : undefined}
-        className={sinif(
-          "flex min-h-11 items-center justify-center gap-2 rounded-ios-md bg-[var(--blue-aksiyon)] text-[15px] font-[590] text-white",
-          "transition-[background-color,transform] duration-[var(--sure-hizli)] ease-ios",
-          "hover:bg-[var(--blue-aksiyon-hover)] active:scale-[0.98]",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
-        )}
-      >
-        <Ikon ad="plus" boy={18} />
-        <span className={sinif(kapali && "sr-only")}>İşlem ekle</span>
-      </Link>
-
-      {/* ── Daralt / genişlet ── */}
+      {/* ── Çıkış — ikincil ve yıkıcı: dolgu yok, kırmızı metin ── */}
       <button
         type="button"
-        onClick={() => kapaliDegistir(!kapali)}
-        aria-expanded={!kapali}
-        aria-controls="yan-menu"
-        title={kapali ? "Menüyü genişlet" : "Menüyü daralt"}
+        onClick={cikisYap}
+        title={kapali ? "Çıkış yap" : undefined}
         className={sinif(
-          "flex min-h-11 items-center gap-3 rounded-ios-md px-3 text-[15px] text-[var(--label-2)]",
-          "transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-yuzey)] hover:text-[var(--label)]",
-          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
-          kapali && "justify-center px-0",
+          SATIR,
+          "w-full text-[var(--red-metin)]",
+          "hover:bg-[color-mix(in_srgb,var(--red)_12%,transparent)]",
+          kapali && "justify-center",
         )}
       >
-        <Ikon ad={kapali ? "sidebar-flip" : "sidebar"} boy={20} />
-        <span className={sinif(kapali && "sr-only")}>Menüyü daralt</span>
+        <Tile ikon="exit" renk="var(--red-aksiyon)" />
+        <span className={sinif(kapali && "sr-only")}>Çıkış yap</span>
       </button>
     </aside>
   );

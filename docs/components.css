@@ -1002,28 +1002,33 @@ code {
   white-space: nowrap;
 }
 
-/* Uygulama sidebar'ı — Apple iOS 27 kiti (Sidebars 507:26013):
-   genişlik 260, satır 44. Daraltılınca 72px'lik ikon rayı. */
+/* Uygulama sidebar'ı — macOS Ayarlar gibi YÜZEN panel.
+   Apple iOS 27 kiti (Sidebars 507:26013): genişlik 260, satır 44.
+   Daraltılınca 72px'lik ikon rayı. Zemin --bg-card çünkü dark mode'da hem
+   sayfa zemini hem --bg siyah; kart yüzeyi olmasa panel kaybolurdu. */
 .kenar {
   width: 260px;
   padding: 12px;
-  background: var(--bg);
-  border-right: 0.5px solid var(--separator-v);
-  border-radius: var(--radius-ios-md);
+  background: var(--bg-card);
+  border: 1px solid var(--separator-v);
+  border-radius: var(--radius-ios-lg);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 0.08);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.kenar--dar {
-  width: 72px;
-  align-items: stretch;
+.kenar-ust {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .kenar-profil {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 6px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px;
   border-radius: var(--radius-ios-md);
   text-decoration: none;
   color: var(--label);
@@ -1032,70 +1037,43 @@ code {
 .kenar-profil:hover {
   background: var(--hover-yuzey);
 }
+/* Avatar, yanındaki iki satırla TAM aynı yükseklikte: 20 + 20 = 40 */
 .kenar-avatar {
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   background: var(--fill-2);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 590;
   color: var(--label);
 }
 .kenar-ad {
   display: block;
   font-size: 15px;
+  line-height: 20px;
   font-weight: 590;
   letter-spacing: -0.0153em;
 }
 .kenar-alt {
   display: block;
-  font-size: var(--text-footnote);
-  line-height: var(--lh-footnote);
+  font-size: 13px;
+  line-height: 20px;
   color: var(--label-2);
 }
-.kenar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 8px;
-  flex: 1;
-}
-.kenar a.satir {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--radius-ios-md);
-  text-decoration: none;
-  color: var(--label);
-  font-size: 15px;
-  letter-spacing: -0.0153em;
-  transition: background-color var(--sure-hizli);
-}
-.kenar a.satir:hover:not([aria-current]) {
-  background: var(--hover-yuzey);
-}
-.kenar a.satir[aria-current] {
-  background: var(--fill-3);
-  color: var(--blue-metin);
-  font-weight: 590;
-}
+/* Daralt — yalnızca ikon, yukarıda */
 .kenar-daralt {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border: 0;
   background: none;
   cursor: pointer;
-  border-radius: var(--radius-ios-md);
-  font-family: inherit;
-  font-size: 15px;
+  border-radius: var(--radius-ios-sm);
   color: var(--label-2);
   transition:
     background-color var(--sure-hizli),
@@ -1105,12 +1083,69 @@ code {
   background: var(--hover-yuzey);
   color: var(--label);
 }
-
-/* Değiştirici kurallar temel kurallardan SONRA gelmeli — yoksa
-   azalan-özgüllük uyarısı çıkar ve sıra kafa karıştırır. */
-.kenar--dar a.satir,
-.kenar--dar .kenar-profil,
-.kenar--dar .kenar-daralt {
+.kenar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  flex: 1;
+}
+/* Satır ikonu renkli yuvarlak kare tile içinde — macOS Ayarlar deseni.
+   Renkler beyaz glifle en az 4,5:1 verir; ham --green 2,22'de kaldığı için
+   yeşil tile --green-metin kullanır. */
+.kenar-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #fff;
+}
+.kenar .satir {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-ios-md);
+  text-decoration: none;
+  color: var(--label);
+  font-size: 15px;
+  letter-spacing: -0.0153em;
+  transition: background-color var(--sure-hizli);
+}
+.kenar .satir:hover:not([aria-current]) {
+  background: var(--hover-yuzey);
+}
+.kenar .satir[aria-current] {
+  background: var(--fill-3);
+  color: var(--blue-metin);
+  font-weight: 590;
+}
+/* Çıkış — ikincil ve yıkıcı: dolgu yok, kırmızı metin */
+.kenar .satir--cikis {
+  color: var(--red-metin);
+}
+.kenar .satir--cikis:hover {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.kenar--dar {
+  width: 72px;
+}
+.kenar--dar .kenar-ust {
+  flex-direction: column;
+}
+.kenar--dar .kenar-profil {
+  flex: none;
+  justify-content: center;
+}
+.kenar--dar .satir {
   justify-content: center;
   padding-inline: 0;
 }
