@@ -8,23 +8,20 @@ interface GirdiProps extends InputHTMLAttributes<HTMLInputElement> {
 
 /**
  * Girdi gövdesinin ortak sınıfları — `SifreGirdi` gibi varyantlar bunu paylaşır
- * ki iki platform geometrisi tek yerde dursun.
+ * ki geometri tek yerde dursun.
  */
 export const GIRDI_SINIF = [
   "block w-full text-[var(--label)] placeholder:text-[var(--label-3)]",
   "h-11 rounded-ios-md bg-[var(--fill-3)] px-4 text-[17px]",
-  "md:h-mac-control md:rounded-mac md:border md:border-[var(--separator)] md:bg-transparent md:px-2 md:text-mac-body",
-  // Mobilde dolgu koyulaşır, masaüstünde macOS gibi kontur belirginleşir
-  "transition-[background-color,border-color] duration-[var(--sure-hizli)]",
-  "hover:bg-[var(--hover-guclu)] md:hover:bg-transparent md:hover:border-[var(--label-3)]",
+  "transition-[background-color] duration-[var(--sure-hizli)]",
+  "hover:bg-[var(--hover-guclu)]",
   "focus-visible:outline-2 focus-visible:outline-[var(--blue)]",
 ].join(" ");
 
 /**
  * Form girdisi.
- * Mobil: iOS — 44px, min 16px font (altında iOS Safari otomatik zoom yapar).
- * Masaüstü: macOS field — Figma birinci el: yükseklik 24, inset 8, radius 6,
- * font 13; dolgu yerine separator konturu.
+ * 44px yükseklik, min 16px font — altında iOS Safari alana odaklanınca sayfayı
+ * otomatik yakınlaştırır. Ölçü her genişlikte aynı.
  */
 export function Girdi({ etiket, hata, id, className, ...rest }: GirdiProps) {
   const otoId = useId();
@@ -33,7 +30,7 @@ export function Girdi({ etiket, hata, id, className, ...rest }: GirdiProps) {
 
   return (
     <div className={className}>
-      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590] md:text-mac-body">
+      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590]">
         {etiket}
       </label>
       <input

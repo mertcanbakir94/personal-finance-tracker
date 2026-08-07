@@ -1,15 +1,15 @@
-# Design System — from Apple's iOS 27 & macOS 27 UI Kits
+# Design System — from Apple's iOS 27 UI Kit
 
 > **GitHub copy** — the canonical source is `02-tasarim/tokenlar/tasarim-sistemi.md`
 > (Turkish, in the project folder outside this repo). The two files are updated
 > together; this copy is the English version kept in the repo.
 
-**August 6, 2026** · Sources: Apple's official **iOS & iPadOS 27** and **macOS 27** Figma UI Kits + the Human Interface Guidelines.
+**August 6, 2026** · Sources: Apple's official **iOS & iPadOS 27** Figma UI Kit + the Human Interface Guidelines.
 This file is the single source for building the Figma library and for `src/styles/tokens.css`.
 
 > 👁 **Visual counterpart: [`components.html`](./components.html)** — every component
 > rendered with finance-tracker examples (net worth metric, account list, budget
-> progress, add-transaction sheet), in both themes and both densities. Open it
+> progress, add-transaction sheet), in both themes. Open it
 > directly in a browser; it is self-contained and needs no build step.
 
 > **Where these values came from:** the **variable definitions in Apple's Figma
@@ -226,8 +226,6 @@ iPhone and Mac render **real SF Pro** — no font files are distributed, so no l
 **What is `590`?** "Semibold" on SF Pro's variable weight axis — not the classic `600`. Inter also honors `font-weight: 590` (variable font).
 
 **The Display vs Text split no longer exists** — per the HIG: *"the system fonts support automatic adjustment of typographic designs to fit different sizes"* (dynamic optical sizing). Web equivalent: manually tighten tracking at large sizes.
-
-**macOS scale** (for the desktop sidebar): Large Title 26/32 · Title 1 22/26 · Title 2 17/22 · Title 3 15/20 · **Headline 13/16 Bold** · Body 13/16 · Callout 12/15 · Subheadline 11/14 · Footnote 10/13. Minimum 10pt.
 
 ### 2.3 Tailwind v4 tokens
 
@@ -754,89 +752,13 @@ branding. In dark mode the card is `--bg-card`, the background `--bg-grouped`
 
 ---
 
-## 12. macOS 27 layer — desktop (≥768px)
+## 12. Component inventory — code status (`src/components/ui/`)
 
-Added **August 7, 2026**. Values read first-hand from the **macOS 27 Figma UI
-Kit** variable definitions (`get_variable_defs`, Forms page / Form component).
-The iOS scale stays in effect on mobile; components drop to macOS density at
-the `md:` breakpoint.
-
-### 12.1 Control measurements (by Figma variable name, first-hand)
-
-| Variable | Value | Our translation |
-|---|---|---|
-| `Global/Font Size` | **13** | macOS body font (counterpart of iOS 17) |
-| `Global/Height` | **24** | Buttons, inputs, popups — regular size |
-| `Global/Radius` · `Button/Radius` | **6** | Control corner (counterpart of iOS 12) |
-| `Button/Padding - Horizontal` | **16** | Button horizontal padding |
-| `Toggle (Switch)/Track` | **36×16** | Counterpart of iOS 51×31 |
-| `Toggle (Switch)/Knob` | **21×13** | **Wide capsule** — not iOS's round knob |
-| `Checkboxes/Width` / `Radius` | **16** / **5.5** | |
-| `Radio Button/Width` / `Dot` | **16** / **4.8** | |
-| `Stepper/Width` / `Radius` | **20** / **6** | |
-| `Fields/Inset - Left/Right` | **8** | Input inner padding |
-| Forms row height | **42** | Counterpart of iOS 44 (from metadata) |
-
-### 12.1b 🔴 macOS has exactly ONE push-button height
-
-Verified **August 7, 2026** by reading Apple's macOS 27 kit directly (page
-`207:14487`, component set `Buttons`): the set has **no `Size` property at
-all**, and **all 72 variants measure 24pt** — horizontal padding 16, vertical
-padding 0, corner radius 6, label 13/16. The Text Fields page (`207:14500`)
-agrees: text field 24pt, inner input 20pt.
-
-The HIG article on Buttons publishes a size table for **visionOS only**; there
-is no macOS table, which is why the kit is the authoritative source here.
-
-Consequence for us: `Buton`'s three sizes differ **on mobile only**
-(32 / 44 / 50) and all collapse to **24** at `md:`. Inventing three desktop
-heights would contradict Apple. If a desktop screen needs more presence, that
-comes from width and placement, not height.
-
-**Icon size is the button's job, not the caller's.** An 18px icon inside a
-24pt macOS button is taller than the label's own 16px line box and makes the
-control look stuffed — this was the actual cause of the "heights look wrong"
-report, since the heights themselves already matched Apple. `Buton` therefore
-sizes its own icon: 18px on mobile, **14px** at `md:`.
-
-⚠️ **The macOS toggle's on state follows the system accent (blue) — green is
-iOS-only.** (Verified against the macOS kit in an earlier session; the wide
-capsule knob that magnifies to 73×46 while pressed comes from there too.)
-
-### 12.2 macOS Labels & Fills — alpha-based
-
-Unlike iOS, macOS labels are alpha black, not pure black:
-
-| Token | Light (first-hand) | Dark (HIG counterpart) |
-|---|---|---|
-| `Labels/Primary` | `#000000D9` (85%) | `#FFFFFFD9` |
-| `Labels/Secondary` | `#00000080` (50%) | `#FFFFFF8C` (55%) |
-| `Labels/Tertiary` | `#00000040` (25%) | `#FFFFFF40` |
-| `Labels/Quinary` | `#0000000D` (5%) | `#FFFFFF1A` |
-| `Fills - Opaque/Primary` | `#0000001A` (10%) | `#FFFFFF1A` |
-| `Fills - Opaque/Quaternary` | `#00000008` (3%) | `#FFFFFF0F` |
-| `Accents/Blue` | `#0088FF` | — same as iOS ✓ |
-
-### 12.3 Code counterpart — `src/styles/tokens.css`
-
-- Typography: `--text-mac-large-title` … `--text-mac-footnote` (§2.2 macOS scale)
-- Measures: `--spacing-mac-control` (24) · `--spacing-mac-row` (42) ·
-  `--spacing-mac-field-inset` (8) · `--radius-mac` (6)
-- Colors: `--label-mac`, `--label-mac-2`, `--label-mac-3`, `--label-mac-5`,
-  `--fill-mac`, `--fill-mac-4`, `--segment-secili`
-
-### 12.4 Platform-language rule
-
-| | Mobile (<768) — iOS | Desktop (≥768) — macOS |
-|---|---|---|
-| Navigation | Floating capsule tab bar (glass) | Sidebar 240px |
-| Body font | 17 / 22 | 13 / 16 |
-| List row | min 44 | min 42 |
-| Control size | 44–50, radius 12 | 24, radius 6 |
-| Toggle | 51×31, green | 36×16 wide-capsule knob, blue |
-| Touch/click target | 44×44 | pointer-precise — 24 is enough |
-
-### 12.5 Component inventory — code status (`src/components/ui/`)
+> A separate **macOS desktop density layer** (13pt type ramp, 24pt controls,
+> 42pt rows, `--text-mac-*` / `--radius-mac` tokens) was built on Aug 7 2026 and
+> **removed the same day** as unnecessary. The iOS scale now applies at every
+> width; `md:` is used only for *layout* — sidebar vs tab bar, sheet vs modal.
+> Recover it from git history if desktop ever needs its own density.
 
 Code identifiers and file names are Turkish by project convention (see
 `AGENTS.md`); this table maps them to the §10 inventory.
@@ -846,7 +768,7 @@ Code identifiers and file names are Turkish by project convention (see
 | Button | `buton.tsx` | filled/tinted/plain/destructive · sm/md/lg · dual density |
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
-| Input | `girdi.tsx` | iOS fill / macOS outline, min 16px mobile font |
+| Input | `girdi.tsx` | filled field, min 16px font (below that iOS auto-zooms) |
 | Toggle | `anahtar.tsx` | both platform geometries first-hand |
 | SegmentedControl | `segmentli-kontrol.tsx` | capsule, native radio semantics |
 | Badge | `rozet.tsx` | neutral/positive/negative/warning |
@@ -942,8 +864,6 @@ before measuring.
 
 ### 13.4 Remaining intentional trade-offs
 
-- Buttons `sm`/`md` collapse to 24px height on desktop (macOS-authentic);
-  pointer precision makes this acceptable — touch devices always get ≥44px.
 - Tertiary label is held to 3:1, not 4.5:1 — it is only ever placeholder and
   disabled text, which WCAG treats differently from body copy.
 - `prefers-reduced-motion` is globally enforced in `globals.css` and zeroes

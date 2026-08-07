@@ -24,7 +24,7 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
 
   return (
     <div className={className}>
-      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590] md:text-mac-body">
+      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590]">
         {etiket}
       </label>
 
@@ -36,7 +36,7 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
           aria-describedby={hata ? hataId : undefined}
           className={sinif(
             GIRDI_SINIF,
-            "pr-12 md:pr-8",
+            "pr-12",
             hata !== undefined && "outline-2 outline-[var(--red)]",
           )}
           {...rest}
@@ -46,7 +46,7 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
           onClick={() => setGorunur((g) => !g)}
           aria-label={gorunur ? "Şifreyi gizle" : "Şifreyi göster"}
           aria-pressed={gorunur}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-ios-md text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:text-[var(--label)] md:w-8"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-ios-md text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:text-[var(--label)]"
         >
           <Ikon ad={gorunur ? "eye-crossed" : "eye"} boy={18} />
         </button>

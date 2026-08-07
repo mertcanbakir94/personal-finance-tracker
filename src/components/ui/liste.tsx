@@ -40,8 +40,7 @@ interface ListeSatirProps {
 }
 
 /**
- * Liste satırı — mobilde iOS (min 44, dokunma hedefi), masaüstünde
- * macOS form yoğunluğu (satır 42 — Figma birinci el).
+ * Liste satırı — min 44 (HIG dokunma hedefi), her genişlikte aynı.
  *
  * Hover yalnızca gerçekten etkileşimli satırlarda açılır: statik bir bakiye
  * satırının fareyle vurgulanması yanlış bir tıklanabilirlik sinyali verir.
@@ -62,7 +61,6 @@ export function ListeSatir({
 
   const sinifi = sinif(
     "flex min-h-11 items-center gap-3 border-b-[0.5px] border-[var(--separator-v)] px-4 py-[11px] last:border-b-0",
-    "md:min-h-mac-row md:py-2",
     etkilesimli &&
       "cursor-pointer transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-yuzey)] active:bg-[var(--hover-guclu)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
     className,

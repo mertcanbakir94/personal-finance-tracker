@@ -83,21 +83,11 @@
   --lh-caption-1: 1rem;
   --text-caption-2: 0.6875rem;
   --lh-caption-2: 0.8125rem;
-  /* macOS ölçeği */
-  --text-mac-large-title: 1.625rem;
-  --lh-mac-large-title: 2rem;
-  --text-mac-body: 0.8125rem;
-  --lh-mac-body: 1rem;
-  --text-mac-callout: 0.75rem;
-  --lh-mac-callout: 0.9375rem;
 
   --radius-ios-sm: 8px;
   --radius-ios-md: 12px;
   --radius-ios-lg: 18px;
   --radius-ios-xl: 28px;
-  --radius-mac: 6px;
-  --mac-control: 24px;
-  --mac-row: 42px;
 
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
   --sure-hizli: 150ms;
@@ -406,8 +396,7 @@ code {
   font-size: 10px;
 }
 
-/* ══════════════ BİLEŞENLER ══════════════
-   `.yog-mac` = uygulamada `md:` breakpoint'inde devreye giren macOS yoğunluğu */
+/* ══════════════ BİLEŞENLER ══════════════ */
 
 /* Buton */
 .btn {
@@ -480,27 +469,10 @@ code {
 .btn--yikici:hover {
   background: var(--red-aksiyon-hover);
 }
-/* İkon ölçüsü butonun sorumluluğu: 24'lük macOS butonunda 18px ikon,
-   etiketin 16px satır kutusundan bile büyük kalıp kontrolü tıka basa
-   doldurur. Mobilde buton 44 olduğu için 18 rahat durur. */
+/* İkon ölçüsü butonun sorumluluğu, çağıranın değil. */
 .btn > .ikon {
   width: 18px;
   height: 18px;
-}
-/* macOS'ta Apple'ın TEK push button yüksekliği var: kitteki Buttons setinde
-   Size özelliği yok, 72 varyantın hepsi 24pt. Üç boy da buraya iner. */
-.yog-mac .btn,
-.yog-mac .btn--sm,
-.yog-mac .btn--lg {
-  height: var(--mac-control);
-  padding-inline: 16px;
-  border-radius: var(--radius-mac);
-  font-size: var(--text-mac-body);
-  line-height: var(--lh-mac-body);
-}
-.yog-mac .btn > .ikon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Girdi */
@@ -544,21 +516,6 @@ code {
 }
 .alan input[aria-invalid="true"] {
   outline: 2px solid var(--red);
-}
-.yog-mac .alan input {
-  height: var(--mac-control);
-  padding: 0 8px;
-  border-radius: var(--radius-mac);
-  background: transparent;
-  border: 1px solid var(--separator);
-  font-size: var(--text-mac-body);
-}
-.yog-mac .alan input:hover {
-  background: transparent;
-  border-color: var(--label-3);
-}
-.yog-mac .alan > .lbl {
-  font-size: var(--text-mac-body);
 }
 .sifre {
   position: relative;
@@ -624,21 +581,6 @@ code {
 .anahtar:has(:checked) i {
   transform: translateX(20px);
 }
-.yog-mac .anahtar {
-  width: 36px;
-  height: 16px;
-  padding: 1.5px;
-}
-.yog-mac .anahtar i {
-  width: 21px;
-  height: 13px;
-}
-.yog-mac .anahtar:has(:checked) {
-  background: var(--blue);
-}
-.yog-mac .anahtar:has(:checked) i {
-  transform: translateX(12px);
-}
 
 /* Segmentli kontrol — kayan gösterge */
 .segment {
@@ -693,12 +635,6 @@ code {
   opacity: 0;
   width: 0;
   height: 0;
-}
-.yog-mac .segment-kap {
-  height: var(--mac-control);
-}
-.yog-mac .segment label {
-  font-size: var(--text-mac-callout);
 }
 
 /* Rozet */
@@ -798,10 +734,6 @@ code {
   flex: none;
   color: var(--label-3);
 }
-.yog-mac .satir-liste {
-  min-height: var(--mac-row);
-  padding: 8px 16px;
-}
 .ikon-yuvarlak {
   flex: none;
   display: grid;
@@ -846,10 +778,6 @@ code {
 }
 .m-delta--flat {
   color: var(--label-2);
-}
-.yog-mac .metrik .m-deger {
-  font-size: var(--text-mac-large-title);
-  line-height: var(--lh-mac-large-title);
 }
 
 /* İlerleme */

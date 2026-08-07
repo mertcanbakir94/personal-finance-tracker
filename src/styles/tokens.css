@@ -54,39 +54,6 @@
   --spacing-safe: 16px; /* iPhone içerik kenar boşluğu */
   --spacing-tap: 44px; /* minimum dokunma hedefi */
 
-  /* ══ macOS 27 katmanı — masaüstü (≥768px) yoğunluğu ══
-     Kaynak: macOS 27 Figma UI Kit variable tanımları (birinci el)
-     + HIG macOS type scale. Mobilde iOS ölçeği geçerli kalır. */
-
-  /* Tipografi (HIG macOS scale — minimum 10pt) */
-  --text-mac-large-title: 1.625rem; /* 26 */
-  --text-mac-large-title--line-height: 2rem; /* 32 */
-  --text-mac-title-1: 1.375rem; /* 22 */
-  --text-mac-title-1--line-height: 1.625rem; /* 26 */
-  --text-mac-title-2: 1.0625rem; /* 17 */
-  --text-mac-title-2--line-height: 1.375rem; /* 22 */
-  --text-mac-title-3: 0.9375rem; /* 15 */
-  --text-mac-title-3--line-height: 1.25rem; /* 20 */
-  --text-mac-headline: 0.8125rem; /* 13 — Bold (700), iOS'un 590'ı değil */
-  --text-mac-headline--line-height: 1rem; /* 16 */
-  --text-mac-headline--font-weight: 700;
-  --text-mac-body: 0.8125rem; /* 13 — macOS varsayılan gövde */
-  --text-mac-body--line-height: 1rem; /* 16 */
-  --text-mac-callout: 0.75rem; /* 12/15 */
-  --text-mac-callout--line-height: 0.9375rem;
-  --text-mac-subhead: 0.6875rem; /* 11/14 */
-  --text-mac-subhead--line-height: 0.875rem;
-  --text-mac-footnote: 0.625rem; /* 10/13 */
-  --text-mac-footnote--line-height: 0.8125rem;
-
-  /* Kontrol ölçüleri (Figma variable adlarıyla, birinci el):
-     Global/Height 24 · Global/Radius 6 · Button/Padding-Horizontal 16
-     Fields/Inset 8 · Forms satır yüksekliği 42 */
-  --spacing-mac-control: 24px; /* buton, input, popup — regular boy */
-  --spacing-mac-row: 42px; /* form / liste satırı */
-  --spacing-mac-field-inset: 8px;
-  --radius-mac: 6px; /* buton, input, checkbox ~5.5→6 */
-
   /* ── Hareket ──
      iOS sheet eğrisi WWDC/HIG'den; `prefers-reduced-motion` sıfırlaması
      globals.css @layer base'te ve tüm süreleri ezer. */
@@ -188,13 +155,6 @@
   --glass-rim-ust: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.16));
   --glass-rim-alt: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
   --glass-rim-yan: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.09));
-
-  /* macOS'un kendi label/fill alfaları (Primary %85, Secondary %50 …) burada
-     BİLİNÇLİ OLARAK tanımlı değil: %50 secondary beyaz üstünde 3,98:1 verir,
-     yani AA'nın altında kalır. Proje iki platformda TEK label paleti kullanır
-     — `md:` breakpoint'inde yalnızca yoğunluk (ölçü, boşluk, radius) değişir,
-     renk değişmez. Apple'ın ham macOS değerleri referans olarak
-     docs/design-system.md §12.2'de duruyor. */
 
   /* Grafik paleti — anlam taşır, dekoratif değil */
   --chart-tl: var(--blue);

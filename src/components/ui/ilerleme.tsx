@@ -30,10 +30,7 @@ export function IlerlemeCubugu({ oran, hedefOran, etiket, className }: IlerlemeC
       aria-valuemax={100}
       aria-valuenow={Math.min(100, yuzdeGercek)}
       aria-valuetext={`%${yuzdeGercek}`}
-      className={sinif(
-        "relative h-1 overflow-hidden rounded-full bg-[var(--fill-3)] md:h-[3px]",
-        className,
-      )}
+      className={sinif("relative h-1 overflow-hidden rounded-full bg-[var(--fill-3)]", className)}
     >
       <div
         className="h-full rounded-full transition-[width]"

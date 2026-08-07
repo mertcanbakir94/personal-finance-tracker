@@ -29,7 +29,7 @@ export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps
   return (
     <div className={className}>
       <p className="text-subhead text-[var(--label-2)]">{etiket}</p>
-      <p className="num text-large-title md:text-mac-large-title">
+      <p className="num text-large-title">
         {tam}
         <span className="text-[0.6em] text-[var(--label-2)]">,{kalan}</span>
       </p>

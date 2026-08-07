@@ -10,8 +10,7 @@ const AD = "http://www.w3.org/2000/svg";
 
 /**
  * Uygulamadaki `Ikon` bileşeninin karşılığı.
- * Kanvas ikondan ikona değişir (Uicons 24, tab bar ikonları 28) ve bazı
- * ikonlar optik ölçek uyumlaması için bir `donusum` taşır.
+ * Kanvas ikondan ikona değişir: sette çoğu 24, bir kısmı 512 tabanlı.
  */
 function ikonYap(ad, boy = 20, etiket) {
   const ikon = IKONLAR[ad];
@@ -31,16 +30,10 @@ function ikonYap(ad, boy = 20, etiket) {
     svg.setAttribute("aria-hidden", "true");
   }
 
-  let hedef = svg;
-  if (ikon?.donusum) {
-    hedef = document.createElementNS(AD, "g");
-    hedef.setAttribute("transform", ikon.donusum);
-    svg.appendChild(hedef);
-  }
   for (const d of ikon?.yollar ?? []) {
     const p = document.createElementNS(AD, "path");
     p.setAttribute("d", d);
-    hedef.appendChild(p);
+    svg.appendChild(p);
   }
   return svg;
 }
@@ -73,13 +66,6 @@ document.getElementById("tema")?.addEventListener("click", () => {
   document.getElementById("tema-ad").textContent = { sistem: "Sistem", acik: "Açık", koyu: "Koyu" }[
     kok.dataset.tema
   ];
-});
-
-/* ── Yoğunluk: iOS ↔ macOS ── */
-document.getElementById("yogunluk")?.addEventListener("click", (e) => {
-  const acik = document.body.classList.toggle("yog-mac");
-  e.currentTarget.setAttribute("aria-pressed", String(acik));
-  document.getElementById("yogunluk-ad").textContent = acik ? "macOS" : "iOS";
 });
 
 /**

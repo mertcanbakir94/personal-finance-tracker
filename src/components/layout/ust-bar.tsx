@@ -63,7 +63,7 @@ export function UstBar({ baslik, sagAksiyon, buyukBaslik, className }: UstBarPro
         <BarBaslik
           aria-hidden={buyukBaslik || undefined}
           className={sinif(
-            "min-w-0 flex-1 truncate text-headline text-[var(--label-vib)] transition-opacity duration-[var(--sure-normal)] md:text-mac-headline",
+            "min-w-0 flex-1 truncate text-headline text-[var(--label-vib)] transition-opacity duration-[var(--sure-normal)]",
             buyukBaslik && !cokmus && "opacity-0",
           )}
         >
@@ -74,7 +74,7 @@ export function UstBar({ baslik, sagAksiyon, buyukBaslik, className }: UstBarPro
 
       {buyukBaslik && (
         <div className="px-4 pb-2">
-          <h1 className="text-large-title md:text-mac-large-title">{baslik}</h1>
+          <h1 className="text-large-title">{baslik}</h1>
           <div ref={nirengiRef} aria-hidden className="h-px" />
         </div>
       )}

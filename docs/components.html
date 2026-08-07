@@ -53,9 +53,6 @@
 
 <header class="ust">
   <h1>Bileşen Kütüphanesi</h1>
-  <button type="button" class="btn btn--sm btn--renkli" id="yogunluk" aria-pressed="false">
-    Yoğunluk: <span id="yogunluk-ad">iOS</span>
-  </button>
   <button type="button" class="btn btn--sm btn--renkli" id="tema">
     Tema: <span id="tema-ad">Sistem</span>
   </button>
@@ -63,11 +60,11 @@
 
 <p class="aciklama">
   <strong>Finans</strong> (finance.mertcanbakir.com) uygulamasının tasarım sistemi.
-  Değerler Apple'ın resmî <strong>iOS 27</strong> ve <strong>macOS 27</strong> Figma UI Kit'lerinden
+  Değerler Apple'ın resmî <strong>iOS 27</strong> Figma UI Kit'inden
   birinci el okundu. Kaynak: <code>src/styles/tokens.css</code>, <code>src/components/</code>;
   kural ve gerekçeler <code>docs/design-system.md</code>.
   Rakamlar <strong>örnektir</strong>, gerçek finansal veri değildir.
-  Üstteki iki düğme temayı ve platform yoğunluğunu değiştirir.
+  Üstteki düğme temayı değiştirir.
 </p>
 
 <!-- ─────────── TEMELLER ─────────── -->
@@ -132,7 +129,7 @@
 <section class="bolum" id="tipografi">
   <h2>Tipografi</h2>
   <p class="aciklama">
-    Mobilde iOS ölçeği (gövde 17/22), masaüstünde macOS ölçeği (gövde 13/16).
+    iOS ölçeği her genişlikte geçerli (gövde 17/22).
     Vurgulu ağırlık <strong>590</strong> — SF Pro'nun değişken ekseninde "Semibold", klasik 600 değil.
     Bölüm başlıkları <strong>BÜYÜK HARF DEĞİL</strong>: iOS 26'da ALL CAPS kaldırıldı.
   </p>
@@ -167,13 +164,13 @@
 
 <section class="bolum" id="olculer">
   <h2>Ölçüler</h2>
-  <p class="aciklama">4pt tabanlı boşluk ölçeği; radius iOS 26'da büyüdü. Masaüstünde kontroller macOS yoğunluğuna iner.</p>
+  <p class="aciklama">4pt tabanlı boşluk ölçeği; radius iOS 26'da büyüdü. Ölçüler her genişlikte aynı.</p>
   <div class="ornek">
     <div class="izgara">
-      <div><strong>Radius</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">sm 8 · md 12 · <strong>lg 18</strong> (kart) · xl 28 (sheet, tab bar) · macOS 6</span></div>
+      <div><strong>Radius</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">sm 8 · md 12 · <strong>lg 18</strong> (kart) · xl 28 (sheet, tab bar)</span></div>
       <div><strong>Boşluk</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">4pt tabanlı · varsayılan kenar 16 · kart içi 20 · bölüm arası 24</span></div>
       <div><strong>Dokunma hedefi</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Mobil min 44×44 · masaüstü 24 (işaretçi hassas)</span></div>
-      <div><strong>Satır yüksekliği</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">iOS 44 (alt başlıklı 58) · macOS 42</span></div>
+      <div><strong>Satır yüksekliği</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">min 44 (alt başlıklı 58)</span></div>
     </div>
   </div>
   <div class="ornek">
@@ -275,16 +272,6 @@
     Dört görünüm, üç boy. Hover'da hafif yükselir, basınca küçülür — ikisi de
     <code>transform</code>, yani layout'a dokunmaz.
   </p>
-  <div class="ipucu">
-    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
-    <div>
-      <strong>Boy yalnızca mobilde ayrışır.</strong> macOS'ta Apple'ın <em>tek</em> push button
-      yüksekliği vardır: macOS 27 kitindeki Buttons bileşen setinde <code>Size</code> diye bir
-      özellik yok ve <strong>72 varyantın hepsi 24pt</strong> (yatay dolgu 16, dikey dolgu 0,
-      radius 6, etiket 13/16). Bu yüzden sm/md/lg masaüstünde aynı 24'e iner — üç ayrı yükseklik
-      uydurmak Apple'a aykırı olurdu. Yoğunluk düğmesiyle farkı görebilirsin.
-    </div>
-  </div>
   <div class="ornek">
     <h3>Görünümler</h3>
     <div class="satir">
@@ -297,7 +284,7 @@
   </div>
   <div class="ornek">
     <h3>Boylar</h3>
-    <p class="not">Rakamlar <strong>mobil</strong> yükseklikleridir; macOS yoğunluğunda üçü de 24 olur.</p>
+    <p class="not">Üç boy da her genişlikte aynı kalır.</p>
     <div class="satir">
       <button type="button" class="btn btn--sm btn--dolgulu">sm — mobil 32</button>
       <button type="button" class="btn btn--dolgulu">md — mobil 44</button>
@@ -310,7 +297,7 @@
   <h2>Girdi &amp; Şifre</h2>
   <p class="aciklama">
     Mobilde font <strong>en az 16px</strong>: altında iOS Safari alana odaklanınca sayfayı otomatik
-    yakınlaştırır. Masaüstünde dolgu yerine kontur (macOS field dili) ve hover'da kontur belirginleşir.
+    yakınlaştırır. Hover'da dolgu koyulaşır.
     Hata mesajı <code>aria-describedby</code> ile alana bağlıdır.
   </p>
   <div class="ornek">
@@ -347,9 +334,7 @@
 <section class="bolum" id="kontrol">
   <h2>Anahtar &amp; Segmentli Kontrol</h2>
   <p class="aciklama">
-    Anahtar iki platformda farklı geometriye sahip: iOS'ta 51×31 yuvarlak knob ve <em>yeşil</em>
-    açık durum; macOS'ta 36×16 track ile 21×13 <em>geniş kapsül</em> knob ve <em>mavi</em> açık durum.
-    Yeşil iOS'a özgüdür. Yoğunluk düğmesiyle farkı görebilirsin.
+    Anahtar iOS geometrisindedir: 51×31 track, 27px yuvarlak knob, açık durum yeşil.
   </p>
   <div class="ornek">
     <h3>Ayarlar satırları</h3>

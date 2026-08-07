@@ -25,31 +25,17 @@ const GORUNUM: Record<ButonGorunum, string> = {
 };
 
 /*
- * Mobil: iOS boyları (HIG dokunma hedefi min 44 — sm yalnız ikincil,
- * yoğun bağlamlar için). Masaüstü: macOS yoğunluğu — Figma birinci el:
- * Global/Height 24 · Button/Padding-Horizontal 16 · Button/Radius 6.
- * sm ve md masaüstünde aynı yüksekliğe iner (macOS'ta tek regular boy var);
- * lg belirgin CTA olarak 32'ye iner.
- */
-/*
- * Boy YALNIZCA mobilde ayrışır. macOS'ta Apple'ın tek bir push button
- * yüksekliği var: macOS 27 kitindeki Buttons bileşen setinde Size diye bir
- * özellik yok ve 72 varyantın hepsi 24pt (yatay dolgu 16, dikey dolgu 0,
- * radius 6, etiket 13/16). Bu yüzden üçü de masaüstünde 24'e iner —
- * masaüstünde üç ayrı buton yüksekliği uydurmak Apple'a aykırı olurdu.
+ * iOS boyları her genişlikte geçerli (HIG dokunma hedefi min 44 — `sm`
+ * yalnızca ikincil, yoğun bağlamlar için). Masaüstünde ayrı bir yoğunluk yok.
  */
 const BOY: Record<ButonBoy, string> = {
-  sm: "h-8 rounded-ios-sm px-3 text-subhead md:h-mac-control md:rounded-mac md:px-4 md:text-mac-body",
-  md: "h-11 rounded-ios-md px-4 text-body md:h-mac-control md:rounded-mac md:px-4 md:text-mac-body",
-  lg: "h-[50px] rounded-ios-md px-5 text-body md:h-mac-control md:rounded-mac md:px-4 md:text-mac-body",
+  sm: "h-8 rounded-ios-sm px-3 text-subhead",
+  md: "h-11 rounded-ios-md px-4 text-body",
+  lg: "h-[50px] rounded-ios-md px-5 text-body",
 };
 
-/*
- * İkon ölçüsü butonun sorumluluğu, çağıranın değil: 24'lük bir macOS
- * butonunda 18px ikon, etiketin 16px satır kutusundan bile büyük kalıp
- * kontrolü tıka basa doldurur. Mobilde buton 44 olduğu için 18 rahat durur.
- */
-const IKON = "[&>svg]:size-[18px] md:[&>svg]:size-[14px]";
+/* İkon ölçüsü butonun sorumluluğu, çağıranın değil. */
+const IKON = "[&>svg]:size-[18px]";
 
 /** Apple buton — filled / tinted / plain / destructive. */
 export function Buton({
