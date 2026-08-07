@@ -1,0 +1,713 @@
+# Design System — from Apple's iOS 27 & macOS 27 UI Kits
+
+> **GitHub copy** — the canonical source is `02-tasarim/tokenlar/tasarim-sistemi.md`
+> (Turkish, in the project folder outside this repo). The two files are updated
+> together; this copy is the English version kept in the repo.
+
+**August 6, 2026** · Sources: Apple's official **iOS & iPadOS 27** and **macOS 27** Figma UI Kits + the Human Interface Guidelines.
+This file is the single source for building the Figma library and for `src/styles/tokens.css`.
+
+> **Where these values came from:** the **variable definitions in Apple's Figma
+> files were read directly** (`get_variable_defs`), and typography/component
+> rules were pulled from the HIG's own JSON data layer. These are first-hand
+> values — not guesses or community measurements.
+>
+> **Working method:** token values (color, typography, spacing, Liquid Glass
+> parameters) and the design language come from the kit; the Figma library is
+> built with these values **in our own file**. The app **does not bundle SF Pro
+> font files or SF Symbols SVGs** — it uses the `system-ui` chain (which renders
+> real SF Pro on iPhone/Mac) and Phosphor icons. Same visual result, no
+> redistributed assets.
+
+---
+
+## 0. 🔴 Corrections from earlier drafts
+
+Some values taken from community sources turned out to be **wrong.** Apple changed them in iOS 26/27:
+
+| What | Old (community) | **Actual (Apple Figma)** |
+|---|---|---|
+| System Blue | `#007AFF` | **`#0088FF`** |
+| System Indigo | `#5856D6` | **`#6155F5`** |
+| Cyan | (listed as teal `#5AC8FA`) | **`#00C0E8`** |
+| Letter-spacing unit | `em` | **points (pt)** |
+| Large Title tracking | `−0.031em` (negative) | **`+0.4pt` (POSITIVE)** |
+| Emphasized font weight | `600` | **`590`** |
+| Tab bar | Edge-to-edge bar | **Floating capsule** |
+| Section headers | `TEXT-TRANSFORM: UPPERCASE` | **Title-style — ALL CAPS removed in iOS 26** |
+| Sheet grabber | 36×5 | **58×4** |
+
+The last three are the most visible ones.
+
+---
+
+## 1. Color
+
+From the Apple Figma `Accents`, `Labels`, `Backgrounds`, `Fills`, and `Separators` collections.
+
+### 1.1 Accents
+
+| Token | Light | Used for |
+|---|---|---|
+| `Accents/Blue` | **`#0088FF`** | Primary action, active tab, links |
+| `Accents/Green` | `#34C759` | Positive change, income |
+| `Accents/Yellow` | `#FFCC00` | **Gold** |
+| `Accents/Cyan` | **`#00C0E8`** | FX effect |
+| `Accents/Indigo` | **`#6155F5`** | Stocks |
+
+⚠️ **`#34C759` green fails contrast on small text** (~2.22:1 on white; WCAG AA wants 4.5:1). Use `font-weight: 590+` on delta figures and never make color the only signal (§7.2).
+
+### 1.2 Labels / Backgrounds / Fills / Separators
+
+| Token | Light | Dark |
+|---|---|---|
+| `Labels/Primary` | `#000000` | `#FFFFFF` |
+| `Labels/Secondary` | `#3C3C4399` (60%) | `#EBEBF599` |
+| `Labels/Tertiary` | `#3C3C434D` (30%) | `#EBEBF54D` |
+| `Backgrounds/Primary` | `#FFFFFF` | `#000000` |
+| `Backgrounds (Grouped)/Primary` | `#F2F2F7` | `#000000` |
+| `Backgrounds (Grouped)/Secondary` | `#FFFFFF` | `#1C1C1E` |
+| `Fills/Secondary` | `#78788029` | — |
+| `Fills/Tertiary` | `#7676801F` | — |
+| `Fills/Quaternary` | `#74748014` | — |
+| `Separators/Opaque` | `#C6C6C8` | `#38383A` |
+| `Separators/Vibrant` | `#E6E6E6` | — |
+
+### 1.3 Vibrant variants (content on glass)
+
+Text/icons sitting on a Liquid Glass surface use the **vibrant** variant, not the normal label color:
+
+| Token | Light | Dark |
+|---|---|---|
+| `Labels - Vibrant/Primary` | `#1A1A1A` | `#F5F5F5` |
+| `Labels - Vibrant/Secondary` | `#727272` | `#999999` |
+| `Fills - Vibrant/Primary` | `#CCCCCC` | `#333333` |
+| `Fills - Vibrant/Tertiary` | `#EDEDED` | `#121212` |
+
+**Rule:** on glass surfaces (tab bar, toolbar, sheet header) use `Labels - Vibrant/*`; in the content area use `Labels/*`.
+
+### 1.4 CSS
+
+```css
+:root{
+  color-scheme: light dark;
+
+  /* Accents */
+  --blue:   light-dark(#0088FF, #0A84FF);
+  --green:  light-dark(#34C759, #30D158);
+  --yellow: light-dark(#FFCC00, #FFD60A);
+  --cyan:   light-dark(#00C0E8, #64D2FF);
+  --indigo: light-dark(#6155F5, #6E63F7);
+  --red:    light-dark(#FF3B30, #FF453A);
+  --orange: light-dark(#FF9500, #FF9F0A);
+
+  /* Labels */
+  --label:    light-dark(#000000, #FFFFFF);
+  --label-2:  light-dark(#3C3C4399, #EBEBF599);
+  --label-3:  light-dark(#3C3C434D, #EBEBF54D);
+
+  /* Vibrant — on glass */
+  --label-vib:   light-dark(#1A1A1A, #F5F5F5);
+  --label-vib-2: light-dark(#727272, #999999);
+
+  /* Backgrounds */
+  --bg:         light-dark(#FFFFFF, #000000);
+  --bg-grouped: light-dark(#F2F2F7, #000000);
+  --bg-card:    light-dark(#FFFFFF, #1C1C1E);
+
+  /* Fills & separators */
+  --fill-2:      light-dark(#78788029, #78788052);
+  --fill-3:      light-dark(#7676801F, #7676803D);
+  --separator:   light-dark(#C6C6C8, #38383A);
+  --separator-v: light-dark(#E6E6E6, #2C2C2E);
+}
+```
+
+### 1.5 🔴 Grouped-list inversion
+
+- **Light:** background is **gray** `#F2F2F7`, cards are **white** `#FFFFFF`
+- **Dark:** background is **black** `#000000`, cards are **`#1C1C1E`**
+
+This inversion is iOS's signature feel. Get it wrong and it immediately reads as "a website".
+
+### 1.6 Chart palette
+
+```css
+--chart-tl:    var(--blue);    /* TRY / cash */
+--chart-altin: var(--yellow);  /* gold */
+--chart-poz:   var(--green);   /* positive / real savings */
+--chart-fon:   #AF52DE;        /* funds */
+--chart-hisse: var(--indigo);  /* stocks */
+--chart-kur:   var(--cyan);    /* FX effect */
+--chart-neg:   var(--red);     /* negative / inflation erosion */
+```
+
+Rule: positive is always green, negative always red, gold always yellow — on every screen. At most 6 colors in a categorical series; if there is a 7th, fold it into "Other".
+
+---
+
+## 2. Typography
+
+### 2.1 Font stack
+
+```css
+--font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
+--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+```
+
+iPhone and Mac render **real SF Pro** — no font files are distributed, so no licensing issue. Other devices get Inter (~88% metric match to SF Pro, SIL OFL).
+
+⚠️ Add `font-synthesis-weight: none;` — the browser must not fake bold weights.
+
+### 2.2 Type scale — iOS (first-hand, HIG `typography.json`)
+
+| Style | Size | Leading | Regular | Emphasized | Tracking (Figma) |
+|---|---|---|---|---|---|
+| **Large Title** | 34 | 41 | 400 | **700** | **+0.4pt** |
+| **Title 1** | 28 | 34 | 400 | 700 | — |
+| **Title 2** | 22 | 28 | 400 | 700 | — |
+| **Title 3** | 20 | 25 | 400 | **590** | — |
+| **Headline** | 17 | 22 | **590** | 590 | **−0.43pt** |
+| **Body** | 17 | 22 | 400 | **590** | **−0.43pt** |
+| **Callout** | 16 | 21 | 400 | 590 | — |
+| **Subheadline** | 15 | 20 | 400 | 590 | **−0.23pt** |
+| **Footnote** | 13 | 18 | 400 | 590 | — |
+| **Caption 1** | 12 | 16 | 400 | 590 | — |
+| **Caption 2** | 11 | 13 | 400 | 590 | — |
+
+**Minimum size: 11pt.** Default body: 17pt.
+
+**What is `590`?** "Semibold" on SF Pro's variable weight axis — not the classic `600`. Inter also honors `font-weight: 590` (variable font).
+
+**The Display vs Text split no longer exists** — per the HIG: *"the system fonts support automatic adjustment of typographic designs to fit different sizes"* (dynamic optical sizing). Web equivalent: manually tighten tracking at large sizes.
+
+**macOS scale** (for the desktop sidebar): Large Title 26/32 · Title 1 22/26 · Title 2 17/22 · Title 3 15/20 · **Headline 13/16 Bold** · Body 13/16 · Callout 12/15 · Subheadline 11/14 · Footnote 10/13. Minimum 10pt.
+
+### 2.3 Tailwind v4 tokens
+
+```css
+@theme {
+  --text-large-title: 2.125rem;   /* 34 */
+  --text-large-title--line-height: 2.5625rem;   /* 41 */
+  --text-large-title--letter-spacing: 0.0118em; /* +0.4pt @34 → POSITIVE */
+  --text-large-title--font-weight: 700;
+
+  --text-title-1: 1.75rem;   --text-title-1--line-height: 2.125rem;
+  --text-title-2: 1.375rem;  --text-title-2--line-height: 1.75rem;
+  --text-title-3: 1.25rem;   --text-title-3--line-height: 1.5625rem;
+
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--letter-spacing: -0.0253em;   /* −0.43pt @17 */
+  --text-headline--font-weight: 590;
+
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--letter-spacing: -0.0253em;
+
+  --text-callout: 1rem;      --text-callout--line-height: 1.3125rem;
+
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-subhead--letter-spacing: -0.0153em;    /* −0.23pt @15 */
+
+  --text-footnote: 0.8125rem;  --text-footnote--line-height: 1.125rem;
+  --text-caption-1: 0.75rem;   --text-caption-1--line-height: 1rem;
+  --text-caption-2: 0.6875rem; --text-caption-2--line-height: 0.8125rem;
+}
+```
+
+### 2.4 🔴 Tabular figures — non-negotiable
+
+```css
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+```
+
+In proportional figures `1` is narrow and `0` is wide. Result: (a) table columns don't align, (b) **a live-updating number changes width on every tick and everything next to it jitters.** Apple never ships that.
+
+**Where:** prices, balances, percentages, dates/times, counters, tables, chart axes. **Where not:** regular body copy.
+
+### 2.5 HIG "don'ts"
+
+- ❌ *"In general, avoid light font weights"* — no Ultralight/Thin/Light
+- ❌ Don't mix too many typefaces
+- ❌ No aggressive truncation as fonts scale up
+
+---
+
+## 3. Liquid Glass
+
+Apple defines this in Figma as **numeric variables** — no guessing needed:
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `Liquid Glass/Light Angle` | **0** | Specular highlight angle |
+| `Liquid Glass/Refraction` | **70** | Refraction intensity |
+| `Liquid Glass/Frost - Regular` | **6** | Standard surface frost |
+| `Liquid Glass/Frost - Medium` | **16** | Sheet/modal frost |
+| `Liquid Glass/Depth - Regular` | **30** | Depth |
+| `Liquid Glass/Dispersion` | **20** | Color dispersion |
+| `Liquid Glass/Splay - Regular` | **20** | Edge splay |
+| `Liquid Glass/Opacity` | **25** | Material opacity |
+| `Scroll Edge Effect/Blur Radius` | **10** | Blur that appears when content scrolls under glass |
+
+### 3.1 Web equivalent
+
+```css
+/* Regular glass — tab bar, toolbar */
+.glass {
+  background: light-dark(rgb(255 255 255 / .70), rgb(30 30 30 / .70));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: .5px solid light-dark(rgb(255 255 255 / .30), rgb(255 255 255 / .12));
+  box-shadow:
+    inset 0 .5px 0 0 rgb(255 255 255 / .40),   /* specular rim, Light Angle 0 = from the top */
+    0 1px 24px rgb(0 0 0 / .14);
+}
+
+/* Medium glass — sheet, modal (Frost 16) */
+.glass--medium {
+  background: light-dark(rgb(255 255 255 / .82), rgb(30 30 30 / .82));
+  backdrop-filter: blur(40px) saturate(180%);
+}
+
+/* Scroll edge effect — when content slides under the glass */
+.scroll-edge {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+```
+
+### 3.2 HIG rule: where it's used
+
+**Only in the navigation and control layer** — tab bar, toolbar, sheet header, floating button. **Never in the content area.** This is Apple's own rule; the two-layer split is the whole logic of Liquid Glass.
+
+### 3.3 Realistic expectations
+
+True refraction (`Refraction: 70`) is possible on the web with SVG `feDisplacementMap` + `backdrop-filter` — **but only in Chromium.** Safari doesn't support it, so it won't work on iPhone. Don't attempt it.
+
+Good news: most of what sells Liquid Glass is **rim light + blur + saturate + layer hierarchy + motion** — all present in the CSS above.
+
+---
+
+## 4. Layout measurements (from Apple Figma)
+
+| Measure | Value |
+|---|---|
+| Status bar height | **62** |
+| Home indicator | **144 × 5** |
+| Sheet grabber | **58 × 4** |
+| Minimum touch target | **44 × 44** |
+| Content side margin (iPhone) | **16–20** |
+| List row — single line | **44** |
+| List row — with subtitle | **58–60** |
+| Inset grouped side inset | **16–20** |
+| Inset grouped corner radius (iOS 26+) | **16–18** |
+| Separator left inset | 16 (no icon) / icon width + gap |
+
+### 4.1 Spacing — 4pt base
+
+| Token | px | Usage |
+|---|---|---|
+| 1 | 4 | Icon-to-text gap |
+| 2 | 8 | Tight inner padding |
+| 3 | 12 | List row vertical |
+| **4** | **16** | **Default edge margin** |
+| 5 | 20 | Card inner padding |
+| 6 | 24 | Between sections |
+| 8 | 32 | Major section break |
+
+### 4.2 Radius
+
+| Token | px | Where |
+|---|---|---|
+| sm | 8 | Badges, tags |
+| md | 12 | Buttons, inputs |
+| **lg** | **18** | **Cards / inset grouped sections** (grew in iOS 26+) |
+| xl | 28 | Sheet top corners |
+| full | 9999 | **Tab bar capsule**, segmented control, avatars |
+
+**Concentric radius rule** (WWDC25 #356): for nested corners, `inner_radius = outer_radius − padding`. Apply it for cards inside cards, or the corners look "off".
+
+---
+
+## 5. 🔴 Tab bar — a floating capsule since iOS 26/27
+
+Verified against the example in Apple's Figma file: **the tab bar is no longer an edge-to-edge bar; it floats above the content as a capsule.** A separate, detached round button (search/action) sits to its right.
+
+HIG verbatim:
+> **Position:** *"Floats above content at bottom of screen"*
+> **Background:** *"Liquid Glass material allowing content to peek through"*
+> **Minimize Behavior:** *"Can minimize tab bar… when scrolling down."*
+
+```css
+.tabbar{
+  position: fixed; z-index: 100;
+  left: 21px; right: 21px;
+  bottom: calc(21px + env(safe-area-inset-bottom));
+  height: 56px;
+  border-radius: 28px;               /* capsule = height / 2 */
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+
+  background: light-dark(rgb(255 255 255 / .70), rgb(30 30 30 / .70));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: .5px solid rgb(255 255 255 / .30);
+  box-shadow: inset 0 .5px 0 0 rgb(255 255 255 / .40), 0 1px 24px rgb(0 0 0 / .14);
+}
+.tab{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; min-height:44px;
+  font-size:11px;                    /* Caption 2 */
+  color: var(--label-vib-2);
+}
+.tab[data-active] { color: var(--blue); }
+.tab svg { width:26px; height:26px; }
+```
+
+### 5.1 HIG "don'ts" — tab bar
+
+- ❌ *"Don't use tab bars for actions"* — actions go in a toolbar
+- ❌ *"Don't hide the tab bar"* (except modals)
+- ❌ *"Don't create overflow tabs"* — no "More" tab
+- ❌ *"Don't disable or hide tab bar buttons"* — if there's no content, **explain why**, don't disable the button
+- ✅ Labels are **required**; prefer single words
+- ✅ **5 or fewer** tabs
+
+⚠️ **Do NOT implement minimize-on-scroll here.** The HIG allows it, but losing navigation while scanning financial tables is costly. The capsule stays fixed.
+
+### 5.2 Our tab bar
+
+**4 tabs + a detached action button:** Overview · Portfolio · Budget · Settings, with a detached round **+** (add transaction) on the right.
+
+This satisfies the HIG's "don't use tab bars for actions" rule and follows the detached-button pattern in Apple's own example. The earlier "center + button" design violated the HIG.
+
+---
+
+## 6. Lists and cards
+
+### 6.1 🔴 Section headers are NO LONGER ALL CAPS
+
+Apple's `adopting-liquid-glass` document, verbatim:
+> *"Adopt **title-style capitalization** for section headers (**no ALL CAPS**). Use FormStyle/grouped for forms. **Larger row height and padding. Increased corner radius for sections.**"*
+
+```css
+.section-header{
+  font-size: var(--text-subhead);   /* 15 */
+  font-weight: 590;
+  color: var(--label);              /* used to be label-2 + uppercase */
+  /* text-transform: uppercase; ← DO NOT USE */
+  margin: 24px 4px 8px;
+}
+```
+
+### 6.2 Inset grouped — the modern default on iOS
+
+```css
+.list--inset{
+  background: var(--bg-grouped);
+  padding-inline: 16px;
+}
+.list__group{
+  background: var(--bg-card);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.list__row{
+  display:flex; align-items:center; gap:12px;
+  min-height:44px; padding:11px 16px;
+  border-bottom:.5px solid var(--separator-v);
+}
+.list__row:last-child{ border-bottom:none }
+```
+
+| Style | When |
+|---|---|
+| **Inset grouped** | Default. Account lists, settings, budget categories |
+| **Plain** | Homogeneous flowing lists — transaction history, search results |
+| **Grouped** | Sections that need header/footer explanations |
+
+---
+
+## 7. Presenting financial data
+
+The HIG has no "financial UI" section — but the Charts and Entering Data sections carry directly applicable rules (all first-hand).
+
+### 7.1 Rules
+
+| HIG rule (verbatim) | Our translation |
+|---|---|
+| *"The data itself should be most prominent; descriptions and axes provide context without competing with data."* | The big number dominates; labels and dates are secondary |
+| *"For bar charts: zero lower bound lets people visually compare relative heights. For other charts: a zero lower bound may obscure meaningful differences"* | **Bar charts start at 0, line charts don't** — never force the net-worth line to 0 |
+| *"Avoid relying solely on color to differentiate… Health uses red/black colors AND two different point shapes"* | **▲/▼ + sign are mandatory**; green/red alone is not enough |
+| *"Let people interact… but don't require interaction to reveal critical information"* | The headline number is always visible; scrubbing only reveals detail |
+| *"If you simply need to provide data… consider offering the data in a list or table that people can scroll, search, and sort."* | **Transaction history is a table, not a chart** |
+| *"For numeric data, use a number formatter…"* | `Intl.NumberFormat` is mandatory |
+
+### 7.2 Big number + delta pattern
+
+```html
+<div class="metric">
+  <p class="metric__label">Net Worth</p>
+  <p class="metric__value num">2,847,300<span class="metric__frac">.00 ₺</span></p>
+  <p class="metric__delta metric__delta--up">
+    <span aria-hidden="true">▲</span>
+    <span class="num">+312,400 ₺</span>
+    <span class="num">(+12.3%)</span>
+    <span class="sr-only">increase</span>
+  </p>
+</div>
+```
+
+```css
+.metric__label{ font-size:var(--text-subhead); color:var(--label-2) }
+.metric__value{
+  font-size:var(--text-large-title); font-weight:700;
+  line-height:1.206; letter-spacing:0.0118em;   /* Large Title +0.4pt */
+}
+.metric__frac{ font-size:.6em; color:var(--label-2) }  /* cents recede */
+.metric__delta{ font-size:var(--text-callout); font-weight:590 }
+.metric__delta--up{ color:var(--green) } .metric__delta--down{ color:var(--red) }
+```
+
+`font-weight: 590` is not just aesthetics — it pushes the `#34C759` green past its contrast threshold.
+
+(In the app itself, user-facing copy and number formatting are Turkish `tr-TR`; the English strings above are documentation examples.)
+
+---
+
+## 8. Motion
+
+| Effect | How | Bundle |
+|---|---|---|
+| Page/tab transitions | View Transitions API | 0 KB |
+| List add/remove | AutoAnimate | ~2 KB |
+| Sheet spring, number counter | Motion — only if needed | ~32 KB |
+
+iOS sheet curve: `cubic-bezier(0.32, 0.72, 0, 1)`
+
+Check `@media (prefers-reduced-motion: reduce)` for every animation.
+
+---
+
+## 9. Icons
+
+**Phosphor** primary, **Lucide** fallback. An open-license replacement for SF Symbols — the only large set with 6 weights and a `fill` variant, so the iOS tab-bar language (selected = filled, unselected = outline) reproduces exactly.
+
+```tsx
+import { House, ChartPieSlice, Wallet, Gear } from "@phosphor-icons/react";
+<House size={26} weight={active ? "fill" : "regular"} />
+```
+
+**26px, not 24** — closer to SF Symbols' optical size.
+
+---
+
+## 10. Component inventory
+
+Build in Figma in this order:
+
+| # | Component | Variants |
+|---|---|---|
+| 1 | Text | 11 styles (§2.2) |
+| 2 | Icon | regular / fill · 20/24/26 |
+| 3 | Button | filled / tinted / plain / destructive · sm/md/lg · min 44px |
+| 4 | Input | text / number / currency / date / **password** (show-hide icon) · **min 16px font** |
+| 5 | SegmentedControl | 2–4 segments |
+| 6 | Card | plain / inset grouped · radius 18 |
+| 7 | ListRow | 44 / 58 / with icon / with chevron |
+| 8 | StatTile | big number + delta (▲/▼ + sign) |
+| 9 | ChartCard | title + chart + `price_date` badge · fixed min-h |
+| 10 | ProgressBar | normal / warning / overrun + **pace line** |
+| 11 | Badge | neutral / positive / negative / warning |
+| 12 | **TabBar** | **floating capsule, 4 tabs + detached + button** |
+| 13 | NavBar | large title / inline · scroll edge effect |
+| 14 | Sheet | half / full · grabber 58×4 · radius 28 |
+| 15 | EmptyState | icon + title + description + CTA |
+
+### 10.1 Screens
+
+> **The single source for the route tree and drawing order:**
+> `03-urun/akislar/site-haritasi.md` — V0's 11 screens, the protection matrix,
+> page-vs-sheet decisions, and each screen's **four states** (empty · loading ·
+> error · full) live there. Flows: `03-urun/akislar/kullanici-akislari.md`
+>
+> The table below gives each screen's **layout language**, not the list.
+
+Each screen is drawn **mobile first (390×844), then desktop (1440)**:
+
+| Screen | Mobile | Desktop |
+|---|---|---|
+| **Sign-in** | Single centered card, **no** tab bar | Centered card, max 400px, **no** sidebar |
+| Overview | Vertical card flow, large title | 12-column grid, sidebar |
+| Portfolio | Position cards | Table + side panel |
+| Transactions | Day-grouped plain list → sheet | Data table + filters |
+| Budget | Category progress list | Grid + trend |
+| Add Transaction | Full-screen sheet | Modal |
+| Settings | Inset grouped | Sidebar + content |
+| **Users** (admin) | ListRow + add/edit via sheet | Table + side panel |
+
+### 10.2 Sign-in screen — rules
+
+Lives **outside** the app shell: no navigation, no tab bar, no sidebar.
+Don't show navigation to someone who isn't signed in.
+
+| Rule | Value | Why |
+|---|---|---|
+| Fields | **username** + password. That's it | E-mail is never collected — the client generates a synthetic address |
+| Input font | **min 16px** | Below that, iOS auto-zooms (§HIG) |
+| Touch target | min 44×44 | HIG |
+| `autocomplete` | `username` · `current-password` | Password managers expect these |
+| Error display | Single line **above** the form, `--red` | Don't put separate errors under each field — it reveals which one was wrong |
+| Button state | `disabled` when empty, spinner while submitting | Double-submit guard |
+| Autofocus | Username field on desktop | Not on mobile — the keyboard covers the screen |
+
+🔴 **Not present on this screen:** "Create account", "Forgot password",
+"Sign in with Google", "Remember me". None — not even as links. Rationale:
+`03-urun/akislar/giris-ve-kullanici-yonetimi.md` §1.
+
+A lock icon with the `--blue` accent above the card plus the app name is enough
+branding. In dark mode the card is `--bg-card`, the background `--bg-grouped`
+(§1.5 inversion).
+
+---
+
+## 11. Figma setup order
+
+1. New file → **Variables**
+2. `Color` collection, Light + Dark modes: every token in §1 (Accents, Labels, Vibrant, Backgrounds, Fills, Separators)
+3. `Number` collection: spacing §4.1, radius §4.2, layout measures §4
+4. **Text styles:** the 11 styles in §2.2
+5. **Effect styles:** the glass levels in §3.1
+6. Components in the §10 order
+7. Screens in the §10.1 order
+8. Export → `02-tasarim/ekranlar/`
+
+> Keep Apple's kit **open as a reference** — check it whenever a measurement or behavior needs verifying. Build the components in our own file.
+
+---
+
+## 12. macOS 27 layer — desktop (≥768px)
+
+Added **August 7, 2026**. Values read first-hand from the **macOS 27 Figma UI
+Kit** variable definitions (`get_variable_defs`, Forms page / Form component).
+The iOS scale stays in effect on mobile; components drop to macOS density at
+the `md:` breakpoint.
+
+### 12.1 Control measurements (by Figma variable name, first-hand)
+
+| Variable | Value | Our translation |
+|---|---|---|
+| `Global/Font Size` | **13** | macOS body font (counterpart of iOS 17) |
+| `Global/Height` | **24** | Buttons, inputs, popups — regular size |
+| `Global/Radius` · `Button/Radius` | **6** | Control corner (counterpart of iOS 12) |
+| `Button/Padding - Horizontal` | **16** | Button horizontal padding |
+| `Toggle (Switch)/Track` | **36×16** | Counterpart of iOS 51×31 |
+| `Toggle (Switch)/Knob` | **21×13** | **Wide capsule** — not iOS's round knob |
+| `Checkboxes/Width` / `Radius` | **16** / **5.5** | |
+| `Radio Button/Width` / `Dot` | **16** / **4.8** | |
+| `Stepper/Width` / `Radius` | **20** / **6** | |
+| `Fields/Inset - Left/Right` | **8** | Input inner padding |
+| Forms row height | **42** | Counterpart of iOS 44 (from metadata) |
+
+⚠️ **The macOS toggle's on state follows the system accent (blue) — green is
+iOS-only.** (Verified against the macOS kit in an earlier session; the wide
+capsule knob that magnifies to 73×46 while pressed comes from there too.)
+
+### 12.2 macOS Labels & Fills — alpha-based
+
+Unlike iOS, macOS labels are alpha black, not pure black:
+
+| Token | Light (first-hand) | Dark (HIG counterpart) |
+|---|---|---|
+| `Labels/Primary` | `#000000D9` (85%) | `#FFFFFFD9` |
+| `Labels/Secondary` | `#00000080` (50%) | `#FFFFFF8C` (55%) |
+| `Labels/Tertiary` | `#00000040` (25%) | `#FFFFFF40` |
+| `Labels/Quinary` | `#0000000D` (5%) | `#FFFFFF1A` |
+| `Fills - Opaque/Primary` | `#0000001A` (10%) | `#FFFFFF1A` |
+| `Fills - Opaque/Quaternary` | `#00000008` (3%) | `#FFFFFF0F` |
+| `Accents/Blue` | `#0088FF` | — same as iOS ✓ |
+
+### 12.3 Code counterpart — `src/styles/tokens.css`
+
+- Typography: `--text-mac-large-title` … `--text-mac-footnote` (§2.2 macOS scale)
+- Measures: `--spacing-mac-control` (24) · `--spacing-mac-row` (42) ·
+  `--spacing-mac-field-inset` (8) · `--radius-mac` (6)
+- Colors: `--label-mac`, `--label-mac-2`, `--label-mac-3`, `--label-mac-5`,
+  `--fill-mac`, `--fill-mac-4`, `--segment-secili`
+
+### 12.4 Platform-language rule
+
+| | Mobile (<768) — iOS | Desktop (≥768) — macOS |
+|---|---|---|
+| Navigation | Floating capsule tab bar (glass) | Sidebar 240px |
+| Body font | 17 / 22 | 13 / 16 |
+| List row | min 44 | min 42 |
+| Control size | 44–50, radius 12 | 24, radius 6 |
+| Toggle | 51×31, green | 36×16 wide-capsule knob, blue |
+| Touch/click target | 44×44 | pointer-precise — 24 is enough |
+
+### 12.5 Component inventory — code status (`src/components/ui/`)
+
+Code identifiers and file names are Turkish by project convention (see
+`AGENTS.md`); this table maps them to the §10 inventory.
+
+| Component (§10) | File | Notes |
+|---|---|---|
+| Button | `buton.tsx` | filled/tinted/plain/destructive · sm/md/lg · dual density |
+| Card | `kart.tsx` | radius 18, content layer (no glass) |
+| ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
+| Input | `girdi.tsx` | iOS fill / macOS outline, min 16px mobile font |
+| Toggle | `anahtar.tsx` | both platform geometries first-hand |
+| SegmentedControl | `segmentli-kontrol.tsx` | capsule, native radio semantics |
+| Badge | `rozet.tsx` | neutral/positive/negative/warning |
+| StatTile | `metrik.tsx` | §7.2 pattern, ▲/▼ + sr-only via `delta()` |
+| ProgressBar | `ilerleme.tsx` | warning ≥80%, overrun >100%, pace line |
+| EmptyState | `bos-durum.tsx` | calm tone |
+| TabBar | `../layout/tab-bar.tsx` | ✓ pre-existing |
+| Sidebar | `../layout/sidebar.tsx` | ✓ pre-existing |
+| NavBar / Sheet / ChartCard | — | arrive with screen production |
+
+Helper: `src/lib/sinif.ts` (dependency-free class joiner).
+
+---
+
+## 13. Web-app verification — finance.mertcanbakir.com
+
+Verified **August 7, 2026** against the production target (Next.js 16 static
+build on Vercel, custom domain `finance.mertcanbakir.com`).
+
+### 13.1 Build & budget
+
+| Check | Result |
+|---|---|
+| `next build` (Turbopack, production) | ✅ compiles, all routes prerender |
+| `tsc --noEmit` | ✅ clean |
+| Biome lint | ✅ clean (a11y rule drove SegmentedControl to native radios) |
+| CSS bundle (gzip) | **~5.7 KB** — budget is 30 KB |
+| Added JS dependencies | **0** — the whole system is CSS tokens + markup |
+
+### 13.2 Browser support of the CSS features used
+
+| Feature | Needed by | Support |
+|---|---|---|
+| `light-dark()` | every color token | Chrome 123+, Safari 17.5+, Firefox 120+ (Baseline 2024) |
+| `color-mix()` | tinted buttons, badges | Chrome 111+, Safari 16.2+, Firefox 113+ |
+| `backdrop-filter` (+ `-webkit-`) | Liquid Glass | all modern browsers; `-webkit-` prefix kept for older Safari |
+| `:has()` (`has-[:focus-visible]`) | segmented focus ring | Chrome 105+, Safari 15.4+, Firefox 121+ |
+| `font-variant-numeric` | tabular figures | universal |
+| `env(safe-area-inset-*)` | floating tab bar | iOS Safari (target device) |
+| variable `font-weight: 590` | emphasized text | SF Pro (system) and Inter are variable fonts |
+
+No feature below Baseline 2024 is load-bearing; the only progressive
+enhancement is glass blur (degrades to a translucent solid).
+
+### 13.3 Known accessibility trade-offs (intentional)
+
+- `#34C759` green fails 4.5:1 on white for small text → mitigated by weight
+  590+ and the ▲/▼ + sign + `sr-only` convention (§7.1); color is never the
+  only signal.
+- Buttons `sm`/`md` collapse to 24px height on desktop (macOS-authentic);
+  pointer precision makes this acceptable — touch devices always get ≥44px.
+- `prefers-reduced-motion` is globally enforced in `globals.css`.
