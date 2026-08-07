@@ -4,327 +4,86 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bileşen Kütüphanesi — Finans</title>
-<style>
-/* ══════════════════════════════════════════════════════════════
-   Token'lar — src/styles/tokens.css ile birebir aynı değerler.
-   Bu dosya bağımsız çalışsın diye kopyalandı; kaynak orası.
-   ══════════════════════════════════════════════════════════════ */
-:root {
-  color-scheme: light dark;
-
-  /* Sistem accent'leri — Apple'ın ham değerleri (ikon, kenarlık, grafik) */
-  --blue: light-dark(#0088ff, #0a84ff);
-  --green: light-dark(#34c759, #30d158);
-  --red: light-dark(#ff3b30, #ff453a);
-  --orange: light-dark(#ff9500, #ff9f0a);
-  --yellow: light-dark(#ffcc00, #ffd60a);
-  --cyan: light-dark(#00c0e8, #64d2ff);
-  --indigo: light-dark(#6155f5, #6e63f7);
-  --purple: light-dark(#af52de, #bf5af2);
-
-  /* Aksiyon ailesi — dolgu ve metin, WCAG AA */
-  --blue-aksiyon: light-dark(#0069d9, #0a6fe0);
-  --red-aksiyon: light-dark(#d93025, #d93025);
-  --blue-metin: light-dark(#0062cc, #0a84ff);
-  --green-metin: light-dark(#1e7a34, #30d158);
-  --red-metin: light-dark(#c9000f, #ff453a);
-  --orange-metin: light-dark(#9a5200, #ff9f0a);
-
-  /* Label'lar — alfalar erişilebilirlik için yükseltildi */
-  --label: light-dark(#000000, #ffffff);
-  --label-2: light-dark(#3c3c43bf, #ebebf599);
-  --label-3: light-dark(#3c3c439e, #ebebf580);
-  --label-vib: light-dark(#1a1a1a, #f5f5f5);
-  --label-vib-2: light-dark(#727272, #999999);
-
-  /* Zemin — grouped inversiyonu */
-  --bg: light-dark(#ffffff, #000000);
-  --bg-grouped: light-dark(#f2f2f7, #000000);
-  --bg-card: light-dark(#ffffff, #1c1c1e);
-
-  --fill-2: light-dark(#78788029, #78788052);
-  --fill-3: light-dark(#7676801f, #7676803d);
-  --separator: light-dark(#c6c6c8, #38383a);
-  --separator-v: light-dark(#e6e6e6, #2c2c2e);
-  --segment-secili: light-dark(#ffffff, #636366);
-
-  /* Tipografi — iOS ölçeği */
-  --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
-  --text-large-title: 2.125rem; --lh-large-title: 2.5625rem;
-  --text-title-2: 1.375rem;     --lh-title-2: 1.75rem;
-  --text-headline: 1.0625rem;   --lh-headline: 1.375rem;
-  --text-body: 1.0625rem;       --lh-body: 1.375rem;
-  --text-callout: 1rem;         --lh-callout: 1.3125rem;
-  --text-subhead: 0.9375rem;    --lh-subhead: 1.25rem;
-  --text-footnote: 0.8125rem;   --lh-footnote: 1.125rem;
-  --text-caption-1: 0.75rem;    --lh-caption-1: 1rem;
-  --text-caption-2: 0.6875rem;  --lh-caption-2: 0.8125rem;
-  /* macOS ölçeği */
-  --text-mac-large-title: 1.625rem; --lh-mac-large-title: 2rem;
-  --text-mac-body: 0.8125rem;       --lh-mac-body: 1rem;
-  --text-mac-callout: 0.75rem;      --lh-mac-callout: 0.9375rem;
-
-  --radius-ios-sm: 8px; --radius-ios-md: 12px; --radius-ios-lg: 18px; --radius-ios-xl: 28px;
-  --radius-mac: 6px;
-  --mac-control: 24px; --mac-row: 42px;
-
-  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
-  --sure-hizli: 150ms; --sure-normal: 250ms; --sure-sheet: 400ms;
-}
-html[data-tema="acik"] { color-scheme: light; }
-html[data-tema="koyu"] { color-scheme: dark; }
-
-/* ── Temel ── */
-*, *::before, *::after { box-sizing: border-box; }
-body {
-  margin: 0; background: var(--bg-grouped); color: var(--label);
-  font-family: var(--font-ui); font-size: var(--text-body); line-height: var(--lh-body);
-  letter-spacing: -0.0253em; -webkit-font-smoothing: antialiased; font-synthesis-weight: none;
-}
-.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
-
-/* ── Doküman kabuğu ── */
-.sayfa { max-width: 1080px; margin: 0 auto; padding: 0 20px 96px; }
-.ust { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
-  padding: 16px 0; margin-bottom: 8px;
-  background: color-mix(in srgb, var(--bg-grouped) 88%, transparent);
-  backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
-.ust h1 { font-size: var(--text-title-2); line-height: var(--lh-title-2); font-weight: 700; margin: 0; flex: 1; }
-.bolum { margin-top: 56px; }
-.bolum > h2 { font-size: var(--text-title-2); line-height: var(--lh-title-2); font-weight: 700;
-  margin: 0 0 4px; padding-bottom: 8px; border-bottom: .5px solid var(--separator); }
-.aciklama { color: var(--label-2); font-size: var(--text-subhead);
-  line-height: var(--lh-subhead); margin: 8px 0 20px; max-width: 68ch; }
-.ornek { background: var(--bg-card); border-radius: var(--radius-ios-lg); padding: 20px; margin-bottom: 16px; }
-.ornek > h3 { font-size: var(--text-subhead); font-weight: 590; margin: 0 0 4px; }
-.ornek > .not { color: var(--label-2); font-size: var(--text-footnote);
-  line-height: var(--lh-footnote); margin: 0 0 16px; max-width: 68ch; }
-.satir { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.izgara { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--text-caption-1); background: var(--fill-3);
-  padding: 2px 6px; border-radius: 5px; letter-spacing: 0; }
-.etiketli { display: flex; flex-direction: column; gap: 8px; }
-.etiketli > .ad { font-size: var(--text-caption-1); color: var(--label-2); }
-.zemin-grouped { background: var(--bg-grouped); border-radius: var(--radius-ios-md); padding: 16px; }
-
-/* ── Token gösterimi ── */
-.swatch { display: flex; align-items: center; gap: 10px; font-size: var(--text-caption-1); }
-.swatch i { width: 34px; height: 34px; border-radius: 9px; flex: none;
-  box-shadow: inset 0 0 0 .5px var(--separator); }
-.swatch b { font-weight: 400; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0; }
-.swatch span { color: var(--label-2); }
-.oran { color: var(--green-metin); font-weight: 590; }
-
-/* ══════════════════════════════════════════════════════════════
-   BİLEŞENLER — src/components/ karşılıkları
-   `.yog-mac` = uygulamada `md:` breakpoint'inde devreye giren macOS yoğunluğu
-   ══════════════════════════════════════════════════════════════ */
-
-/* Buton */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  flex: none; user-select: none; font-weight: 590; border: 0; cursor: pointer;
-  transition: opacity var(--sure-hizli); font-family: inherit;
-  height: 44px; padding: 0 16px; border-radius: var(--radius-ios-md);
-  font-size: var(--text-body); line-height: var(--lh-body); }
-.btn:active { opacity: .6; }
-.btn:disabled { opacity: .4; pointer-events: none; }
-.btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.btn--sm { height: 32px; padding: 0 12px; border-radius: var(--radius-ios-sm); font-size: var(--text-subhead); }
-.btn--lg { height: 50px; padding: 0 20px; }
-.btn--dolgulu { background: var(--blue-aksiyon); color: #fff; }
-.btn--renkli { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue-metin); }
-.btn--duz { background: transparent; color: var(--blue-metin); }
-.btn--yikici { background: var(--red-aksiyon); color: #fff; }
-.yog-mac .btn { height: var(--mac-control); border-radius: var(--radius-mac);
-  font-size: var(--text-mac-body); line-height: var(--lh-mac-body); }
-.yog-mac .btn--lg { height: 32px; }
-
-/* Girdi */
-.alan { display: block; }
-.alan > .lbl { display: block; margin-bottom: 6px; font-size: var(--text-subhead); font-weight: 590; }
-.alan input { display: block; width: 100%; border: 0; font-family: inherit; color: var(--label);
-  height: 44px; padding: 0 16px; border-radius: var(--radius-ios-md);
-  background: var(--fill-3); font-size: 17px; }
-.alan input::placeholder { color: var(--label-3); }
-.alan input:focus-visible { outline: 2px solid var(--blue); }
-.alan .hata { margin: 6px 0 0; font-size: var(--text-footnote); color: var(--red-metin); }
-.alan input[aria-invalid="true"] { outline: 2px solid var(--red); }
-.yog-mac .alan input { height: var(--mac-control); padding: 0 8px; border-radius: var(--radius-mac);
-  background: transparent; border: 1px solid var(--separator); font-size: var(--text-mac-body); }
-.yog-mac .alan > .lbl { font-size: var(--text-mac-body); }
-.sifre { position: relative; display: block; }
-.sifre input { padding-right: 48px; }
-.sifre button { position: absolute; inset: 0 0 0 auto; width: 44px; display: grid;
-  place-items: center; background: none; border: 0; color: var(--label-2); cursor: pointer; }
-
-/* Anahtar (toggle) */
-.anahtar { position: relative; display: inline-flex; align-items: center; flex: none; cursor: pointer;
-  width: 51px; height: 31px; padding: 2px; border-radius: 999px;
-  background: var(--fill-2); transition: background-color var(--sure-hizli); }
-.anahtar input { position: absolute; opacity: 0; width: 0; height: 0; }
-.anahtar i { display: block; width: 27px; height: 27px; border-radius: 999px; background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / .25); transition: transform var(--sure-hizli); }
-.anahtar:has(:checked) { background: var(--green); }
-.anahtar:has(:checked) i { transform: translateX(20px); }
-.yog-mac .anahtar { width: 36px; height: 16px; padding: 1.5px; }
-.yog-mac .anahtar i { width: 21px; height: 13px; }
-.yog-mac .anahtar:has(:checked) { background: var(--blue); }
-.yog-mac .anahtar:has(:checked) i { transform: translateX(12px); }
-
-/* Segmentli kontrol */
-.segment { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  border: 0; margin: 0; padding: 2px; height: 32px; border-radius: 999px; background: var(--fill-3); }
-.segment label { display: flex; align-items: center; justify-content: center; cursor: pointer;
-  border-radius: 999px; padding: 0 12px; font-size: var(--text-subhead); color: var(--label-2);
-  transition: background-color var(--sure-hizli); white-space: nowrap; }
-.segment label:has(:checked) { background: var(--segment-secili); color: var(--label);
-  font-weight: 590; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
-.segment input { position: absolute; opacity: 0; width: 0; height: 0; }
-.yog-mac .segment { height: var(--mac-control); }
-.yog-mac .segment label { font-size: var(--text-mac-callout); }
-
-/* Rozet */
-.rozet { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-ios-sm);
-  padding: 2px 8px; font-size: var(--text-caption-1); line-height: var(--lh-caption-1); font-weight: 590; }
-.rozet--notr { background: var(--fill-3); color: var(--label-2); }
-.rozet--pozitif { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green-metin); }
-.rozet--negatif { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red-metin); }
-.rozet--uyari { background: color-mix(in srgb, var(--orange) 15%, transparent); color: var(--orange-metin); }
-
-/* Kart & liste */
-.kart { background: var(--bg-card); border-radius: var(--radius-ios-lg); padding: 20px; }
-.liste-baslik { margin: 0 4px 8px; font-size: var(--text-subhead); font-weight: 590; }
-.liste-dipnot { margin: 8px 4px 0; font-size: var(--text-footnote); color: var(--label-2); }
-.liste { overflow: hidden; border-radius: var(--radius-ios-lg); background: var(--bg-card); }
-.satir-liste { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 16px;
-  border-bottom: .5px solid var(--separator-v); }
-.satir-liste:last-child { border-bottom: 0; }
-.satir-liste .icerik { min-width: 0; flex: 1; }
-.satir-liste .alt { display: block; font-size: var(--text-footnote); color: var(--label-2); }
-.satir-liste .sag { flex: none; display: flex; align-items: center; gap: 8px; color: var(--label-2); }
-.satir-liste .chev { flex: none; color: var(--label-3); }
-.yog-mac .satir-liste { min-height: var(--mac-row); padding: 8px 16px; }
-.ikon-yuvarlak { flex: none; display: grid; place-items: center; width: 30px; height: 30px;
-  border-radius: 999px; color: #fff; font-size: 15px; }
-
-/* Metrik */
-.metrik .m-etiket { margin: 0; font-size: var(--text-subhead); color: var(--label-2); }
-.metrik .m-deger { margin: 2px 0 0; font-size: var(--text-large-title); line-height: var(--lh-large-title);
-  font-weight: 700; letter-spacing: .0118em; }
-.metrik .m-kurus { font-size: .6em; color: var(--label-2); }
-.metrik .m-delta { margin: 2px 0 0; font-size: var(--text-callout); line-height: var(--lh-callout); font-weight: 590; }
-.m-delta--up { color: var(--green-metin); }
-.m-delta--down { color: var(--red-metin); }
-.m-delta--flat { color: var(--label-2); }
-.yog-mac .metrik .m-deger { font-size: var(--text-mac-large-title); line-height: var(--lh-mac-large-title); }
-
-/* İlerleme */
-.ilerleme { position: relative; height: 4px; border-radius: 999px; background: var(--fill-3); overflow: hidden; }
-.ilerleme > i { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
-.ilerleme--uyari > i { background: var(--orange); }
-.ilerleme--asim > i { background: var(--red); }
-.ilerleme > .pace { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--label-3); }
-
-/* Boş durum */
-.bos { display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; padding: 48px 24px; text-align: center; }
-.bos .bos-ikon { color: var(--label-3); font-size: 40px; line-height: 1; }
-.bos h4 { margin: 4px 0 0; font-size: var(--text-headline); font-weight: 590; }
-.bos p { margin: 0; max-width: 30ch; font-size: var(--text-subhead); color: var(--label-2); }
-
-/* Liquid Glass */
-.glass { background: light-dark(rgb(255 255 255 / .7), rgb(30 30 30 / .7));
-  backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: .5px solid light-dark(rgb(255 255 255 / .55), rgb(255 255 255 / .12));
-  box-shadow: inset 0 .5px 0 0 rgb(255 255 255 / .55), 0 1px 24px rgb(0 0 0 / .16); }
-.glass-medium { background: light-dark(rgb(255 255 255 / .82), rgb(30 30 30 / .82));
-  backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); }
-
-/* Telefon çerçevesi — mobil bileşenleri bağlamında göstermek için */
-.telefon { position: relative; width: 320px; height: 420px; border-radius: 34px; overflow: hidden;
-  background: var(--bg-grouped); box-shadow: inset 0 0 0 .5px var(--separator); }
-.telefon .icerik-akis { padding: 16px 16px 96px; height: 100%; overflow-y: auto; }
-.tabbar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; }
-.tabbar .kapsul { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  height: 56px; border-radius: var(--radius-ios-xl); }
-.tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; text-decoration: none; font-size: var(--text-caption-2); line-height: var(--lh-caption-2);
-  font-weight: 500; color: var(--label-vib-2); }
-.tabbar a[aria-current] { color: var(--blue-metin); }
-.tabbar a .gl { font-size: 22px; line-height: 1; }
-.tabbar .ekle { display: grid; place-items: center; width: 56px; height: 56px;
-  border-radius: var(--radius-ios-xl); color: var(--blue-metin); font-size: 24px; text-decoration: none; }
-
-/* Üst bar (NavBar) */
-.ustbar { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px;
-  border-radius: var(--radius-ios-md) var(--radius-ios-md) 0 0; }
-.ustbar .bslk { flex: 1; min-width: 0; font-size: var(--text-headline); font-weight: 590;
-  color: var(--label-vib); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Sidebar */
-.kenar { width: 240px; padding: 20px 12px; background: var(--bg);
-  border-right: .5px solid var(--separator-v); border-radius: var(--radius-ios-md); }
-.kenar .marka { padding: 0 12px 20px; font-size: var(--text-headline); font-weight: 590; }
-.kenar a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px;
-  border-radius: var(--radius-ios-md); text-decoration: none; color: var(--label);
-  font-size: var(--text-subhead); }
-.kenar a[aria-current] { background: var(--fill-3); color: var(--blue-metin); font-weight: 590; }
-
-/* Sheet */
-dialog.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 520px; margin: 0 auto;
-  padding: 0; border: 0; max-height: 82svh; color: var(--label);
-  background: var(--bg-grouped); border-radius: var(--radius-ios-xl) var(--radius-ios-xl) 0 0;
-  animation: sheet-yukari var(--sure-sheet) var(--ease-ios); }
-dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
-@keyframes sheet-yukari { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.sheet-basi { display: flex; align-items: center; gap: 8px; padding: 6px 16px 8px; }
-.sheet-tut { display: block; width: 58px; height: 4px; margin: 6px auto 8px;
-  border-radius: 999px; background: var(--fill-2); }
-.sheet-basi h4 { flex: 1; margin: 0; font-size: var(--text-headline); font-weight: 590; color: var(--label-vib); }
-.sheet-kapat { flex: none; width: 32px; height: 32px; border: 0; border-radius: 999px;
-  background: var(--fill-3); color: var(--label-2); cursor: pointer; font-size: 15px; }
-.sheet-govde { padding: 8px 16px 32px; display: grid; gap: 16px; }
-
-/* Grafik kartı */
-.grafik-kart .gk-ust { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-.grafik-kart h4 { margin: 0; font-size: var(--text-headline); font-weight: 590; }
-.grafik-alan { min-height: 160px; display: grid; place-items: end stretch; }
-.sparkline { width: 100%; height: 140px; display: block; }
-</style>
+<link rel="stylesheet" href="components.css">
 </head>
 <body>
-<div class="sayfa">
+<div class="kabuk">
+
+<!-- ══════════════ YAN MENÜ ══════════════
+     Uygulamanın Sidebar bileşeninin dilinde: 240px, aktif satır fill-3
+     zeminli ve blue-metin renkli, hover nötr katman. -->
+<nav class="yan" aria-label="Kütüphane içindekiler">
+  <div class="marka">Finans<small>Tasarım Sistemi</small></div>
+
+  <h4>Temeller</h4>
+  <a href="#renk" data-ikon="gem" data-boy="16">Renk</a>
+  <a href="#tipografi" data-ikon="pencil" data-boy="16">Tipografi</a>
+  <a href="#olculer" data-ikon="check" data-boy="16">Ölçüler</a>
+  <a href="#hareket" data-ikon="arrow-trend-up" data-boy="16">Hareket</a>
+  <a href="#materyal" data-ikon="eye" data-boy="16">Materyal</a>
+  <a href="#ikonlar" data-ikon="search" data-boy="16">İkonlar</a>
+
+  <h4>Bileşenler — Aksiyon</h4>
+  <a href="#buton" data-ikon="plus" data-boy="16">Buton</a>
+
+  <h4>Bileşenler — Form</h4>
+  <a href="#girdi" data-ikon="pencil" data-boy="16">Girdi &amp; Şifre</a>
+  <a href="#kontrol" data-ikon="settings" data-boy="16">Anahtar &amp; Segment</a>
+
+  <h4>Bileşenler — Gösterim</h4>
+  <a href="#rozet" data-ikon="check" data-boy="16">Rozet</a>
+  <a href="#metrik" data-ikon="chart-line-up" data-boy="16">Metrik</a>
+  <a href="#ilerleme" data-ikon="wallet" data-boy="16">İlerleme</a>
+
+  <h4>Bileşenler — Yapı</h4>
+  <a href="#kart-liste" data-ikon="bank" data-boy="16">Kart &amp; Liste</a>
+  <a href="#grafik" data-ikon="chart-pie" data-boy="16">Grafik Kartı</a>
+  <a href="#bos" data-ikon="coins" data-boy="16">Boş Durum</a>
+
+  <h4>Bileşenler — Navigasyon</h4>
+  <a href="#navigasyon" data-ikon="home" data-boy="16">Tab Bar &amp; Sidebar</a>
+  <a href="#sheet" data-ikon="credit-card" data-boy="16">Sheet</a>
+
+  <h4>Desenler</h4>
+  <a href="#desen" data-ikon="calendar" data-boy="16">Özet ekranı</a>
+</nav>
+
+<!-- ══════════════ İÇERİK ══════════════ -->
+<main class="icerik">
 
 <header class="ust">
   <h1>Bileşen Kütüphanesi</h1>
-  <button class="btn btn--sm btn--renkli" id="tema">Tema</button>
+  <button type="button" class="btn btn--sm btn--renkli" id="yogunluk" aria-pressed="false">
+    Yoğunluk: <span id="yogunluk-ad">iOS</span>
+  </button>
+  <button type="button" class="btn btn--sm btn--renkli" id="tema">
+    Tema: <span id="tema-ad">Sistem</span>
+  </button>
 </header>
 
 <p class="aciklama">
   <strong>Finans</strong> (finance.mertcanbakir.com) uygulamasının tasarım sistemi.
-  Değerler Apple'ın resmî iOS 27 ve macOS 27 Figma UI Kit'lerinden birinci el okundu.
-  Kaynak dosyalar: <code>src/styles/tokens.css</code> ve <code>src/components/</code>;
+  Değerler Apple'ın resmî <strong>iOS 27</strong> ve <strong>macOS 27</strong> Figma UI Kit'lerinden
+  birinci el okundu. Kaynak: <code>src/styles/tokens.css</code>, <code>src/components/</code>;
   kural ve gerekçeler <code>docs/design-system.md</code>.
-  Buradaki tüm rakamlar <strong>örnektir</strong>, gerçek finansal veri değildir.
+  Rakamlar <strong>örnektir</strong>, gerçek finansal veri değildir.
+  Üstteki iki düğme temayı ve platform yoğunluğunu değiştirir.
 </p>
 
-<section class="bolum">
-  <h2>1. Renk</h2>
+<!-- ─────────── TEMELLER ─────────── -->
+<section class="bolum" id="renk">
+  <h2>Renk</h2>
   <p class="aciklama">
-    Ham sistem renkleri Apple'ın değerleridir ve <em>ikon, kenarlık, grafik serisi</em> için kullanılır.
-    <em>Metin ve buton dolgusu</em> aksiyon ailesinden gelir: Apple'ın paleti light mode'da WCAG AA'dan
-    geçmiyor (<code>#0088FF</code> beyaz üstünde 3,52:1, <code>#34C759</code> 2,22:1).
+    İki aile var. <strong>Sistem accent'leri</strong> Apple'ın ham değerleridir ve
+    <em>ikon, kenarlık, grafik serisi, grafiksel dolgu</em> için kullanılır.
+    <strong>Aksiyon ailesi</strong> ise <em>metin ve buton dolgusu</em> içindir — çünkü Apple'ın
+    paleti light mode'da WCAG AA'dan geçmiyor: <code>#0088FF</code> beyaz üstünde 3,52:1,
+    <code>#34C759</code> yalnızca 2,22:1.
   </p>
 
   <div class="ornek">
-    <h3>Sistem accent'leri — ham Apple değerleri</h3>
-    <p class="not">Metin olarak kullanma. İkon, kenarlık, grafik serisi ve grafiksel dolgu için.</p>
+    <h3>Sistem accent'leri</h3>
+    <p class="not">Metin olarak kullanma. Anlam eşlemesi her ekranda sabittir: artı yeşil, eksi kırmızı, altın sarı.</p>
     <div class="izgara">
       <div class="swatch"><i style="background:var(--blue)"></i><div><b>--blue</b><br><span>Birincil, link, aktif sekme</span></div></div>
       <div class="swatch"><i style="background:var(--green)"></i><div><b>--green</b><br><span>Pozitif değişim, gelir</span></div></div>
@@ -338,8 +97,8 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
   </div>
 
   <div class="ornek">
-    <h3>Aksiyon ailesi — metin ve dolgu</h3>
-    <p class="not">Ölçülen kontrast oranları light / dark. Hepsi WCAG AA (4,5:1) üstünde.</p>
+    <h3>Aksiyon ailesi</h3>
+    <p class="not">Ölçülen kontrast oranları <strong>light / dark</strong>. Hepsi AA (4,5:1) üstünde.</p>
     <div class="izgara">
       <div class="swatch"><i style="background:var(--blue-aksiyon)"></i><div><b>--blue-aksiyon</b><br><span>Dolgu · beyaz metin <span class="oran">5,22 / 4,81</span></span></div></div>
       <div class="swatch"><i style="background:var(--red-aksiyon)"></i><div><b>--red-aksiyon</b><br><span>Yıkıcı dolgu <span class="oran">4,77</span></span></div></div>
@@ -347,15 +106,16 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
       <div class="swatch"><i style="background:var(--green-metin)"></i><div><b>--green-metin</b><br><span>Artı delta <span class="oran">5,40 / 8,42</span></span></div></div>
       <div class="swatch"><i style="background:var(--red-metin)"></i><div><b>--red-metin</b><br><span>Eksi delta, hata <span class="oran">6,02 / 4,99</span></span></div></div>
       <div class="swatch"><i style="background:var(--orange-metin)"></i><div><b>--orange-metin</b><br><span>Uyarı metni <span class="oran">5,86 / 8,28</span></span></div></div>
+      <div class="swatch"><i style="background:var(--blue-metin-tint)"></i><div><b>--blue-metin-tint</b><br><span>Mavi tint üstü <span class="oran">5,02 / 5,08</span></span></div></div>
     </div>
   </div>
 
   <div class="ornek">
     <h3>Label ve zemin</h3>
     <p class="not">
-      Grouped inversiyonu: light'ta zemin gri <code>#F2F2F7</code> / kart beyaz;
-      dark'ta zemin siyah / kart <code>#1C1C1E</code>. iOS'un imza hissi bu.
-      Label alfaları erişilebilirlik için Apple'ın değerlerinden yükseltildi (light %75 / %62).
+      <strong>Grouped inversiyonu:</strong> light'ta zemin gri / kart beyaz; dark'ta zemin siyah /
+      kart <code>#1C1C1E</code>. iOS'un imza hissi bu — yanlış yaparsan hemen "web sitesi" gibi durur.
+      Label alfaları Apple'ın değerlerinden yükseltildi (light %75 / %62, dark %60 / %50).
     </p>
     <div class="izgara">
       <div class="swatch"><i style="background:var(--label)"></i><div><b>--label</b><br><span>Ana metin</span></div></div>
@@ -364,76 +124,184 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
       <div class="swatch"><i style="background:var(--bg-grouped)"></i><div><b>--bg-grouped</b><br><span>Sayfa zemini</span></div></div>
       <div class="swatch"><i style="background:var(--bg-card)"></i><div><b>--bg-card</b><br><span>Kart yüzeyi</span></div></div>
       <div class="swatch"><i style="background:var(--separator)"></i><div><b>--separator</b><br><span>Ayırıcı</span></div></div>
+      <div class="swatch"><i style="background:var(--hover-yuzey)"></i><div><b>--hover-yuzey</b><br><span>Satır hover katmanı</span></div></div>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>2. Tipografi</h2>
+<section class="bolum" id="tipografi">
+  <h2>Tipografi</h2>
   <p class="aciklama">
     Mobilde iOS ölçeği (gövde 17/22), masaüstünde macOS ölçeği (gövde 13/16).
-    Vurgulu ağırlık <strong>590</strong>'dır — SF Pro'nun değişken ekseninde "Semibold", klasik 600 değil.
-    Rakam gösteren her yerde <code>.num</code> zorunlu.
+    Vurgulu ağırlık <strong>590</strong> — SF Pro'nun değişken ekseninde "Semibold", klasik 600 değil.
+    Bölüm başlıkları <strong>BÜYÜK HARF DEĞİL</strong>: iOS 26'da ALL CAPS kaldırıldı.
   </p>
   <div class="ornek">
     <h3>iOS ölçeği</h3>
     <div style="display:grid;gap:10px">
       <div style="font-size:var(--text-large-title);line-height:var(--lh-large-title);font-weight:700;letter-spacing:.0118em">Large Title 34/41 · Net Servet</div>
+      <div style="font-size:var(--text-title-1);line-height:var(--lh-title-1);font-weight:700">Title 1 28/34 · Ağustos Özeti</div>
       <div style="font-size:var(--text-title-2);line-height:var(--lh-title-2);font-weight:700">Title 2 22/28 · Portföy Dağılımı</div>
+      <div style="font-size:var(--text-title-3);line-height:var(--lh-title-3);font-weight:590">Title 3 20/25 · Hesaplar</div>
       <div style="font-size:var(--text-headline);line-height:var(--lh-headline);font-weight:590">Headline 17/22 · Ziraat Vadesiz</div>
       <div style="font-size:var(--text-body);line-height:var(--lh-body)">Body 17/22 · Bu ay market kategorisinde 3.400,00 ₺ harcadın.</div>
+      <div style="font-size:var(--text-callout);line-height:var(--lh-callout)">Callout 16/21 · Delta rakamları bu boyutta</div>
       <div style="font-size:var(--text-subhead);line-height:var(--lh-subhead);color:var(--label-2)">Subheadline 15/20 · Son güncelleme 19:30</div>
       <div style="font-size:var(--text-footnote);line-height:var(--lh-footnote);color:var(--label-2)">Footnote 13/18 · Kur işlem anında donduruldu</div>
       <div style="font-size:var(--text-caption-1);line-height:var(--lh-caption-1);color:var(--label-2)">Caption 1 12/16 · 5 Ağustos 2026</div>
+      <div style="font-size:var(--text-caption-2);line-height:var(--lh-caption-2);color:var(--label-2)">Caption 2 11/13 · Tab bar etiketi (10/12)</div>
     </div>
   </div>
   <div class="ornek">
     <h3>Tabular rakamlar — pazarlık dışı</h3>
     <p class="not">
       Proportional rakamda <code>1</code> dar, <code>0</code> geniştir: canlı güncellenen sayı her
-      değiştiğinde genişliği değişir ve yanındaki her şey titrer. Alt satır <code>.num</code> ile.
+      değiştiğinde genişliği değişir ve yanındaki her şey titrer. Apple bunu hiç yapmaz.
     </p>
     <div style="display:grid;gap:4px;font-size:var(--text-title-2)">
       <div>1.111.111,00 ₺ &nbsp; 2.847.300,00 ₺ &nbsp; <span style="font-size:var(--text-footnote);color:var(--red-metin)">← hizasız</span></div>
-      <div class="num">1.111.111,00 ₺ &nbsp; 2.847.300,00 ₺ &nbsp; <span style="font-size:var(--text-footnote);color:var(--green-metin)">← hizalı</span></div>
+      <div class="num">1.111.111,00 ₺ &nbsp; 2.847.300,00 ₺ &nbsp; <span style="font-size:var(--text-footnote);color:var(--green-metin)">← <code>.num</code> ile hizalı</span></div>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>3. Buton — <code>Buton</code></h2>
+<section class="bolum" id="olculer">
+  <h2>Ölçüler</h2>
+  <p class="aciklama">4pt tabanlı boşluk ölçeği; radius iOS 26'da büyüdü. Masaüstünde kontroller macOS yoğunluğuna iner.</p>
+  <div class="ornek">
+    <div class="izgara">
+      <div><strong>Radius</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">sm 8 · md 12 · <strong>lg 18</strong> (kart) · xl 28 (sheet, tab bar) · macOS 6</span></div>
+      <div><strong>Boşluk</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">4pt tabanlı · varsayılan kenar 16 · kart içi 20 · bölüm arası 24</span></div>
+      <div><strong>Dokunma hedefi</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Mobil min 44×44 · masaüstü 24 (işaretçi hassas)</span></div>
+      <div><strong>Satır yüksekliği</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">iOS 44 (alt başlıklı 58) · macOS 42</span></div>
+    </div>
+  </div>
+  <div class="ornek">
+    <h3>Concentric radius kuralı</h3>
+    <p class="not">İç içe köşelerde <code>iç = dış − padding</code> (WWDC25 #356). Yoksa köşeler gözle "yanlış" görünür.</p>
+    <div class="satir">
+      <div style="background:var(--bg-grouped);border-radius:18px;padding:8px">
+        <div style="background:var(--fill-3);border-radius:10px;padding:16px;font-size:var(--text-subhead)">✓ 18 − 8 = 10</div></div>
+      <div style="background:var(--bg-grouped);border-radius:18px;padding:8px">
+        <div style="background:var(--fill-3);border-radius:18px;padding:16px;font-size:var(--text-subhead)">✗ ikisi de 18</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="bolum" id="hareket">
+  <h2>Hareket</h2>
   <p class="aciklama">
-    Dört görünüm, üç boy. Mobilde min 44px dokunma hedefi; masaüstünde macOS'un 24px
-    kontrol yüksekliğine iner. Dolgu <code>--blue-aksiyon</code>, metin <code>--blue-metin</code>.
+    Üç süre, tek eğri. Animasyon yalnızca <strong>compositor dostu</strong> özelliklerde:
+    <code>transform</code> ve <code>opacity</code>. Genişlik/yükseklik/kenar boşluğu animasyonu yok.
+    <code>prefers-reduced-motion</code> tüm süreleri global olarak sıfırlar.
   </p>
   <div class="ornek">
-    <h3>Görünümler — mobil yoğunluk</h3>
-    <div class="satir">
-      <button class="btn btn--dolgulu">İşlem Ekle</button>
-      <button class="btn btn--renkli">Filtrele</button>
-      <button class="btn btn--duz">Vazgeç</button>
-      <button class="btn btn--yikici">Hesabı Sil</button>
-      <button class="btn btn--dolgulu" disabled>Kaydediliyor…</button>
+    <div class="izgara">
+      <div><strong><code>--sure-hizli</code> 150ms</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Hover, renk ve opaklık geçişi</span></div>
+      <div><strong><code>--sure-normal</code> 250ms</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Kayan gösterge, bar çökmesi</span></div>
+      <div><strong><code>--sure-sheet</code> 400ms</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Sheet giriş/çıkış</span></div>
+      <div><strong><code>--ease-ios</code></strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)"><code>cubic-bezier(.32,.72,0,1)</code></span></div>
     </div>
   </div>
-  <div class="ornek yog-mac">
-    <h3>Aynı butonlar — masaüstü (macOS) yoğunluğu</h3>
-    <p class="not">Uygulamada bu geçiş <code>md:</code> breakpoint'inde otomatik olur.</p>
-    <div class="satir">
-      <button class="btn btn--dolgulu">İşlem Ekle</button>
-      <button class="btn btn--renkli">Filtrele</button>
-      <button class="btn btn--duz">Vazgeç</button>
-      <button class="btn btn--yikici">Hesabı Sil</button>
+  <div class="ornek">
+    <h3>Hover stratejisi — üç kural</h3>
+    <p class="not">
+      Tailwind v4'te <code>hover:</code> zaten <code>@media (hover: hover)</code> ile sarılıdır,
+      yani dokunmatikte "yapışan hover" oluşmaz.
+    </p>
+    <ol class="aciklama" style="margin:0;padding-left:20px">
+      <li><strong>Dolgu butonları</strong> light mode'da koyulaşır (6,73:1'e çıkar). Dark mode'da
+        renk <em>değişmez</em>: her açılma adayı beyaz metni AA altına düşürüyor (en iyisi 4,46:1),
+        koyulaşma da butonun kart sınırını 3:1'in altına indiriyor. Dark'ta geri bildirim hareketten gelir.</li>
+      <li><strong>Accent metinli butonlar</strong> (renkli/düz) zemin değiştirmez — zemin açılınca
+        <code>--blue-metin</code> AA'nın altına iniyor. Onlarda da geri bildirim hareket.</li>
+      <li><strong>Liste satırı ve sidebar</strong> nötr <code>--hover-yuzey</code> katmanı alır.
+        ⚠️ Dark mode'da bu katman <em>açılmaz, koyulaşır</em>: açılırsa accent metin 3,71:1'e düşüyor,
+        koyulaşınca 5,06:1 oluyor.</li>
+    </ol>
+    <div class="satir" style="margin-top:12px">
+      <button type="button" class="btn btn--dolgulu">Üzerime gel</button>
+      <button type="button" class="btn btn--renkli">Ben de</button>
+      <button type="button" class="btn btn--duz">Ve ben</button>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>4. Girdi — <code>Girdi</code>, <code>SifreGirdi</code></h2>
+<section class="bolum" id="materyal">
+  <h2>Materyal — Liquid Glass</h2>
+  <p class="aciklama">
+    Apple bunu Figma'da sayısal variable olarak tanımlamış: Frost 6 (regular) / 16 (medium),
+    Opacity 25, Light Angle 0. Kural: <strong>yalnızca navigasyon ve kontrol katmanında</strong>,
+    içerik alanında asla. Gerçek refraction (<code>feDisplacementMap</code>) sadece Chromium'da
+    çalışır — Safari desteklemez, yani iPhone'da çalışmaz; denenmedi.
+  </p>
+  <div class="ornek" style="background:linear-gradient(135deg,var(--indigo),var(--cyan));padding:32px">
+    <div class="satir">
+      <div class="glass" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
+        <strong>.glass</strong> — üst bar (Frost 6)</div>
+      <div class="glass-medium" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
+        <strong>.glass-medium</strong> — sheet (Frost 16)</div>
+      <div class="glass-nav" style="padding:16px 20px;border-radius:999px;color:var(--label-vib)">
+        <strong>.glass-nav</strong> — tab bar (blur 14 + kontur)</div>
+    </div>
+  </div>
+</section>
+
+<section class="bolum" id="ikonlar">
+  <h2>İkonlar</h2>
+  <p class="aciklama">
+    <strong>Uicons by Flaticon — Solid</strong> (<code>fi-sr-*</code>), 24×24 kanvas.
+    SVG'ler Figma'dan çekilip <code>scripts/ikon-uret.mjs</code> ile
+    <code>src/components/ikon/yollar.ts</code>'e dönüştürülür; <code>Ikon</code> bileşeni
+    <code>fill="currentColor"</code> ile çizer, böylece renk bulunduğu bağlamın token'ını izler.
+    Şu an <strong id="ikon-sayi">0</strong> ikon var; yeni ikon eklemek Figma'dan çekip script'i
+    çalıştırmaktan ibaret.
+  </p>
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div>
+      <strong>İki kısıt.</strong> (1) Erişilebilen sayfada yalnızca <em>Solid</em> stil var —
+      seçili/seçilmemiş ayrımı ağırlıkla değil renk ve konumla yapılıyor (tab bar'daki kayan kapsül gibi).
+      (2) Uicons ücretsiz kullanımda <strong>atıf zorunlu</strong>; atıf Ayarlar › Hakkında ekranına konmalı.
+    </div>
+  </div>
+  <div class="ornek"><div class="ikon-izgara" id="ikon-katalog"></div></div>
+</section>
+
+<!-- ─────────── BİLEŞENLER ─────────── -->
+<section class="bolum" id="buton">
+  <h2>Buton</h2>
+  <p class="aciklama">
+    Dört görünüm, üç boy. Mobilde min 44px dokunma hedefi; masaüstünde macOS'un 24px kontrol
+    yüksekliğine iner. Hover'da hafif yükselir, basınca küçülür — ikisi de <code>transform</code>,
+    yani layout'a dokunmaz.
+  </p>
+  <div class="ornek">
+    <h3>Görünümler</h3>
+    <div class="satir">
+      <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18">İşlem Ekle</button>
+      <button type="button" class="btn btn--renkli" data-ikon="search" data-boy="18">Filtrele</button>
+      <button type="button" class="btn btn--duz">Vazgeç</button>
+      <button type="button" class="btn btn--yikici" data-ikon="trash" data-boy="18">Hesabı Sil</button>
+      <button type="button" class="btn btn--dolgulu" disabled>Kaydediliyor…</button>
+    </div>
+  </div>
+  <div class="ornek">
+    <h3>Boylar</h3>
+    <div class="satir">
+      <button type="button" class="btn btn--sm btn--dolgulu">sm — 32</button>
+      <button type="button" class="btn btn--dolgulu">md — 44</button>
+      <button type="button" class="btn btn--lg btn--dolgulu">lg — 50</button>
+    </div>
+  </div>
+</section>
+
+<section class="bolum" id="girdi">
+  <h2>Girdi &amp; Şifre</h2>
   <p class="aciklama">
     Mobilde font <strong>en az 16px</strong>: altında iOS Safari alana odaklanınca sayfayı otomatik
-    yakınlaştırır. Masaüstünde dolgu yerine kontur (macOS field dili).
-    Hata mesajı alanın altında, <code>aria-describedby</code> ile bağlı.
+    yakınlaştırır. Masaüstünde dolgu yerine kontur (macOS field dili) ve hover'da kontur belirginleşir.
+    Hata mesajı <code>aria-describedby</code> ile alana bağlıdır.
   </p>
   <div class="ornek">
     <h3>İşlem ekleme formu</h3>
@@ -448,61 +316,71 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
     </div>
   </div>
   <div class="ornek">
-    <h3>Giriş ekranı — kullanıcı adı + şifre</h3>
+    <h3>Giriş ekranı</h3>
     <p class="not">
-      Giriş ekranında e-posta alanı <strong>yoktur</strong>; sentetik adresi istemci üretir.
-      "Kayıt ol" ve "şifremi unuttum" da yok — hesabı yalnızca admin açar.
+      E-posta alanı <strong>yoktur</strong> — sentetik adresi istemci üretir.
+      "Kayıt ol" ve "şifremi unuttum" da yok: hesabı yalnızca admin açar.
     </p>
     <div style="display:grid;gap:16px;max-width:380px">
       <label class="alan"><span class="lbl">Kullanıcı adı</span>
         <input type="text" autocomplete="username" placeholder="mertcan"></label>
       <label class="alan"><span class="lbl">Şifre</span>
-        <span class="sifre"><input type="password" id="sf" autocomplete="current-password" value="ornek-sifre">
-        <button type="button" id="sfBtn" aria-label="Şifreyi göster" aria-pressed="false">👁</button></span></label>
-      <button class="btn btn--dolgulu btn--lg">Giriş yap</button>
+        <span class="sifre">
+          <input type="password" id="sf" autocomplete="current-password" value="ornek-sifre">
+          <button type="button" id="sfBtn" data-ikon="eye" data-boy="18" aria-label="Şifreyi göster" aria-pressed="false"></button>
+        </span></label>
+      <button type="button" class="btn btn--dolgulu btn--lg">Giriş yap</button>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>5. Anahtar ve Segmentli Kontrol</h2>
+<section class="bolum" id="kontrol">
+  <h2>Anahtar &amp; Segmentli Kontrol</h2>
   <p class="aciklama">
-    Anahtar iki platformda farklı geometriye sahip: iOS'ta 51×31 yuvarlak knob ve <em>yeşil</em> açık
-    durum; macOS'ta 36×16 track ile 21×13 <em>geniş kapsül</em> knob ve açık durum sistem accent'i
-    (mavi). Yeşil iOS'a özgüdür. Segmentli kontrol native radio kullanır — ok tuşu gezinmesi bedava gelir.
+    Anahtar iki platformda farklı geometriye sahip: iOS'ta 51×31 yuvarlak knob ve <em>yeşil</em>
+    açık durum; macOS'ta 36×16 track ile 21×13 <em>geniş kapsül</em> knob ve <em>mavi</em> açık durum.
+    Yeşil iOS'a özgüdür. Yoğunluk düğmesiyle farkı görebilirsin.
   </p>
   <div class="ornek">
-    <h3>Ayarlar satırları — mobil</h3>
-    <div class="liste" style="max-width:420px">
+    <h3>Ayarlar satırları</h3>
+    <div class="liste" style="max-width:440px">
       <div class="satir-liste"><div class="icerik">Enflasyon düzeltmesi<span class="alt">TÜFE ile gerçek getiri</span></div>
         <label class="anahtar"><input type="checkbox" checked><i></i><span class="sr-only">Enflasyon düzeltmesi</span></label></div>
       <div class="satir-liste"><div class="icerik">Kuruşları göster</div>
         <label class="anahtar"><input type="checkbox"><i></i><span class="sr-only">Kuruşları göster</span></label></div>
     </div>
   </div>
-  <div class="ornek yog-mac">
-    <h3>Aynı satırlar — masaüstü yoğunluğu</h3>
-    <div class="liste" style="max-width:420px">
-      <div class="satir-liste"><div class="icerik">Enflasyon düzeltmesi</div>
-        <label class="anahtar"><input type="checkbox" checked><i></i><span class="sr-only">Enflasyon düzeltmesi</span></label></div>
-      <div class="satir-liste"><div class="icerik">Kuruşları göster</div>
-        <label class="anahtar"><input type="checkbox"><i></i><span class="sr-only">Kuruşları göster</span></label></div>
-    </div>
-  </div>
   <div class="ornek">
-    <h3>Dönem seçici</h3>
-    <fieldset class="segment" style="max-width:320px">
+    <h3>Segmentli kontrol — kayan gösterge</h3>
+    <p class="not">
+      Seçili yüzey her segmentte ayrı boyanmaz: <strong>tek bir gösterge kayar</strong>
+      (<code>translateX</code>). Geçiş compositor'da çalışır ve iOS'un segment değiştirme hissi çıkar.
+      Native radio kullanılır — ok tuşu gezinmesi tarayıcıdan gelir.
+    </p>
+    <fieldset class="segment" style="max-width:340px">
       <legend class="sr-only">Grafik dönemi</legend>
-      <label><input type="radio" name="donem" value="1a">1A</label>
-      <label><input type="radio" name="donem" value="3a" checked>3A</label>
-      <label><input type="radio" name="donem" value="1y">1Y</label>
-      <label><input type="radio" name="donem" value="tum">Tümü</label>
+      <div class="segment-kap">
+        <span class="segment-gosterge"></span>
+        <label><input type="radio" name="donem" value="1a">1A</label>
+        <label><input type="radio" name="donem" value="3a" checked>3A</label>
+        <label><input type="radio" name="donem" value="1y">1Y</label>
+        <label><input type="radio" name="donem" value="tum">Tümü</label>
+      </div>
+    </fieldset>
+    <fieldset class="segment" style="max-width:280px;margin-top:16px">
+      <legend class="sr-only">İşlem türü</legend>
+      <div class="segment-kap">
+        <span class="segment-gosterge"></span>
+        <label><input type="radio" name="tur2" checked>Gider</label>
+        <label><input type="radio" name="tur2">Gelir</label>
+        <label><input type="radio" name="tur2">Transfer</label>
+      </div>
     </fieldset>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>6. Rozet — <code>Rozet</code></h2>
+<section class="bolum" id="rozet">
+  <h2>Rozet</h2>
   <p class="aciklama">
     Dört ton. Zemin ham sistem renginin %15'i, metin aksiyon ailesinden — ham renk metin olarak
     kendi tint'i üstünde 1,95–2,90:1 kalırdı. Anlamı <em>metin</em> taşır, renk tek sinyal değildir.
@@ -515,15 +393,16 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
       <span class="rozet rozet--uyari">3 gün önce</span>
       <span class="rozet rozet--notr">Taksit 3/12</span>
       <span class="rozet rozet--uyari">Kur eski</span>
+      <span class="rozet rozet--pozitif">Hesaplandı</span>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>7. Metrik — <code>Metrik</code></h2>
+<section class="bolum" id="metrik">
+  <h2>Metrik</h2>
   <p class="aciklama">
     HIG (Charts): <em>"The data itself should be most prominent."</em> Büyük rakam baskın, kuruşlar
-    geri çekilir, etiket ikincil. Delta'da renk <strong>tek sinyal değil</strong>: ▲/▼ + işaret +
+    geri çekilir, etiket ikincil. Delta'da renk <strong>tek sinyal değil</strong>: ok + işaret +
     ekran okuyucu metni. Kontrastı sağlayan şey font ağırlığı değil aksiyon renkleridir.
   </p>
   <div class="ornek">
@@ -531,70 +410,24 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
       <div class="kart metrik">
         <p class="m-etiket">Net Servet</p>
         <p class="m-deger num">2.847.300<span class="m-kurus">,00 ₺</span></p>
-        <p class="m-delta m-delta--up num"><span aria-hidden="true">▲</span> +312.400,00 ₺ (+%12,3)<span class="sr-only">artış</span></p>
+        <p class="m-delta m-delta--up num"><span data-ikon="arrow-trend-up" data-boy="16"></span> +312.400,00 ₺ (+%12,3)<span class="sr-only">artış</span></p>
       </div>
       <div class="kart metrik">
         <p class="m-etiket">Bu Ay Gider</p>
         <p class="m-deger num">18.940<span class="m-kurus">,50 ₺</span></p>
-        <p class="m-delta m-delta--down num"><span aria-hidden="true">▼</span> −2.180,00 ₺ (−%10,3)<span class="sr-only">azalış</span></p>
+        <p class="m-delta m-delta--down num"><span data-ikon="arrow-trend-down" data-boy="16"></span> −2.180,00 ₺ (−%10,3)<span class="sr-only">azalış</span></p>
       </div>
       <div class="kart metrik">
         <p class="m-etiket">Gram Altın</p>
         <p class="m-deger num">12,50<span class="m-kurus"> gr</span></p>
-        <p class="m-delta m-delta--flat num"><span aria-hidden="true">—</span> Değişim yok<span class="sr-only">değişim yok</span></p>
+        <p class="m-delta m-delta--flat num">— Değişim yok<span class="sr-only">değişim yok</span></p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>8. Kart ve Liste — <code>Kart</code>, <code>ListeGrup</code>, <code>ListeSatir</code></h2>
-  <p class="aciklama">
-    Inset grouped iOS'un modern varsayılanı. Bölüm başlıkları <strong>BÜYÜK HARF DEĞİL</strong> —
-    iOS 26'da ALL CAPS kaldırıldı. Satır yüksekliği mobilde 44, masaüstünde 42.
-    Kart radius 18 (iOS 26'da büyüdü).
-  </p>
-  <div class="ornek zemin-grouped">
-    <h3>Hesaplar</h3>
-    <div style="max-width:460px">
-      <h4 class="liste-baslik">Nakit</h4>
-      <div class="liste">
-        <div class="satir-liste">
-          <span class="ikon-yuvarlak" style="background:var(--blue)" aria-hidden="true">₺</span>
-          <div class="icerik">Ziraat Vadesiz<span class="alt">TL hesabı</span></div>
-          <div class="sag num" style="color:var(--label)">45.230,00 ₺</div>
-          <span class="chev" aria-hidden="true">›</span>
-        </div>
-        <div class="satir-liste">
-          <span class="ikon-yuvarlak" style="background:var(--indigo)" aria-hidden="true">$</span>
-          <div class="icerik">Dolar Hesabı<span class="alt">Kur 5 Ağustos'ta donduruldu</span></div>
-          <div class="sag num" style="color:var(--label)">1.200,00 $</div>
-          <span class="chev" aria-hidden="true">›</span>
-        </div>
-        <div class="satir-liste">
-          <span class="ikon-yuvarlak" style="background:var(--red)" aria-hidden="true">▤</span>
-          <div class="icerik">Garanti Kredi Kartı<span class="alt">Kesim 15 Ağustos</span></div>
-          <div class="sag num" style="color:var(--red-metin)">−8.450,00 ₺</div>
-          <span class="chev" aria-hidden="true">›</span>
-        </div>
-      </div>
-      <p class="liste-dipnot">Kredi kartı bakiyesi net servetten düşülür.</p>
-
-      <h4 class="liste-baslik" style="margin-top:24px">Değerli Maden</h4>
-      <div class="liste">
-        <div class="satir-liste">
-          <span class="ikon-yuvarlak" style="background:var(--yellow);color:#000" aria-hidden="true">◆</span>
-          <div class="icerik">Gram Altın<span class="alt">12,50 gr · 4.180,00 ₺/gr</span></div>
-          <div class="sag num" style="color:var(--label)">52.250,00 ₺</div>
-          <span class="chev" aria-hidden="true">›</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="bolum">
-  <h2>9. İlerleme Çubuğu — <code>IlerlemeCubugu</code></h2>
+<section class="bolum" id="ilerleme">
+  <h2>İlerleme Çubuğu</h2>
   <p class="aciklama">
     Normal / uyarı (≥%80) / aşım (&gt;%100). İnce dikey çizgi <em>pace</em> göstergesidir: ayın kaçıncı
     gününde olduğunu işaretler, böylece "hızlı mı harcıyorum?" sorusu tek bakışta cevaplanır.
@@ -626,12 +459,64 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
   </div>
 </section>
 
-<section class="bolum">
-  <h2>10. Grafik Kartı — <code>GrafikKart</code></h2>
+<section class="bolum" id="kart-liste">
+  <h2>Kart &amp; Liste</h2>
+  <p class="aciklama">
+    Inset grouped iOS'un modern varsayılanı. Satır yüksekliği mobilde 44, masaüstünde 42.
+    <strong>Hover yalnızca gerçekten etkileşimli satırlarda açılır</strong> — statik bir bakiye
+    satırının fareyle vurgulanması yanlış bir tıklanabilirlik sinyali verir.
+  </p>
+  <div class="ornek zemin-grouped">
+    <h3>Hesaplar — tıklanabilir satırlar</h3>
+    <div style="max-width:470px">
+      <h4 class="liste-baslik">Nakit</h4>
+      <div class="liste">
+        <a href="#kart-liste" class="satir-liste satir-liste--tiklanabilir">
+          <span class="ikon-yuvarlak" style="background:var(--blue)" data-ikon="bank" data-boy="16"></span>
+          <div class="icerik">Ziraat Vadesiz<span class="alt">TL hesabı</span></div>
+          <div class="sag num" style="color:var(--label)">45.230,00 ₺</div>
+          <span class="chev" data-ikon="angle-right" data-boy="14"></span>
+        </a>
+        <a href="#kart-liste" class="satir-liste satir-liste--tiklanabilir">
+          <span class="ikon-yuvarlak" style="background:var(--indigo)" data-ikon="coins" data-boy="16"></span>
+          <div class="icerik">Dolar Hesabı<span class="alt">Kur 5 Ağustos'ta donduruldu</span></div>
+          <div class="sag num" style="color:var(--label)">1.200,00 $</div>
+          <span class="chev" data-ikon="angle-right" data-boy="14"></span>
+        </a>
+        <a href="#kart-liste" class="satir-liste satir-liste--tiklanabilir">
+          <span class="ikon-yuvarlak" style="background:var(--red)" data-ikon="credit-card" data-boy="16"></span>
+          <div class="icerik">Garanti Kredi Kartı<span class="alt">Kesim 15 Ağustos</span></div>
+          <div class="sag num" style="color:var(--red-metin)">−8.450,00 ₺</div>
+          <span class="chev" data-ikon="angle-right" data-boy="14"></span>
+        </a>
+      </div>
+      <p class="liste-dipnot">Kredi kartı bakiyesi net servetten düşülür.</p>
+
+      <h4 class="liste-baslik" style="margin-top:24px">Değerli Maden</h4>
+      <div class="liste">
+        <a href="#kart-liste" class="satir-liste satir-liste--tiklanabilir">
+          <span class="ikon-yuvarlak" style="background:var(--yellow);color:#000" data-ikon="gem" data-boy="16"></span>
+          <div class="icerik">Gram Altın<span class="alt">12,50 gr · 4.180,00 ₺/gr</span></div>
+          <div class="sag num" style="color:var(--label)">52.250,00 ₺</div>
+          <span class="chev" data-ikon="angle-right" data-boy="14"></span>
+        </a>
+      </div>
+
+      <h4 class="liste-baslik" style="margin-top:24px">Statik satırlar — hover yok</h4>
+      <div class="liste">
+        <div class="satir-liste"><div class="icerik">Toplam varlık</div><div class="sag num" style="color:var(--label)">2.855.750,00 ₺</div></div>
+        <div class="satir-liste"><div class="icerik">Toplam borç</div><div class="sag num" style="color:var(--label)">8.450,00 ₺</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bolum" id="grafik">
+  <h2>Grafik Kartı</h2>
   <p class="aciklama">
     Başlık + veri tazeliği rozeti + <strong>rezerve edilmiş minimum yükseklik</strong>. Grafik veri
-    geldikten sonra mount olduğu için rezervasyon olmazsa sayfa kayar (CLS). Rozet <code>price_date</code>
-    taşır: hafta sonu, tatil veya kaçırılan cron burada görünür.
+    geldikten sonra mount olduğu için rezervasyon olmazsa sayfa kayar (CLS). Rozet
+    <code>price_date</code> taşır: hafta sonu, tatil veya kaçırılan cron burada görünür.
     HIG: <em>çizgi grafik sıfırdan başlamaz</em>, bar grafik başlar.
   </p>
   <div class="ornek">
@@ -641,11 +526,14 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
           <h4>Net Servet Gelişimi</h4>
           <span class="rozet rozet--notr" style="margin-top:6px">Bugün 19:30</span>
         </div>
-        <fieldset class="segment" style="width:200px">
+        <fieldset class="segment" style="width:210px">
           <legend class="sr-only">Grafik dönemi</legend>
-          <label><input type="radio" name="d2" value="1a">1A</label>
-          <label><input type="radio" name="d2" value="3a" checked>3A</label>
-          <label><input type="radio" name="d2" value="1y">1Y</label>
+          <div class="segment-kap">
+            <span class="segment-gosterge"></span>
+            <label><input type="radio" name="d2" value="1a">1A</label>
+            <label><input type="radio" name="d2" value="3a" checked>3A</label>
+            <label><input type="radio" name="d2" value="1y">1Y</label>
+          </div>
         </fieldset>
       </div>
       <div class="grafik-alan">
@@ -672,8 +560,8 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
   </div>
 </section>
 
-<section class="bolum">
-  <h2>11. Boş Durum — <code>BosDurum</code></h2>
+<section class="bolum" id="bos">
+  <h2>Boş Durum</h2>
   <p class="aciklama">
     Ton <strong>sakin ve nötr</strong>: ne kutlama ne suçlama. Kullanıcı zaten kaygılı.
     HIG: içerik yoksa nedenini açıkla, butonu pasifleştirme.
@@ -681,34 +569,35 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
   <div class="ornek">
     <div class="izgara">
       <div class="kart bos">
-        <div class="bos-ikon" aria-hidden="true">◎</div>
+        <span class="bos-ikon" data-ikon="coins" data-boy="40"></span>
         <h4>Henüz işlem yok</h4>
         <p>İlk işlemini eklediğinde özet burada görünecek.</p>
-        <button class="btn btn--dolgulu" style="margin-top:12px">İşlem Ekle</button>
+        <button type="button" class="btn btn--dolgulu" style="margin-top:12px">İşlem Ekle</button>
       </div>
       <div class="kart bos">
-        <div class="bos-ikon" aria-hidden="true">◷</div>
+        <span class="bos-ikon" data-ikon="wallet" data-boy="40"></span>
         <h4>Bu ay için bütçe tanımlı değil</h4>
         <p>Kategori bütçesi tanımlarsan harcama hızını takip edebilirsin.</p>
-        <button class="btn btn--renkli" style="margin-top:12px">Bütçe Tanımla</button>
+        <button type="button" class="btn btn--renkli" style="margin-top:12px">Bütçe Tanımla</button>
       </div>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>12. Navigasyon — <code>TabBar</code>, <code>Sidebar</code>, <code>UstBar</code></h2>
+<section class="bolum" id="navigasyon">
+  <h2>Tab Bar &amp; Sidebar &amp; Üst Bar</h2>
   <p class="aciklama">
-    Liquid Glass <strong>yalnızca navigasyon ve kontrol katmanında</strong> kullanılır, içerik alanında
-    asla — Apple'ın kendi kuralı bu. Tab bar iOS 26'dan beri kenardan kenara bar değil,
-    <em>yüzen kapsül</em>; aksiyon butonu kapsülün dışında ayrık durur çünkü HIG
-    <em>"Don't use tab bars for actions"</em> diyor.
+    Liquid Glass <strong>yalnızca navigasyon ve kontrol katmanında</strong>. Tab bar iOS 26'dan beri
+    kenardan kenara bar değil, <em>yüzen kapsül</em>; aksiyon butonu kapsülün dışında ayrık durur
+    çünkü HIG <em>"Don't use tab bars for actions"</em> diyor.
+    Ölçüler Figma referansından birinci el: kapsül 62 · sekme 54 · ikon 28 · etiket 10/12 ·
+    kenar 25 · aksiyon dairesi 62.
   </p>
   <div class="ornek">
-    <h3>Mobil kabuk</h3>
+    <h3>Mobil kabuk — sekmeye tıkla, kapsül kayar</h3>
     <p class="not">
-      Üst bar: içerik altına kayınca glass ve scroll edge effect belirir, large title bara çöker.
-      Tab bar: 4 sekme + ayrık <strong>+</strong> butonu. Minimize-on-scroll bilinçli olarak yapılmadı —
+      Seçili sekmenin arkasında %12 mavi bir kapsül var ve sekmeler arasında <strong>kayar</strong>.
+      Renk körlüğünde konum da sinyal olur. Minimize-on-scroll bilinçli olarak yapılmadı —
       finansal tablo tararken navigasyonun kaybolması maliyetli.
     </p>
     <div class="satir" style="align-items:flex-start">
@@ -717,37 +606,39 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
           <div class="metrik" style="margin-bottom:16px">
             <p class="m-etiket">Net Servet</p>
             <p class="m-deger num">2.847.300<span class="m-kurus">,00 ₺</span></p>
-            <p class="m-delta m-delta--up num"><span aria-hidden="true">▲</span> +312.400,00 ₺<span class="sr-only">artış</span></p>
+            <p class="m-delta m-delta--up num"><span data-ikon="arrow-trend-up" data-boy="16"></span> +312.400,00 ₺<span class="sr-only">artış</span></p>
           </div>
           <div class="liste">
             <div class="satir-liste"><div class="icerik">Ziraat Vadesiz</div><div class="sag num">45.230,00 ₺</div></div>
             <div class="satir-liste"><div class="icerik">Gram Altın</div><div class="sag num">52.250,00 ₺</div></div>
             <div class="satir-liste"><div class="icerik">Hisse</div><div class="sag num">128.400,00 ₺</div></div>
             <div class="satir-liste"><div class="icerik">Fon</div><div class="sag num">96.750,00 ₺</div></div>
+            <div class="satir-liste"><div class="icerik">Dolar</div><div class="sag num">1.200,00 $</div></div>
           </div>
         </div>
         <nav class="tabbar" aria-label="Ana gezinme">
-          <div class="kapsul glass">
-            <a href="#ozet" aria-current="page"><span class="gl" aria-hidden="true">⌂</span>Özet</a>
-            <a href="#portfoy"><span class="gl" aria-hidden="true">◔</span>Portföy</a>
-            <a href="#butce"><span class="gl" aria-hidden="true">▤</span>Bütçe</a>
-            <a href="#ayarlar"><span class="gl" aria-hidden="true">⚙</span>Ayarlar</a>
+          <div class="kapsul glass-nav">
+            <span class="secim"></span>
+            <a href="#navigasyon" class="sekme" aria-current="page" data-ikon="home" data-boy="28">Özet</a>
+            <a href="#navigasyon" class="sekme" data-ikon="chart-pie" data-boy="28">Portföy</a>
+            <a href="#navigasyon" class="sekme" data-ikon="wallet" data-boy="28">Bütçe</a>
+            <a href="#navigasyon" class="sekme" data-ikon="settings" data-boy="28">Ayarlar</a>
           </div>
-          <a href="#ekle" class="ekle glass" aria-label="İşlem ekle">+</a>
+          <a href="#navigasyon" class="ekle" data-ikon="plus" data-boy="28" aria-label="İşlem ekle"></a>
         </nav>
       </div>
 
-      <div style="flex:1;min-width:280px">
+      <div style="flex:1;min-width:300px">
         <div class="etiketli">
           <span class="ad">Üst bar — çökmüş durum (glass aktif)</span>
           <div class="ustbar glass"><span class="bslk">Portföy</span>
-            <button class="btn btn--sm btn--duz">Düzenle</button></div>
+            <button type="button" class="btn btn--sm btn--duz">Düzenle</button></div>
         </div>
         <div class="etiketli" style="margin-top:20px">
           <span class="ad">Üst bar — large title (henüz kaydırılmadı, glass yok)</span>
           <div style="background:var(--bg-grouped);border-radius:var(--radius-ios-md);padding-bottom:12px">
             <div class="ustbar"><span class="bslk" style="opacity:0">Portföy</span>
-              <button class="btn btn--sm btn--duz">Düzenle</button></div>
+              <button type="button" class="btn btn--sm btn--duz">Düzenle</button></div>
             <div style="padding:0 16px"><span style="font-size:var(--text-large-title);line-height:var(--lh-large-title);font-weight:700;letter-spacing:.0118em">Portföy</span></div>
           </div>
         </div>
@@ -757,130 +648,109 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .4); }
 
   <div class="ornek">
     <h3>Masaüstü kabuk — sidebar</h3>
-    <p class="not">Masaüstünde tab bar yerine 240px sidebar; aksiyon butonu altta sabit.</p>
-    <nav class="kenar" aria-label="Ana gezinme (masaüstü)">
+    <p class="not">Masaüstünde tab bar yerine 240px sidebar; aksiyon butonu altta sabit. Pasif satırlar hover'da nötr katman alır.</p>
+    <nav class="kenar" aria-label="Ana gezinme (masaüstü örneği)">
       <div class="marka">Finans</div>
-      <a href="#ozet2" aria-current="page"><span aria-hidden="true">⌂</span>Özet</a>
-      <a href="#portfoy2"><span aria-hidden="true">◔</span>Portföy</a>
-      <a href="#butce2"><span aria-hidden="true">▤</span>Bütçe</a>
-      <a href="#ayarlar2"><span aria-hidden="true">⚙</span>Ayarlar</a>
-      <button class="btn btn--dolgulu" style="width:100%;margin-top:20px">+ İşlem ekle</button>
+      <a href="#navigasyon" aria-current="page" data-ikon="home">Özet</a>
+      <a href="#navigasyon" data-ikon="chart-pie">Portföy</a>
+      <a href="#navigasyon" data-ikon="wallet">Bütçe</a>
+      <a href="#navigasyon" data-ikon="settings">Ayarlar</a>
+      <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18" style="width:100%;margin-top:20px">İşlem ekle</button>
     </nav>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>13. Sheet — <code>Sheet</code></h2>
+<section class="bolum" id="sheet">
+  <h2>Sheet</h2>
   <p class="aciklama">
     Native <code>&lt;dialog&gt;</code> + <code>showModal()</code>: odak tuzağı, Esc ile kapanma ve arka
-    planın inert olması tarayıcıdan gelir. Grabber 58×4, üst köşe radius 28 — ikisi de Apple Figma
-    ölçüsü. Masaüstünde ortalanmış modale döner.
+    planın inert olması tarayıcıdan gelir; elle kurulan focus trap'ler bunlardan en az birini kaçırır.
+    Grabber 58×4, üst köşe radius 28 — ikisi de Apple Figma ölçüsü.
+    Masaüstünde ortalanmış modale döner.
   </p>
   <div class="ornek">
-    <button class="btn btn--dolgulu" id="sheetAc">İşlem Ekle sheet'ini aç</button>
-    <dialog class="sheet" id="sheet" aria-label="İşlem ekle">
+    <button type="button" class="btn btn--dolgulu" id="sheetAc" data-ikon="plus" data-boy="18">İşlem Ekle sheet'ini aç</button>
+    <dialog class="sheet" id="islem-sheet" aria-label="İşlem ekle">
       <div class="glass-medium">
         <span class="sheet-tut" aria-hidden="true"></span>
         <div class="sheet-basi"><h4>İşlem Ekle</h4>
-          <button class="sheet-kapat" id="sheetKapat" aria-label="Kapat">✕</button></div>
+          <button type="button" class="sheet-kapat" id="sheetKapat" data-ikon="cross" data-boy="14" aria-label="Kapat"></button></div>
       </div>
       <div class="sheet-govde">
-        <fieldset class="segment"><legend class="sr-only">İşlem türü</legend>
-          <label><input type="radio" name="tur" checked>Gider</label>
-          <label><input type="radio" name="tur">Gelir</label>
-          <label><input type="radio" name="tur">Transfer</label>
+        <fieldset class="segment">
+          <legend class="sr-only">İşlem türü</legend>
+          <div class="segment-kap">
+            <span class="segment-gosterge"></span>
+            <label><input type="radio" name="tur" checked>Gider</label>
+            <label><input type="radio" name="tur">Gelir</label>
+            <label><input type="radio" name="tur">Transfer</label>
+          </div>
         </fieldset>
         <label class="alan"><span class="lbl">Tutar</span>
           <input type="text" inputmode="decimal" placeholder="0,00 ₺"></label>
         <label class="alan"><span class="lbl">Açıklama</span>
           <input type="text" placeholder="Örn. Migros alışverişi"></label>
         <div class="liste">
-          <div class="satir-liste"><div class="icerik">Hesap</div>
-            <div class="sag">Ziraat Vadesiz</div><span class="chev" aria-hidden="true">›</span></div>
-          <div class="satir-liste"><div class="icerik">Kategori</div>
-            <div class="sag">Market</div><span class="chev" aria-hidden="true">›</span></div>
-          <div class="satir-liste"><div class="icerik">Tarih</div>
-            <div class="sag">7 Ağustos 2026</div><span class="chev" aria-hidden="true">›</span></div>
+          <div class="satir-liste satir-liste--tiklanabilir"><div class="icerik">Hesap</div>
+            <div class="sag">Ziraat Vadesiz</div><span class="chev" data-ikon="angle-right" data-boy="14"></span></div>
+          <div class="satir-liste satir-liste--tiklanabilir"><div class="icerik">Kategori</div>
+            <div class="sag">Market</div><span class="chev" data-ikon="angle-right" data-boy="14"></span></div>
+          <div class="satir-liste satir-liste--tiklanabilir"><div class="icerik">Tarih</div>
+            <div class="sag">7 Ağustos 2026</div><span class="chev" data-ikon="angle-right" data-boy="14"></span></div>
         </div>
-        <button class="btn btn--dolgulu btn--lg">Kaydet</button>
+        <button type="button" class="btn btn--dolgulu btn--lg">Kaydet</button>
       </div>
     </dialog>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>14. Liquid Glass</h2>
+<section class="bolum" id="desen">
+  <h2>Desen — Özet ekranı</h2>
   <p class="aciklama">
-    Apple bunu Figma'da sayısal variable olarak tanımlamış: Frost 6 (regular) / 16 (medium),
-    Opacity 25, Light Angle 0. Web karşılığı <code>backdrop-filter: blur() saturate()</code> +
-    üstten specular rim. Gerçek refraction (<code>feDisplacementMap</code>) yalnızca Chromium'da
-    çalışır, Safari desteklemez — yani iPhone'da çalışmaz, denenmedi.
+    Bileşenlerin birlikte nasıl durduğu. Sıra bilinçli: önce tek bir baskın rakam, sonra bağlam
+    (grafik), sonra detay (liste). HIG: <em>"don't require interaction to reveal critical information"</em> —
+    ana rakam her zaman görünür, etkileşim yalnızca detay verir.
   </p>
-  <div class="ornek" style="background:linear-gradient(135deg,var(--indigo),var(--cyan));padding:32px">
-    <div class="satir">
-      <div class="glass" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
-        <strong>.glass</strong> — tab bar, toolbar (Frost 6)</div>
-      <div class="glass-medium" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
-        <strong>.glass-medium</strong> — sheet, modal (Frost 16)</div>
+  <div class="ornek zemin-grouped">
+    <div style="max-width:520px;display:grid;gap:20px">
+      <div class="kart metrik">
+        <p class="m-etiket">Net Servet</p>
+        <p class="m-deger num">2.847.300<span class="m-kurus">,00 ₺</span></p>
+        <p class="m-delta m-delta--up num"><span data-ikon="arrow-trend-up" data-boy="16"></span> +312.400,00 ₺ (+%12,3)<span class="sr-only">artış</span></p>
+      </div>
+
+      <div>
+        <h4 class="liste-baslik">Bu ay</h4>
+        <div class="liste">
+          <div class="satir-liste"><div class="icerik">Gelir</div><div class="sag num" style="color:var(--green-metin)">+42.000,00 ₺</div></div>
+          <div class="satir-liste"><div class="icerik">Gider</div><div class="sag num" style="color:var(--red-metin)">−18.940,50 ₺</div></div>
+          <div class="satir-liste"><div class="icerik">Kalan</div><div class="sag num" style="color:var(--label)">23.059,50 ₺</div></div>
+        </div>
+        <p class="liste-dipnot">Kur ve gram altın fiyatı işlem anında donduruldu.</p>
+      </div>
+
+      <div>
+        <h4 class="liste-baslik">Bütçe hızı</h4>
+        <div class="kart" style="display:grid;gap:16px">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
+              <span>Market</span><span class="num" style="color:var(--label-2)">%76</span></div>
+            <div class="ilerleme" role="progressbar" aria-label="Market" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76" aria-valuetext="%76"><i style="width:76%"></i><span class="pace" style="left:66%"></span></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
+              <span>Yeme-içme <span class="rozet rozet--negatif">Aşım</span></span><span class="num" style="color:var(--red-metin)">%130</span></div>
+            <div class="ilerleme ilerleme--asim" role="progressbar" aria-label="Yeme-içme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="%130"><i style="width:100%"></i><span class="pace" style="left:66%"></span></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="bolum">
-  <h2>15. Ölçüler</h2>
-  <div class="ornek">
-    <div class="izgara">
-      <div><strong>Radius</strong><br>
-        <span style="color:var(--label-2);font-size:var(--text-subhead)">
-        sm 8 · md 12 · <strong>lg 18</strong> (kart) · xl 28 (sheet, tab bar) · macOS 6</span></div>
-      <div><strong>Boşluk</strong><br>
-        <span style="color:var(--label-2);font-size:var(--text-subhead)">
-        4pt tabanlı · varsayılan kenar 16 · kart içi 20 · bölüm arası 24</span></div>
-      <div><strong>Dokunma hedefi</strong><br>
-        <span style="color:var(--label-2);font-size:var(--text-subhead)">
-        Mobil min 44×44 · masaüstü 24 (işaretçi hassas)</span></div>
-      <div><strong>Satır yüksekliği</strong><br>
-        <span style="color:var(--label-2);font-size:var(--text-subhead)">
-        iOS 44 (alt başlıklı 58) · macOS 42</span></div>
-    </div>
-  </div>
-  <div class="ornek">
-    <h3>Concentric radius kuralı</h3>
-    <p class="not">
-      İç içe köşelerde <code>iç = dış − padding</code>. Kart içinde kart varsa uygula,
-      yoksa köşeler gözle "yanlış" görünür (WWDC25 #356).
-    </p>
-    <div class="satir">
-      <div style="background:var(--bg-card);border-radius:18px;padding:8px">
-        <div style="background:var(--fill-3);border-radius:10px;padding:16px;font-size:var(--text-subhead)">✓ 18 − 8 = 10</div></div>
-      <div style="background:var(--bg-card);border-radius:18px;padding:8px">
-        <div style="background:var(--fill-3);border-radius:18px;padding:16px;font-size:var(--text-subhead)">✗ ikisi de 18</div></div>
-    </div>
-  </div>
-</section>
-
+</main>
 </div>
-<script>
-(() => {
-  const kok = document.documentElement;
-  document.getElementById("tema").addEventListener("click", () => {
-    const sira = ["sistem", "acik", "koyu"];
-    kok.dataset.tema = sira[(sira.indexOf(kok.dataset.tema) + 1) % 3];
-  });
-
-  const sf = document.getElementById("sf"), sfBtn = document.getElementById("sfBtn");
-  sfBtn.addEventListener("click", () => {
-    const gorunur = sf.type === "text";
-    sf.type = gorunur ? "password" : "text";
-    sfBtn.setAttribute("aria-pressed", String(!gorunur));
-    sfBtn.setAttribute("aria-label", gorunur ? "Şifreyi göster" : "Şifreyi gizle");
-  });
-
-  const sheet = document.getElementById("sheet");
-  document.getElementById("sheetAc").addEventListener("click", () => sheet.showModal());
-  document.getElementById("sheetKapat").addEventListener("click", () => sheet.close());
-  sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
-})();
-</script>
+<script src="ikonlar.js"></script>
+<script src="components.js"></script>
 </body>
 </html>

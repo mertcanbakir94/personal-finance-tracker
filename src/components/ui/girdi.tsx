@@ -14,6 +14,9 @@ export const GIRDI_SINIF = [
   "block w-full text-[var(--label)] placeholder:text-[var(--label-3)]",
   "h-11 rounded-ios-md bg-[var(--fill-3)] px-4 text-[17px]",
   "md:h-mac-control md:rounded-mac md:border md:border-[var(--separator)] md:bg-transparent md:px-2 md:text-mac-body",
+  // Mobilde dolgu koyulaşır, masaüstünde macOS gibi kontur belirginleşir
+  "transition-[background-color,border-color] duration-[var(--sure-hizli)]",
+  "hover:bg-[var(--hover-guclu)] md:hover:bg-transparent md:hover:border-[var(--label-3)]",
   "focus-visible:outline-2 focus-visible:outline-[var(--blue)]",
 ].join(" ");
 

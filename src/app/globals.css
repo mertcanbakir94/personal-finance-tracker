@@ -56,6 +56,18 @@
   font-feature-settings: "tnum" 1;
 }
 
+/* Tab bar paneli — Figma referansı 233:170'ten birinci el:
+   Glass/chrome blur 14 · panel %70 beyaz · 1px separator konturu ·
+   gölge 0 8px 15px rgb(0 0 0 / .12). Genel `glass`tan ayrı tutuldu çünkü
+   o, üst bar gibi kontur yerine rim ışığı kullanan yüzeyler için. */
+@utility glass-nav {
+  background: var(--tab-panel);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid var(--separator);
+  box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+}
+
 /* Sheet giriş hareketi — iOS sheet eğrisi.
    prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
 @keyframes sheet-yukari {

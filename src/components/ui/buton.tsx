@@ -12,12 +12,16 @@ interface ButonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 /*
  * Renkler aksiyon ailesinden: Apple'ın ham #0088FF'i beyaz metin altında
  * 3,52:1 verir ve AA'dan geçmez. Ölçümler docs/design-system.md §13.3.
+ *
+ * Hover'da SADECE dolgulu ve yıkıcı zemin değiştirir, o da yalnızca light
+ * mode'da. Accent metinli varyantlarda (renkli/düz) zemin açılırsa metin
+ * AA'nın altına düşüyor — oradaki geri bildirim hareketle veriliyor (§Hareket).
  */
 const GORUNUM: Record<ButonGorunum, string> = {
-  dolgulu: "bg-[var(--blue-aksiyon)] text-white",
+  dolgulu: "bg-[var(--blue-aksiyon)] text-white hover:bg-[var(--blue-aksiyon-hover)]",
   renkli: "bg-[color-mix(in_srgb,var(--blue)_15%,transparent)] text-[var(--blue-metin)]",
   duz: "bg-transparent text-[var(--blue-metin)]",
-  yikici: "bg-[var(--red-aksiyon)] text-white",
+  yikici: "bg-[var(--red-aksiyon)] text-white hover:bg-[var(--red-aksiyon-hover)]",
 };
 
 /*
@@ -45,9 +49,13 @@ export function Buton({
     <button
       type={type}
       className={sinif(
-        "inline-flex shrink-0 select-none items-center justify-center gap-2 font-[590] transition-opacity",
+        "inline-flex shrink-0 select-none items-center justify-center gap-2 font-[590]",
+        // transform + background: ikisi de compositor dostu; layout'a dokunmaz
+        "transition-[background-color,transform,box-shadow] duration-[var(--sure-hizli)] ease-ios",
+        "hover:-translate-y-px hover:shadow-[0_2px_8px_rgb(0_0_0/0.16)]",
+        "active:translate-y-0 active:scale-[0.97] active:shadow-none active:opacity-80",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
-        "active:opacity-60 disabled:pointer-events-none disabled:opacity-40",
+        "disabled:pointer-events-none disabled:opacity-40",
         GORUNUM[gorunum],
         BOY[boy],
         className,

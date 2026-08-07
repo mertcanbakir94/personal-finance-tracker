@@ -26,7 +26,10 @@ export function Anahtar({ acik, degistir, etiket, devreDisi }: AnahtarProps) {
       disabled={devreDisi}
       onClick={() => degistir(!acik)}
       className={sinif(
-        "relative inline-flex shrink-0 items-center rounded-full transition-colors disabled:opacity-40",
+        "relative inline-flex shrink-0 items-center rounded-full disabled:opacity-40",
+        "transition-[background-color,box-shadow] duration-[var(--sure-hizli)]",
+        "hover:shadow-[0_0_0_4px_var(--hover-yuzey)]",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
         "h-[31px] w-[51px] p-0.5 md:h-4 md:w-9 md:p-[1.5px]",
         acik ? "bg-[var(--green)] md:bg-[var(--blue)]" : "bg-[var(--fill-2)]",
       )}

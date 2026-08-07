@@ -423,11 +423,38 @@ HIG verbatim:
 
 ⚠️ **Do NOT implement minimize-on-scroll here.** The HIG allows it, but losing navigation while scanning financial tables is costly. The capsule stays fixed.
 
-### 5.2 Our tab bar
+### 5.2 Our tab bar — measured from our own Figma file
 
 **4 tabs + a detached action button:** Overview · Portfolio · Budget · Settings, with a detached round **+** (add transaction) on the right.
 
 This satisfies the HIG's "don't use tab bars for actions" rule and follows the detached-button pattern in Apple's own example. The earlier "center + button" design violated the HIG.
+
+Redesigned **August 7, 2026** against the project's own Figma file
+(`9TShd3O9Ef9jnGJVOzSQY5`, node `233:170`). Every number below is first-hand:
+
+| Part | Value |
+|---|---|
+| Capsule | **62** tall, `border-radius: 999px`, panel `rgba(255,255,255,.7)` |
+| Capsule border / shadow | 1px `--separator` · `0 8px 15px rgb(0 0 0 / .12)` |
+| Glass blur | **14** (`Glass/chrome`), not the 24 used elsewhere |
+| Tab | 54 tall, padding 6 top / 7 bottom / 8 sides |
+| Icon | **28** |
+| Label | **10 / 12**, weight **590** |
+| Selection pill | 54 tall, `border-radius: 999px`, fill **12% blue** |
+| Screen inset | **25** left/right/bottom |
+| Gap capsule ↔ button | **8** |
+| Action button | **62 × 62** solid `--blue-aksiyon` circle, white 28 icon, `0 8px 15px rgb(0 0 0 / .16)` |
+
+Two things changed from the first implementation: the selected tab now sits on a
+**tinted capsule** rather than only changing colour, and the action button is a
+**solid blue circle** rather than glass. The capsule **slides** between tabs on
+`translateX`, so position becomes a second selection signal alongside colour —
+useful when colour alone is hard to read.
+
+⚠️ The Figma frame labels its second tab **İşlemler**; the code keeps
+**Portföy**. That is deliberate: `03-urun/akislar/site-haritasi.md` puts
+`/islemler` in V1 and hides it in V0, so the route contract wins over the mock.
+Labels come from `src/config/site.ts`.
 
 ---
 
@@ -539,22 +566,78 @@ remains required, but it satisfies WCAG 1.4.1 (use of color), not 1.4.3
 | List add/remove | AutoAnimate | ~2 KB |
 | Sheet spring, number counter | Motion — only if needed | ~32 KB |
 
-iOS sheet curve: `cubic-bezier(0.32, 0.72, 0, 1)`
+Tokens: `--sure-hizli` 150ms (hover, colour) · `--sure-normal` 250ms (sliding
+indicators, bar collapse) · `--sure-sheet` 400ms · `--ease-ios`
+`cubic-bezier(0.32, 0.72, 0, 1)`.
 
-Check `@media (prefers-reduced-motion: reduce)` for every animation.
+`@media (prefers-reduced-motion: reduce)` zeroes every duration globally in
+`globals.css`, including the sheet animation.
+
+Animate **only compositor-friendly properties** — `transform` and `opacity`.
+No width/height/margin animation anywhere in the system.
+
+### 8.1 Hover — three rules, all contrast-derived
+
+Tailwind v4 already wraps `hover:` in `@media (hover: hover)`, so touch devices
+never get a stuck hover state; no extra guard is needed.
+
+1. **Filled buttons** darken in light mode (`--blue-aksiyon-hover`, 6.73:1).
+   In dark mode the fill **does not change**: every lighter candidate drops the
+   white label below AA (best was 4.46:1), and darkening pushes the button's own
+   boundary against the card under 3:1. Dark mode gets its feedback from motion.
+2. **Accent-text buttons** (tinted, plain) never change background — lightening
+   it drops `--blue-metin` below AA. Motion only.
+3. **List rows, sidebar items** take the neutral `--hover-yuzey` layer.
+   ⚠️ In dark mode that layer **darkens rather than lightens**: lightening
+   measured 3.71:1 for accent text on the hovered row, darkening measured 5.06:1.
+
+Shared motion language: `hover` lifts by 1px with a soft shadow, `active`
+scales to 0.97. Both are `transform`, so neither touches layout.
+
+Hover is applied **only to genuinely interactive elements**. A static balance row
+that highlights under the cursor is a false affordance — `ListeSatir` opts in via
+`href` or `tiklanabilir`.
 
 ---
 
 ## 9. Icons
 
-**Phosphor** primary, **Lucide** fallback. An open-license replacement for SF Symbols — the only large set with 6 weights and a `fill` variant, so the iOS tab-bar language (selected = filled, unselected = outline) reproduces exactly.
+**Uicons by Flaticon — Solid** (`fi-sr-*`), on a 24×24 canvas. Replaced Phosphor
+on August 7, 2026; `@phosphor-icons/react` has been removed from the project.
+
+SVGs are pulled from the Figma file with `download_assets` and turned into path
+data by `scripts/ikon-uret.mjs` → `src/components/ikon/yollar.ts`. The source
+SVGs are committed under `src/components/ikon/kaynak/` for provenance. Adding an
+icon means exporting it from Figma and re-running the script — nothing is drawn
+by hand.
 
 ```tsx
-import { House, ChartPieSlice, Wallet, Gear } from "@phosphor-icons/react";
-<House size={26} weight={active ? "fill" : "regular"} />
+import { Ikon } from "@/components/ikon";
+<Ikon ad="home" boy={28} />              // tab bar
+<Ikon ad="angle-right" boy={14} />       // list chevron
+<Ikon ad="trash" boy={18} etiket="Sil" />  // icon-only button: give a label
 ```
 
-**26px, not 24** — closer to SF Symbols' optical size.
+`fill="currentColor"` — the icon always inherits its colour from the surrounding
+text, so it follows whatever token that context uses (`--label`, `--blue-metin`,
+`--red-metin` …) with no colour prop.
+
+**Sizes:** tab bar 28 · sidebar and list 20 · inside a button 18 · chevron 14.
+
+### 9.1 🔴 Two constraints worth knowing
+
+1. **Single weight.** Only the *Solid* page of the Figma file was reachable
+   (`get_metadata` on the file lists just one page, which is misleading, and the
+   regular `fi-rr-*` set would need the file open in the Figma desktop app).
+   So the Phosphor pattern of *outline when unselected, filled when selected* is
+   gone. Selection is now carried by **colour and position** instead — the tab
+   bar's sliding tinted capsule, which the Figma reference does the same way.
+2. **⚠️ Attribution is required.** Uicons is free for commercial use *with
+   attribution*; the paid tier removes that. An attribution line
+   ("Uicons by Flaticon", linking to flaticon.com/uicons) must appear in the app
+   — Settings › About is the natural home. This is a licence obligation, not a
+   nicety. Phosphor (MIT) had no such requirement, so this is a new obligation
+   the icon switch introduced.
 
 ---
 

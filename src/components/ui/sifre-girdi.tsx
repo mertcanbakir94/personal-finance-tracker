@@ -1,7 +1,7 @@
 "use client";
 
-import { Eye, EyeSlash } from "@phosphor-icons/react";
 import { type InputHTMLAttributes, useId, useState } from "react";
+import { Ikon } from "@/components/ikon";
 import { GIRDI_SINIF } from "@/components/ui/girdi";
 import { sinif } from "@/lib/sinif";
 
@@ -46,9 +46,9 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
           onClick={() => setGorunur((g) => !g)}
           aria-label={gorunur ? "Şifreyi gizle" : "Şifreyi göster"}
           aria-pressed={gorunur}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--label-2)] md:w-8"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-ios-md text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:text-[var(--label)] md:w-8"
         >
-          {gorunur ? <EyeSlash size={20} /> : <Eye size={20} />}
+          <Ikon ad={gorunur ? "eye-crossed" : "eye"} boy={18} />
         </button>
       </div>
 

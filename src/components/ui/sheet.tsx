@@ -1,7 +1,7 @@
 "use client";
 
-import { X } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Ikon } from "@/components/ikon";
 import { sinif } from "@/lib/sinif";
 
 interface SheetProps {
@@ -79,9 +79,9 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
               type="button"
               onClick={kapat}
               aria-label="Kapat"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)]"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-guclu)] hover:text-[var(--label)]"
             >
-              <X size={16} weight="bold" />
+              <Ikon ad="cross" boy={14} />
             </button>
           </div>
         </div>
