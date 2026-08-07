@@ -35,14 +35,14 @@ export function SegmentliKontrol<T extends string>({
     // fieldset'e doğrudan grid verilmez — Safari'de fieldset flex/grid kabı sorunlu
     <fieldset className={className}>
       <legend className="sr-only">{etiket}</legend>
-      <div className="grid h-8 auto-cols-fr grid-flow-col rounded-full bg-[var(--fill-3)] p-0.5 md:h-[24px]">
+      <div className="grid h-8 auto-cols-fr grid-flow-col rounded-full bg-[var(--fill-3)] p-0.5 md:h-mac-control">
         {secenekler.map((s) => {
           const secili = s.deger === deger;
           return (
             <label
               key={s.deger}
               className={sinif(
-                "flex cursor-pointer select-none items-center justify-center rounded-full px-3 text-subhead transition-colors md:text-[12px]/[15px]",
+                "flex cursor-pointer select-none items-center justify-center rounded-full px-3 text-subhead transition-colors md:text-mac-callout",
                 "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--blue)]",
                 secili
                   ? "bg-[var(--segment-secili)] font-[590] shadow-[0_1px_4px_rgb(0_0_0/0.12)]"

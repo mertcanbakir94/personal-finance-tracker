@@ -34,7 +34,7 @@ export function Sidebar() {
               className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] tracking-[-0.0153em]"
               style={{
                 background: aktif ? "var(--fill-3)" : "transparent",
-                color: aktif ? "var(--blue)" : "var(--label)",
+                color: aktif ? "var(--blue-metin)" : "var(--label)",
                 fontWeight: aktif ? 590 : 400,
               }}
             >
@@ -48,7 +48,7 @@ export function Sidebar() {
       <Link
         href="/islem/yeni"
         className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-[15px] font-[590] text-white"
-        style={{ background: "var(--blue)" }}
+        style={{ background: "var(--blue-aksiyon)" }}
       >
         <Plus size={18} weight="bold" />
         İşlem ekle

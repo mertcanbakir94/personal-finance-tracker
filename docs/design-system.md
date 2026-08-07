@@ -7,6 +7,11 @@
 **August 6, 2026** · Sources: Apple's official **iOS & iPadOS 27** and **macOS 27** Figma UI Kits + the Human Interface Guidelines.
 This file is the single source for building the Figma library and for `src/styles/tokens.css`.
 
+> 👁 **Visual counterpart: [`components.html`](./components.html)** — every component
+> rendered with finance-tracker examples (net worth metric, account list, budget
+> progress, add-transaction sheet), in both themes and both densities. Open it
+> directly in a browser; it is self-contained and needs no build step.
+
 > **Where these values came from:** the **variable definitions in Apple's Figma
 > files were read directly** (`get_variable_defs`), and typography/component
 > rules were pulled from the HIG's own JSON data layer. These are first-hand
@@ -122,6 +127,47 @@ Text/icons sitting on a Liquid Glass surface use the **vibrant** variant, not th
   --separator-v: light-dark(#E6E6E6, #2C2C2E);
 }
 ```
+
+### 1.4b 🔴 Action family — the colors that carry text and fills
+
+Apple's raw accents fail WCAG AA in light mode when used as **text** or as a
+**fill under white text**. Measured on white:
+
+| Raw Apple value | As text on white | Verdict |
+|---|---|---|
+| `--blue` `#0088FF` | **3.52:1** | fails AA (link, active tab, plain button) |
+| `--green` `#34C759` | **2.22:1** | fails outright (delta figures) |
+| `--orange` `#FF9500` | **2.20:1** | fails outright (warning badge) |
+| `--red` `#FF3B30` | **3.55:1** | fails AA (error text) |
+| white on `--blue` fill | **3.52:1** | fails AA (primary button label) |
+
+Per the project's standing decision — *accessibility over Apple fidelity where
+Apple's own palette fails AA* — the raw `--blue/--green/--red/--orange` stay
+**pristine** and are used for icons, borders, chart series and graphical fills.
+Text and button fills use a separate family:
+
+```css
+/* Fills, with white text on top */
+--blue-aksiyon: light-dark(#0069d9, #0a6fe0);   /* white: 5.22:1 · 4.81:1 */
+--red-aksiyon:  light-dark(#d93025, #d93025);   /* white: 4.77:1 */
+
+/* Text and icons carrying an accent */
+--blue-metin:   light-dark(#0062cc, #0a84ff);   /* 5.80:1 · 4.66:1 */
+--green-metin:  light-dark(#1e7a34, #30d158);   /* 5.40:1 · 8.42:1 */
+--red-metin:    light-dark(#c9000f, #ff453a);   /* 6.02:1 · 4.99:1 */
+--orange-metin: light-dark(#9a5200, #ff9f0a);   /* 5.86:1 · 8.28:1 */
+```
+
+This mirrors the `color/action/*` split already made in the Figma library.
+Dark mode mostly keeps Apple's values because they already pass on a dark card;
+only the filled-button blue needed darkening (`#0A84FF` gives white just
+3.65:1).
+
+**Label alphas are raised too.** Apple's light-mode secondary (60%) measures
+3.44:1 and tertiary (30%) measures 1.73:1; dark tertiary (30%) measures 2.48:1.
+The tokens ship at **75% / 62%** light and **60% / 50%** dark → 5.16:1, 3.62:1,
+5.95:1, 4.55:1. Tertiary is deliberately held to the 3:1 UI threshold: it is
+placeholder and disabled text, never body copy.
 
 ### 1.5 🔴 Grouped-list inversion
 
@@ -471,7 +517,15 @@ The HIG has no "financial UI" section — but the Charts and Entering Data secti
 .metric__delta--up{ color:var(--green) } .metric__delta--down{ color:var(--red) }
 ```
 
-`font-weight: 590` is not just aesthetics — it pushes the `#34C759` green past its contrast threshold.
+⚠️ **Correction (Aug 7, 2026).** An earlier version of this file claimed that
+`font-weight: 590` "pushes the green past its contrast threshold." **That is
+false** — font weight does not change a contrast ratio at all, and WCAG's
+large-text exemption (3:1) needs ≥18.66px **bold** or ≥24px, which a 16px/590
+callout is not. `#34C759` on white measures **2.22:1** and fails outright.
+What actually carries the delta is `--green-metin` / `--red-metin` from the
+action family (§1.7): 5.40:1 and 6.02:1. The ▲/▼ + sign + `sr-only` text
+remains required, but it satisfies WCAG 1.4.1 (use of color), not 1.4.3
+(contrast) — the two are separate obligations.
 
 (In the app itself, user-facing copy and number formatting are Turkish `tr-TR`; the English strings above are documentation examples.)
 
@@ -726,11 +780,39 @@ build on Vercel, custom domain `finance.mertcanbakir.com`).
 No feature below Baseline 2024 is load-bearing; the only progressive
 enhancement is glass blur (degrades to a translucent solid).
 
-### 13.3 Known accessibility trade-offs (intentional)
+### 13.3 Contrast audit — every pair measured
 
-- `#34C759` green fails 4.5:1 on white for small text → mitigated by weight
-  590+ and the ▲/▼ + sign + `sr-only` convention (§7.1); color is never the
-  only signal.
+Audited **August 7, 2026**. All 20 text/background pairs the components
+actually produce were computed (WCAG 2.x relative luminance, alpha values
+composited against their real backdrop) rather than eyeballed. Nine failed and
+were fixed via the action family (§1.4b); the table below is the state after
+the fix.
+
+| Pair | Light | Dark |
+|---|---|---|
+| `--label-2` on card | 5.16:1 | 5.95:1 |
+| `--label-3` on card (3:1 UI threshold) | 3.62:1 | 4.55:1 |
+| `--blue-metin` on card | 5.80:1 | 4.66:1 |
+| `--blue-metin` on grouped background | 5.20:1 | — |
+| white on `--blue-aksiyon` | 5.22:1 | 4.81:1 |
+| white on `--red-aksiyon` | 4.77:1 | 4.77:1 |
+| `--green-metin` on its 15% tint (badge) | 4.78:1 | 8.42:1 |
+| `--red-metin` on its 15% tint | 4.92:1 | 4.99:1 |
+| `--orange-metin` on its 15% tint | 5.20:1 | 8.28:1 |
+| `--blue-metin` on 15% blue tint (tinted button) | 4.84:1 | — |
+| `--red` error outline (3:1 UI threshold) | 3.55:1 | — |
+
+Reproduce with the script in the session scratchpad, or any WCAG calculator —
+composite the alpha tokens against `#FFFFFF` (card) or `#1C1C1E` (dark card)
+before measuring.
+
+### 13.4 Remaining intentional trade-offs
+
 - Buttons `sm`/`md` collapse to 24px height on desktop (macOS-authentic);
   pointer precision makes this acceptable — touch devices always get ≥44px.
-- `prefers-reduced-motion` is globally enforced in `globals.css`.
+- Tertiary label is held to 3:1, not 4.5:1 — it is only ever placeholder and
+  disabled text, which WCAG treats differently from body copy.
+- `prefers-reduced-motion` is globally enforced in `globals.css` and zeroes
+  every duration, including the sheet animation.
+- Raw `--green` / `--orange` remain in use as **graphical** fills (progress
+  bars, chart series) where the 3:1 non-text threshold applies, not 4.5:1.

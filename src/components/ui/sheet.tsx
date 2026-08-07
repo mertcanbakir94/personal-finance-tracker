@@ -58,13 +58,14 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
       onClose={kapat}
       className={sinif(
         "sheet-giris fixed inset-x-0 bottom-0 top-auto m-0 w-full text-[var(--label)]",
-        "rounded-t-[28px] bg-[var(--bg-grouped)] backdrop:bg-black/40",
+        "rounded-t-ios-xl bg-[var(--bg-grouped)] backdrop:bg-black/40",
         boy === "yarim" ? "h-[50svh]" : "h-[92svh]",
-        "md:inset-0 md:m-auto md:h-auto md:max-h-[80svh] md:w-[520px] md:rounded-[18px]",
+        "md:inset-0 md:m-auto md:h-auto md:max-h-[80svh] md:w-[520px] md:rounded-ios-lg",
       )}
     >
       <div className="flex h-full flex-col">
-        <div className="glass-medium sticky top-0 shrink-0 rounded-t-[28px] md:rounded-t-[18px]">
+        {/* shrink-0 yeter: başlık kaydırma kabının dışında, sticky işe yaramaz */}
+        <div className="glass-medium shrink-0 rounded-t-ios-xl md:rounded-t-ios-lg">
           {/* Grabber — Apple Figma: 58×4, yalnızca mobil sheet'te */}
           <div aria-hidden className="flex justify-center pt-1.5 md:hidden">
             <span className="h-1 w-[58px] rounded-full bg-[var(--fill-2)]" />

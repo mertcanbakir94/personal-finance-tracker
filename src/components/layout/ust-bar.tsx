@@ -55,7 +55,7 @@ export function UstBar({ baslik, sagAksiyon, buyukBaslik, className }: UstBarPro
       <header
         style={{ height: BAR_YUKSEKLIK }}
         className={sinif(
-          "sticky top-0 z-30 flex items-center gap-2 px-4 transition-colors duration-200",
+          "sticky top-0 z-30 flex items-center gap-2 px-4 transition-colors duration-[var(--sure-normal)]",
           cokmus && "glass rounded-none border-x-0 border-t-0",
           className,
         )}
@@ -63,7 +63,7 @@ export function UstBar({ baslik, sagAksiyon, buyukBaslik, className }: UstBarPro
         <BarBaslik
           aria-hidden={buyukBaslik || undefined}
           className={sinif(
-            "min-w-0 flex-1 truncate text-headline text-[var(--label-vib)] transition-opacity duration-200 md:text-mac-headline",
+            "min-w-0 flex-1 truncate text-headline text-[var(--label-vib)] transition-opacity duration-[var(--sure-normal)] md:text-mac-headline",
             buyukBaslik && !cokmus && "opacity-0",
           )}
         >

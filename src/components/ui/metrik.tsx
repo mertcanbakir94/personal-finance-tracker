@@ -11,15 +11,16 @@ interface MetrikProps {
 }
 
 const DELTA_RENK = {
-  up: "var(--green)",
-  down: "var(--red)",
+  up: "var(--green-metin)",
+  down: "var(--red-metin)",
   flat: "var(--label-2)",
 } as const;
 
 /**
  * Büyük rakam + delta kalıbı (HIG Charts: "The data itself should be most
- * prominent"). Delta'da renk tek sinyal değil: ▲/▼ + işaret + sr-only metin.
- * `font-[590]` estetik değil — yeşilin kontrast eşiğini geçirir.
+ * prominent"). Delta'da renk tek sinyal değil: ▲/▼ + işaret + sr-only metin
+ * (WCAG 1.4.1). Kontrastı sağlayan şey ise ağırlık değil `--green-metin` /
+ * `--red-metin` aksiyon renkleri — font ağırlığı kontrast oranını değiştirmez.
  */
 export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps) {
   const [tam, kalan] = tl(deger).split(",");

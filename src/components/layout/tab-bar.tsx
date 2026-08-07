@@ -34,7 +34,7 @@ export function TabBar() {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex items-center gap-2.5 px-4 pb-5 md:hidden"
         style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
       >
-        <div className="glass pointer-events-auto grid h-14 flex-1 auto-cols-fr grid-flow-col rounded-[28px]">
+        <div className="glass pointer-events-auto grid h-14 flex-1 auto-cols-fr grid-flow-col rounded-ios-xl">
           {SEKMELER.map(({ href, etiket, Ikon }) => {
             const aktif = href === "/" ? yol === "/" : yol.startsWith(href);
             return (
@@ -43,7 +43,7 @@ export function TabBar() {
                 href={href}
                 aria-current={aktif ? "page" : undefined}
                 className="flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] leading-[13px] font-medium"
-                style={{ color: aktif ? "var(--blue)" : "var(--label-vib-2)" }}
+                style={{ color: aktif ? "var(--blue-metin)" : "var(--label-vib-2)" }}
               >
                 <Ikon size={26} weight={aktif ? "fill" : "regular"} />
                 {etiket}
@@ -55,8 +55,8 @@ export function TabBar() {
         <Link
           href="/islem/yeni"
           aria-label="İşlem ekle"
-          className="glass pointer-events-auto grid size-14 place-items-center rounded-[28px]"
-          style={{ color: "var(--blue)" }}
+          className="glass pointer-events-auto grid size-14 place-items-center rounded-ios-xl"
+          style={{ color: "var(--blue-metin)" }}
         >
           <Plus size={24} weight="bold" />
         </Link>

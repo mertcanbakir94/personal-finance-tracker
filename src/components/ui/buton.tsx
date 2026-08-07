@@ -9,11 +9,15 @@ interface ButonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   boy?: ButonBoy;
 }
 
+/*
+ * Renkler aksiyon ailesinden: Apple'ın ham #0088FF'i beyaz metin altında
+ * 3,52:1 verir ve AA'dan geçmez. Ölçümler docs/design-system.md §13.3.
+ */
 const GORUNUM: Record<ButonGorunum, string> = {
-  dolgulu: "bg-[var(--blue)] text-white",
-  renkli: "bg-[color-mix(in_srgb,var(--blue)_15%,transparent)] text-[var(--blue)]",
-  duz: "bg-transparent text-[var(--blue)]",
-  yikici: "bg-[var(--red)] text-white",
+  dolgulu: "bg-[var(--blue-aksiyon)] text-white",
+  renkli: "bg-[color-mix(in_srgb,var(--blue)_15%,transparent)] text-[var(--blue-metin)]",
+  duz: "bg-transparent text-[var(--blue-metin)]",
+  yikici: "bg-[var(--red-aksiyon)] text-white",
 };
 
 /*
@@ -24,9 +28,9 @@ const GORUNUM: Record<ButonGorunum, string> = {
  * lg belirgin CTA olarak 32'ye iner.
  */
 const BOY: Record<ButonBoy, string> = {
-  sm: "h-8 rounded-[8px] px-3 text-subhead md:h-[24px] md:rounded-[6px] md:px-4 md:text-[13px]/[16px]",
-  md: "h-11 rounded-[12px] px-4 text-body md:h-[24px] md:rounded-[6px] md:px-4 md:text-[13px]/[16px]",
-  lg: "h-[50px] rounded-[12px] px-5 text-body md:h-8 md:rounded-[6px] md:text-[13px]/[16px]",
+  sm: "h-8 rounded-ios-sm px-3 text-subhead md:h-mac-control md:rounded-mac md:px-4 md:text-mac-body",
+  md: "h-11 rounded-ios-md px-4 text-body md:h-mac-control md:rounded-mac md:px-4 md:text-mac-body",
+  lg: "h-[50px] rounded-ios-md px-5 text-body md:h-8 md:rounded-mac md:text-mac-body",
 };
 
 /** Apple buton — filled / tinted / plain / destructive. */

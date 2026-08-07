@@ -24,10 +24,7 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
 
   return (
     <div className={className}>
-      <label
-        htmlFor={girdiId}
-        className="mb-1.5 block text-subhead font-[590] md:text-[13px]/[16px]"
-      >
+      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590] md:text-mac-body">
         {etiket}
       </label>
 
@@ -56,7 +53,7 @@ export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiP
       </div>
 
       {hata && (
-        <p id={hataId} className="mt-1.5 text-footnote text-[var(--red)]">
+        <p id={hataId} className="mt-1.5 text-footnote text-[var(--red-metin)]">
           {hata}
         </p>
       )}

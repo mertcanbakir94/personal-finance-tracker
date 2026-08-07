@@ -12,8 +12,8 @@ interface GirdiProps extends InputHTMLAttributes<HTMLInputElement> {
  */
 export const GIRDI_SINIF = [
   "block w-full text-[var(--label)] placeholder:text-[var(--label-3)]",
-  "h-11 rounded-[12px] bg-[var(--fill-3)] px-4 text-[17px]",
-  "md:h-[24px] md:rounded-[6px] md:border md:border-[var(--separator)] md:bg-transparent md:px-2 md:text-[13px]",
+  "h-11 rounded-ios-md bg-[var(--fill-3)] px-4 text-[17px]",
+  "md:h-mac-control md:rounded-mac md:border md:border-[var(--separator)] md:bg-transparent md:px-2 md:text-mac-body",
   "focus-visible:outline-2 focus-visible:outline-[var(--blue)]",
 ].join(" ");
 
@@ -30,10 +30,7 @@ export function Girdi({ etiket, hata, id, className, ...rest }: GirdiProps) {
 
   return (
     <div className={className}>
-      <label
-        htmlFor={girdiId}
-        className="mb-1.5 block text-subhead font-[590] md:text-[13px]/[16px]"
-      >
+      <label htmlFor={girdiId} className="mb-1.5 block text-subhead font-[590] md:text-mac-body">
         {etiket}
       </label>
       <input
@@ -44,7 +41,7 @@ export function Girdi({ etiket, hata, id, className, ...rest }: GirdiProps) {
         {...rest}
       />
       {hata && (
-        <p id={hataId} className="mt-1.5 text-footnote text-[var(--red)]">
+        <p id={hataId} className="mt-1.5 text-footnote text-[var(--red-metin)]">
           {hata}
         </p>
       )}

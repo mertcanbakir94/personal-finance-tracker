@@ -41,7 +41,7 @@ export function GrafikKart({
     fiyatTarihi !== undefined && Date.now() - new Date(fiyatTarihi).getTime() > BAYAT_MS;
 
   return (
-    <section className={sinif("rounded-[18px] bg-[var(--bg-card)] p-5", className)}>
+    <section className={sinif("rounded-ios-lg bg-[var(--bg-card)] p-5", className)}>
       <div className="mb-4 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-headline">{baslik}</h2>

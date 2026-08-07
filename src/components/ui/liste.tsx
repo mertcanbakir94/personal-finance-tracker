@@ -17,7 +17,7 @@ export function ListeGrup({ baslik, dipnot, children, className }: ListeGrupProp
   return (
     <section className={className}>
       {baslik && <h3 className="mx-1 mb-2 text-subhead font-[590]">{baslik}</h3>}
-      <div className="overflow-hidden rounded-[18px] bg-[var(--bg-card)]">{children}</div>
+      <div className="overflow-hidden rounded-ios-lg bg-[var(--bg-card)]">{children}</div>
       {dipnot && <p className="mx-1 mt-2 text-footnote text-[var(--label-2)]">{dipnot}</p>}
     </section>
   );
@@ -43,7 +43,7 @@ export function ListeSatir({ sol, sag, chevronlu, children, className }: ListeSa
     <div
       className={sinif(
         "flex min-h-11 items-center gap-3 border-b-[0.5px] border-[var(--separator-v)] px-4 py-[11px] last:border-b-0",
-        "md:min-h-[42px] md:py-2",
+        "md:min-h-mac-row md:py-2",
         className,
       )}
     >

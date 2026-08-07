@@ -10,5 +10,5 @@ import { sinif } from "@/lib/sinif";
  * ⚠️ Kart içinde köşeli öğe varsa concentric radius: iç = 18 − padding.
  */
 export function Kart({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={sinif("rounded-[18px] bg-[var(--bg-card)] p-5", className)} {...rest} />;
+  return <div className={sinif("rounded-ios-lg bg-[var(--bg-card)] p-5", className)} {...rest} />;
 }
