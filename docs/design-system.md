@@ -665,11 +665,31 @@ Code identifiers and file names are Turkish by project convention (see
 | StatTile | `metrik.tsx` | §7.2 pattern, ▲/▼ + sr-only via `delta()` |
 | ProgressBar | `ilerleme.tsx` | warning ≥80%, overrun >100%, pace line |
 | EmptyState | `bos-durum.tsx` | calm tone |
+| Input (password) | `sifre-girdi.tsx` | show/hide toggle, shares `GIRDI_SINIF` with `girdi.tsx` |
+| **NavBar** | `../layout/ust-bar.tsx` | large title ↔ inline collapse, scroll edge effect |
+| **Sheet** | `sheet.tsx` | native `<dialog>`, grabber 58×4, radius 28 → desktop modal |
+| **ChartCard** | `../grafik/grafik-kart.tsx` | `price_date` freshness badge, fixed min-height |
 | TabBar | `../layout/tab-bar.tsx` | ✓ pre-existing |
 | Sidebar | `../layout/sidebar.tsx` | ✓ pre-existing |
-| NavBar / Sheet / ChartCard | — | arrive with screen production |
 
-Helper: `src/lib/sinif.ts` (dependency-free class joiner).
+The §10 inventory is now complete in code. Helper: `src/lib/sinif.ts`
+(dependency-free class joiner).
+
+**Implementation notes worth keeping:**
+
+- **NavBar collapse uses `IntersectionObserver`, not a scroll handler.** A scroll
+  listener fires on every frame and janks; the observer only wakes at the
+  threshold. Glass and the scroll edge effect appear **only** while collapsed —
+  that is the HIG rule (the effect exists because content slid under the bar).
+  While the large title is visible, the bar's copy of the title is a `<span>`
+  with `aria-hidden`, so screen readers don't announce the title twice.
+- **Sheet is a native `<dialog>` with `showModal()`.** Focus trapping, Esc, and
+  background inertness come from the browser; hand-rolled focus traps miss at
+  least one of those. Backdrop dismissal is bound with a native `click`
+  listener rather than a JSX `onClick`, because `<dialog>`'s backdrop is not a
+  separate node — the click lands on the dialog itself.
+- **ChartCard reserves its chart area with `min-height`.** Charts mount after
+  data arrives; without the reservation the page shifts (CLS).
 
 ---
 
@@ -685,7 +705,7 @@ build on Vercel, custom domain `finance.mertcanbakir.com`).
 | `next build` (Turbopack, production) | ✅ compiles, all routes prerender |
 | `tsc --noEmit` | ✅ clean |
 | Biome lint | ✅ clean (a11y rule drove SegmentedControl to native radios) |
-| CSS bundle (gzip) | **~5.7 KB** — budget is 30 KB |
+| CSS bundle (gzip) | **~6.1 KB** — budget is 30 KB |
 | Added JS dependencies | **0** — the whole system is CSS tokens + markup |
 
 ### 13.2 Browser support of the CSS features used
@@ -699,6 +719,9 @@ build on Vercel, custom domain `finance.mertcanbakir.com`).
 | `font-variant-numeric` | tabular figures | universal |
 | `env(safe-area-inset-*)` | floating tab bar | iOS Safari (target device) |
 | variable `font-weight: 590` | emphasized text | SF Pro (system) and Inter are variable fonts |
+| `<dialog>` + `showModal()` | Sheet | Chrome 37+, Safari 15.4+, Firefox 98+ |
+| `IntersectionObserver` | NavBar collapse | universal in modern browsers |
+| `svh` units | Sheet heights | Chrome 108+, Safari 15.4+, Firefox 101+ |
 
 No feature below Baseline 2024 is load-bearing; the only progressive
 enhancement is glass blur (degrades to a translucent solid).

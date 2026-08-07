@@ -31,13 +31,18 @@
     user-select: none;
   }
 
-  /* HIG: reduce motion her animasyonda kontrol edilir */
+  /* HIG: reduce motion her animasyonda kontrol edilir.
+     `!important` kasıtlı — bileşen içi animasyonları ezmesi gerekiyor, yoksa
+     kural sessizce etkisiz kalır. Erişilebilirlik sıfırlamasının standart deseni. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması bileşen animasyonlarını ezmeli */
       animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması bileşen geçişlerini ezmeli */
       transition-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması yumuşak kaydırmayı ezmeli */
       scroll-behavior: auto !important;
     }
   }
@@ -49,6 +54,21 @@
 @utility num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+/* Sheet giriş hareketi — iOS sheet eğrisi.
+   prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
+@keyframes sheet-yukari {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@utility sheet-giris {
+  animation: sheet-yukari 400ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @utility sr-only {
