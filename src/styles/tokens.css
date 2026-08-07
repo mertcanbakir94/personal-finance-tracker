@@ -53,6 +53,39 @@
   /* ── Layout (Apple Figma) ── */
   --spacing-safe: 16px; /* iPhone içerik kenar boşluğu */
   --spacing-tap: 44px; /* minimum dokunma hedefi */
+
+  /* ══ macOS 27 katmanı — masaüstü (≥768px) yoğunluğu ══
+     Kaynak: macOS 27 Figma UI Kit variable tanımları (birinci el)
+     + HIG macOS type scale. Mobilde iOS ölçeği geçerli kalır. */
+
+  /* Tipografi (HIG macOS scale — minimum 10pt) */
+  --text-mac-large-title: 1.625rem; /* 26 */
+  --text-mac-large-title--line-height: 2rem; /* 32 */
+  --text-mac-title-1: 1.375rem; /* 22 */
+  --text-mac-title-1--line-height: 1.625rem; /* 26 */
+  --text-mac-title-2: 1.0625rem; /* 17 */
+  --text-mac-title-2--line-height: 1.375rem; /* 22 */
+  --text-mac-title-3: 0.9375rem; /* 15 */
+  --text-mac-title-3--line-height: 1.25rem; /* 20 */
+  --text-mac-headline: 0.8125rem; /* 13 — Bold (700), iOS'un 590'ı değil */
+  --text-mac-headline--line-height: 1rem; /* 16 */
+  --text-mac-headline--font-weight: 700;
+  --text-mac-body: 0.8125rem; /* 13 — macOS varsayılan gövde */
+  --text-mac-body--line-height: 1rem; /* 16 */
+  --text-mac-callout: 0.75rem; /* 12/15 */
+  --text-mac-callout--line-height: 0.9375rem;
+  --text-mac-subhead: 0.6875rem; /* 11/14 */
+  --text-mac-subhead--line-height: 0.875rem;
+  --text-mac-footnote: 0.625rem; /* 10/13 */
+  --text-mac-footnote--line-height: 0.8125rem;
+
+  /* Kontrol ölçüleri (Figma variable adlarıyla, birinci el):
+     Global/Height 24 · Global/Radius 6 · Button/Padding-Horizontal 16
+     Fields/Inset 8 · Forms satır yüksekliği 42 */
+  --spacing-mac-control: 24px; /* buton, input, popup — regular boy */
+  --spacing-mac-row: 42px; /* form / liste satırı */
+  --spacing-mac-field-inset: 8px;
+  --radius-mac: 6px; /* buton, input, checkbox ~5.5→6 */
 }
 
 /* ── Renk (light-dark(); Baseline: Chrome 123+, Safari 17.5+, FF 120+) ── */
@@ -88,6 +121,22 @@
   --fill-3: light-dark(#7676801f, #7676803d);
   --separator: light-dark(#c6c6c8, #38383a);
   --separator-v: light-dark(#e6e6e6, #2c2c2e);
+
+  /* Segmented control — seçili segment yüzeyi (iOS dark'ta #636366) */
+  --segment-secili: light-dark(#ffffff, #636366);
+
+  /* macOS Labels — alfa tabanlı (iOS'un aksine saf siyah değil).
+     Light değerler Figma'dan birinci el: Primary #000000d9 (85%),
+     Secondary 50%, Tertiary 25%, Quinary 5%. Dark değerler HIG
+     labelColor karşılıkları (85/55/25/10). Masaüstü yoğun yüzeylerde. */
+  --label-mac: light-dark(#000000d9, #ffffffd9);
+  --label-mac-2: light-dark(#00000080, #ffffff8c);
+  --label-mac-3: light-dark(#00000040, #ffffff40);
+  --label-mac-5: light-dark(#0000000d, #ffffff1a);
+
+  /* macOS Fills-Opaque (birinci el): Primary 10%, Quaternary 3% */
+  --fill-mac: light-dark(#0000001a, #ffffff1a);
+  --fill-mac-4: light-dark(#00000008, #ffffff0f);
 
   /* Grafik paleti — anlam taşır, dekoratif değil */
   --chart-tl: var(--blue);

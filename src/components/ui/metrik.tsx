@@ -1,0 +1,44 @@
+import { delta, tl, tlIsaretli, yuzde } from "@/lib/bicimle";
+import type { Kurus } from "@/lib/para";
+
+interface MetrikProps {
+  etiket: string;
+  deger: Kurus;
+  fark?: Kurus;
+  /** 0.123 → "+%12,3" */
+  farkOran?: number;
+  className?: string;
+}
+
+const DELTA_RENK = {
+  up: "var(--green)",
+  down: "var(--red)",
+  flat: "var(--label-2)",
+} as const;
+
+/**
+ * Büyük rakam + delta kalıbı (HIG Charts: "The data itself should be most
+ * prominent"). Delta'da renk tek sinyal değil: ▲/▼ + işaret + sr-only metin.
+ * `font-[590]` estetik değil — yeşilin kontrast eşiğini geçirir.
+ */
+export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps) {
+  const [tam, kalan] = tl(deger).split(",");
+  const d = fark === undefined ? undefined : delta(fark);
+
+  return (
+    <div className={className}>
+      <p className="text-subhead text-[var(--label-2)]">{etiket}</p>
+      <p className="num text-large-title md:text-mac-large-title">
+        {tam}
+        <span className="text-[0.6em] text-[var(--label-2)]">,{kalan}</span>
+      </p>
+      {d && fark !== undefined && (
+        <p className="num text-callout font-[590]" style={{ color: DELTA_RENK[d.yon] }}>
+          <span aria-hidden>{d.ok}</span> {tlIsaretli(fark)}
+          {farkOran !== undefined && <> ({yuzde(farkOran)})</>}
+          <span className="sr-only"> {d.sr}</span>
+        </p>
+      )}
+    </div>
+  );
+}
