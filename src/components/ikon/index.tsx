@@ -29,20 +29,23 @@ interface IkonProps {
  * renk ve konumla yapılır — tab bar'daki kayan seçim kapsülü gibi.
  */
 export function Ikon({ ad, boy = 20, className, etiket }: IkonProps) {
+  const ikon = IKON_YOLLARI[ad];
+  // Kanvas ikondan ikona değişir: Uicons 24, tab bar ikonları 28
+  const donusum = "donusum" in ikon ? ikon.donusum : undefined;
+  const yollar = ikon.yollar.map((d) => <path key={d} d={d} />);
+
   return (
     <svg
       width={boy}
       height={boy}
-      viewBox="0 0 24 24"
+      viewBox={`0 0 ${ikon.kutu} ${ikon.kutu}`}
       fill="currentColor"
       className={className}
       role={etiket ? "img" : undefined}
       aria-label={etiket}
       aria-hidden={etiket ? undefined : true}
     >
-      {IKON_YOLLARI[ad].map((d) => (
-        <path key={d} d={d} />
-      ))}
+      {donusum ? <g transform={donusum}>{yollar}</g> : yollar}
     </svg>
   );
 }

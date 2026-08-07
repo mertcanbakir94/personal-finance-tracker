@@ -908,10 +908,13 @@ code {
   box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
 }
 
-/* Telefon çerçevesi */
+/* Telefon çerçevesi — gerçek iPhone genişliği (390pt).
+   ⚠️ Dar tutulursa tab bar'ın oranları yanıltır: 330px'te sekme 52px'e
+   sıkışıp seçim kapsülü daireye döner; 390px'te 67,5px olur ve tasarımdaki
+   gibi geniş bir kapsül okunur. */
 .telefon {
   position: relative;
-  width: 330px;
+  width: 390px;
   height: 460px;
   border-radius: 38px;
   overflow: hidden;
@@ -944,10 +947,12 @@ code {
   border-radius: 999px;
   padding: 2px;
 }
+/* top/bottom 3px, 4 değil: kapsülün 1px konturu mutlak konumlu çocuğu 2px
+   içeri itiyor; 3px ile seçim tasarımdaki 54'e oturur (62 − 2·1 − 2·3). */
 .tabbar .secim {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 3px;
+  bottom: 3px;
   left: 2px;
   border-radius: 999px;
   background: var(--tab-secim);

@@ -4,11 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ikon } from "@/components/ikon";
 
+/*
+ * `nav-*` ikonları tasarım dosyasının kendi outline glifleri — genel arayüzün
+ * Uicons Solid seti değil. Tasarımda tab bar ikonları ince çizgili; dolu
+ * ikonlar barı belirgin biçimde ağırlaştırıyordu.
+ */
 const SEKMELER = [
-  { href: "/", etiket: "Özet", ikon: "home" },
-  { href: "/portfoy", etiket: "Portföy", ikon: "chart-pie" },
-  { href: "/butce", etiket: "Bütçe", ikon: "wallet" },
-  { href: "/ayarlar", etiket: "Ayarlar", ikon: "settings" },
+  { href: "/", etiket: "Özet", ikon: "nav-home" },
+  { href: "/portfoy", etiket: "Portföy", ikon: "nav-chart-pie" },
+  { href: "/butce", etiket: "Bütçe", ikon: "nav-wallet" },
+  { href: "/ayarlar", etiket: "Ayarlar", ikon: "nav-settings" },
 ] as const;
 
 /** Kapsülün iç boşluğu (p-0.5) × 2 — seçim göstergesi bunu düşer. */
@@ -52,7 +57,9 @@ export function TabBar() {
           {aktifIndeks >= 0 && (
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-1 left-0.5 rounded-full bg-[var(--tab-secim)] transition-transform duration-[var(--sure-normal)] ease-ios"
+              // inset-y-[3px], 4px değil: kapsülün 1px konturu mutlak konumlu
+              // çocuğu 2px içeri itiyor; 3px ile seçim tasarımdaki 54'e oturur
+              className="pointer-events-none absolute inset-y-[3px] left-0.5 rounded-full bg-[var(--tab-secim)] transition-transform duration-[var(--sure-normal)] ease-ios"
               style={{
                 width: `calc((100% - ${KAP_BOSLUK}px) / ${SEKMELER.length})`,
                 transform: `translateX(${aktifIndeks * 100}%)`,
@@ -82,7 +89,7 @@ export function TabBar() {
           aria-label="İşlem ekle"
           className="pointer-events-auto grid size-[62px] shrink-0 place-items-center rounded-full bg-[var(--blue-aksiyon)] text-white shadow-[0_8px_15px_rgb(0_0_0/0.16)] transition-[background-color,transform] duration-[var(--sure-hizli)] ease-ios hover:bg-[var(--blue-aksiyon-hover)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]"
         >
-          <Ikon ad="plus" boy={28} />
+          <Ikon ad="nav-plus" boy={28} />
         </Link>
       </nav>
     </>

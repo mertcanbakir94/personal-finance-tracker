@@ -8,12 +8,18 @@
 
 const AD = "http://www.w3.org/2000/svg";
 
-/** Uygulamadaki `Ikon` bileşeninin karşılığı: 24×24 kanvas, currentColor. */
+/**
+ * Uygulamadaki `Ikon` bileşeninin karşılığı.
+ * Kanvas ikondan ikona değişir (Uicons 24, tab bar ikonları 28) ve bazı
+ * ikonlar optik ölçek uyumlaması için bir `donusum` taşır.
+ */
 function ikonYap(ad, boy = 20, etiket) {
+  const ikon = IKONLAR[ad];
+  const kutu = ikon?.kutu ?? 24;
   const svg = document.createElementNS(AD, "svg");
   svg.setAttribute("width", boy);
   svg.setAttribute("height", boy);
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", `0 0 ${kutu} ${kutu}`);
   svg.setAttribute("fill", "currentColor");
   if (etiket) {
     svg.setAttribute("role", "img");
@@ -21,10 +27,17 @@ function ikonYap(ad, boy = 20, etiket) {
   } else {
     svg.setAttribute("aria-hidden", "true");
   }
-  for (const d of IKONLAR[ad] ?? []) {
+
+  let hedef = svg;
+  if (ikon?.donusum) {
+    hedef = document.createElementNS(AD, "g");
+    hedef.setAttribute("transform", ikon.donusum);
+    svg.appendChild(hedef);
+  }
+  for (const d of ikon?.yollar ?? []) {
     const p = document.createElementNS(AD, "path");
     p.setAttribute("d", d);
-    svg.appendChild(p);
+    hedef.appendChild(p);
   }
   return svg;
 }
