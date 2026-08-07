@@ -97,6 +97,41 @@
   animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
 }
 
+/* ── Tema anahtarı ──
+   Görsel durum CSS'ten sürülür, React durumundan DEĞİL.
+
+   Neden: sunucu kullanıcının temasını bilemez. Knob'un yerini ve hangi ikonun
+   görüneceğini React state'ine bağlasaydık sunucu bir varsayımla çizer,
+   hidrasyondan sonra ikon güneşten aya zıplardı. Aşağıdaki kurallar ilk
+   boyamada doğru sonucu veriyor; React yalnızca `aria-checked` için durum
+   tutuyor.
+
+   İki koşul var çünkü tercih iki kaynaktan gelebiliyor: açık seçim
+   (`data-tema`) ya da hiç seçim yokken sistemin kendisi. */
+.tema-koyu-goster {
+  display: none;
+}
+:root[data-tema="koyu"] .tema-koyu-goster {
+  display: block;
+}
+:root[data-tema="koyu"] .tema-acik-goster {
+  display: none;
+}
+:root[data-tema="koyu"] .tema-knob {
+  transform: translateX(14px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) .tema-koyu-goster {
+    display: block;
+  }
+  :root:not([data-tema]) .tema-acik-goster {
+    display: none;
+  }
+  :root:not([data-tema]) .tema-knob {
+    transform: translateX(14px);
+  }
+}
+
 @utility sr-only {
   position: absolute;
   width: 1px;

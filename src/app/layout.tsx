@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { site } from "@/config/site";
+import { TEMA_BETIGI } from "@/lib/tema";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,8 +22,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // suppressHydrationWarning: aşağıdaki betik <html>'e `data-tema` yazıyor,
+    // yani sunucu çıktısıyla istemci ağacı bilerek ayrışıyor.
     <html lang="tr" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        {/* İlk boyamadan önce çalışmalı — geç kalırsa sayfa bir kare yanlış
+            temayla çizilip zıplar. İçerik geliştirici tarafından yazılmış
+            sabit bir string; kullanıcı girdisi bulaşmıyor. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sabit, veri içermeyen tema betiği */}
+        <script dangerouslySetInnerHTML={{ __html: TEMA_BETIGI }} />
+        {children}
+      </body>
     </html>
   );
 }

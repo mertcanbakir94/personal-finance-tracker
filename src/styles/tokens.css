@@ -200,6 +200,22 @@
   --chart-kur: var(--cyan);
 }
 
+/* ── Tema seçimi ──
+   Varsayılan `color-scheme: light dark` işletim sistemini izler. Kullanıcı
+   sidebar'daki anahtarla açık bir tercih belirtirse <html> üzerine `data-tema`
+   yazılır ve `light-dark()` bu değeri okur — tek satırla bütün palet döner,
+   ikinci bir token seti gerekmez.
+
+   ⚠️ Bu niteliği ilk boyamadan ÖNCE koymak şart; yoksa sayfa bir kare sistem
+   temasıyla çizilip sonra zıplar. Bunu app/layout.tsx'teki bloklayıcı betik
+   yapıyor. */
+:root[data-tema="acik"] {
+  color-scheme: light;
+}
+:root[data-tema="koyu"] {
+  color-scheme: dark;
+}
+
 /* ── Liquid Glass (Apple Figma: Frost 6 · Opacity 25 · Light Angle 0) ── */
 @utility glass {
   background: light-dark(rgb(255 255 255 / 0.7), rgb(30 30 30 / 0.7));

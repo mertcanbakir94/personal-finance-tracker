@@ -356,6 +356,32 @@
     </div>
   </div>
   <div class="ornek">
+    <h3>Tema anahtarı — yalnızca ikon</h3>
+    <p class="not">
+      Aynı kapsül dilinin oransal küçültülmüşü: track <strong>44×26</strong>, knob
+      <strong>26×22</strong>, yol <strong>14px</strong>. Küçültme keyfi değil — daraltılmış
+      sidebar rayının iç genişliği 48px ve 64px'lik anahtar sığmıyor.
+      Track her iki durumda da <strong>nötr</strong>: yeşil bu sistemde “açık/etkin” demek,
+      tema seçiminin böyle bir doğrusu yok. Durumu knob'un yeri ve ikonu söylüyor.
+    </p>
+    <p class="not">
+      ⚠️ Knob'un yeri ve ikon görünürlüğü <strong>CSS'ten</strong> gelir, React durumundan
+      değil. Sunucu kullanıcının temasını bilemez; state'e bağlanınca ikon hidrasyondan
+      sonra güneşten aya zıplıyordu. React yalnızca <code>aria-checked</code> tutar.
+      Tercih <code>&lt;html data-tema&gt;</code> + <code>localStorage</code>'da; ilk boyamadan
+      önce çalışan bloklayıcı bir betik yazıyor, yoksa sayfa bir kare yanlış temayla çizilir.
+    </p>
+    <div class="satir">
+      <span class="tema-anahtar-orn" role="img" aria-label="Tema anahtarı, açık tema">
+        <span class="tema-orn-knob" data-ikon="sun" data-boy="13"></span>
+      </span>
+      <span class="tema-anahtar-orn tema-anahtar-orn--koyu" role="img" aria-label="Tema anahtarı, koyu tema">
+        <span class="tema-orn-knob" data-ikon="moon" data-boy="13"></span>
+      </span>
+      <span class="not" style="margin:0">açık ⇄ koyu · sistem tercihinden başlar, ilk dokunuşta kalıcılaşır</span>
+    </div>
+  </div>
+  <div class="ornek">
     <h3>Segmentli kontrol — kayan gösterge</h3>
     <p class="not">
       Seçili yüzey her segmentte ayrı boyanmaz: <strong>tek bir gösterge kayar</strong>

@@ -769,7 +769,8 @@ Code identifiers and file names are Turkish by project convention (see
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
 | Input | `girdi.tsx` | filled field, min 16px font (below that iOS auto-zooms) |
-| Toggle | `anahtar.tsx` | both platform geometries first-hand |
+| Toggle | `anahtar.tsx` | iOS 27 capsule geometry, first-hand · track 64×28 |
+| Theme toggle | `tema-anahtari.tsx` | icon-only · track 44×26 (fits the 48px collapsed rail) · visual state driven by CSS, not React |
 | SegmentedControl | `segmentli-kontrol.tsx` | capsule, native radio semantics |
 | Badge | `rozet.tsx` | neutral/positive/negative/warning |
 | StatTile | `metrik.tsx` | §7.2 pattern, ▲/▼ + sr-only via `delta()` |

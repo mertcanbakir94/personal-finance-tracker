@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ikon, type IkonAdi } from "@/components/ikon";
 import { Buton } from "@/components/ui/buton";
+import { TemaAnahtari } from "@/components/ui/tema-anahtari";
 import { sinif } from "@/lib/sinif";
 
 /** `profiller` tablosunun sidebar'a yansıyan alanları. */
@@ -173,6 +174,16 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: Sidebar
           );
         })}
       </nav>
+
+      {/* ── Tema — yalnızca ikon, etiketsiz ──
+          Gezinmeden sonra, çıkıştan önce: ikisi de gezinme değil, kabuk
+          ayarı. Daraltılmış rayda ortalanır; 44px anahtar 48px iç genişliğe
+          sığacak şekilde ölçüldü. */}
+      <div
+        className={sinif("flex items-center px-2 py-1", kapali ? "justify-center" : "justify-end")}
+      >
+        <TemaAnahtari />
+      </div>
 
       {/* ── Çıkış — ikincil + yıkıcı buton ── */}
       <Buton

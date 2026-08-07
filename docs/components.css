@@ -1475,3 +1475,33 @@ dialog.sheet::backdrop {
 .kural-liste b {
   color: var(--label);
 }
+
+/* Tema anahtarı — dokümanda iki durum yan yana, statik gösterim */
+.tema-anahtar-orn {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--anahtar-kapali);
+}
+.tema-orn-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  /* Knob her iki temada da beyaz → ikon --label OLAMAZ (dark'ta beyaz üstüne
+     beyaz düşerdi). Sabit koyu değer: beyazda 15,9:1. */
+  color: #1c1c1e;
+  transition: transform var(--sure-hizli) var(--ease-ios);
+}
+.tema-anahtar-orn--koyu .tema-orn-knob {
+  transform: translateX(14px);
+}
