@@ -93,8 +93,9 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: Sidebar
       aria-label="Masaüstü gezinme"
       className={sinif(
         "fixed inset-y-3 left-3 z-40 hidden flex-col gap-1 md:flex",
-        "rounded-ios-lg border border-[var(--separator-v)] bg-[var(--bg-card)] p-3",
-        "shadow-[0_4px_20px_rgb(0_0_0/0.08)]",
+        // `glass`: zemin, kontur, rim ışığı ve gölge birlikte gelir — üstüne
+        // ayrıca bg/border/shadow verilmez, yoksa materyali ezerler.
+        "glass rounded-ios-lg p-3",
         "w-[var(--yan-genislik)] transition-[width] duration-[var(--sure-normal)] ease-ios",
       )}
     >
@@ -105,7 +106,9 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: Sidebar
           title={kapali ? gorunenAd : undefined}
           className={sinif(
             "flex min-w-0 items-center gap-3 rounded-ios-md p-1 transition-colors duration-[var(--sure-hizli)]",
-            "hover:bg-[var(--hover-yuzey)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
+            // Dolgulu hover — aktif satırla aynı yüzey; glass üstünde nötr
+            // `--hover-yuzey` katmanı neredeyse görünmez kalıyordu.
+            "hover:bg-[var(--fill-3)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
             kapali ? "flex-none" : "flex-1",
           )}
         >
@@ -182,7 +185,11 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: Sidebar
           kapali && "justify-center",
         )}
       >
-        <Tile ikon="exit" renk="var(--red-aksiyon)" />
+        {/* Tile YOK: çıkış ikincil bir eylem, düz ikon satırın kırmızısını
+            miras alır. 28'lik kap yalnızca üstteki tile'larla hizalamak için. */}
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center">
+          <Ikon ad="exit" boy={20} />
+        </span>
         <span className={sinif(kapali && "sr-only")}>Çıkış yap</span>
       </button>
     </aside>
