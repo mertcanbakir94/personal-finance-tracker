@@ -748,6 +748,28 @@ the `md:` breakpoint.
 | `Fields/Inset - Left/Right` | **8** | Input inner padding |
 | Forms row height | **42** | Counterpart of iOS 44 (from metadata) |
 
+### 12.1b 🔴 macOS has exactly ONE push-button height
+
+Verified **August 7, 2026** by reading Apple's macOS 27 kit directly (page
+`207:14487`, component set `Buttons`): the set has **no `Size` property at
+all**, and **all 72 variants measure 24pt** — horizontal padding 16, vertical
+padding 0, corner radius 6, label 13/16. The Text Fields page (`207:14500`)
+agrees: text field 24pt, inner input 20pt.
+
+The HIG article on Buttons publishes a size table for **visionOS only**; there
+is no macOS table, which is why the kit is the authoritative source here.
+
+Consequence for us: `Buton`'s three sizes differ **on mobile only**
+(32 / 44 / 50) and all collapse to **24** at `md:`. Inventing three desktop
+heights would contradict Apple. If a desktop screen needs more presence, that
+comes from width and placement, not height.
+
+**Icon size is the button's job, not the caller's.** An 18px icon inside a
+24pt macOS button is taller than the label's own 16px line box and makes the
+control look stuffed — this was the actual cause of the "heights look wrong"
+report, since the heights themselves already matched Apple. `Buton` therefore
+sizes its own icon: 18px on mobile, **14px** at `md:`.
+
 ⚠️ **The macOS toggle's on state follows the system accent (blue) — green is
 iOS-only.** (Verified against the macOS kit in an earlier session; the wide
 capsule knob that magnifies to 73×46 while pressed comes from there too.)

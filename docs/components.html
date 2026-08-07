@@ -272,10 +272,19 @@
 <section class="bolum" id="buton">
   <h2>Buton</h2>
   <p class="aciklama">
-    Dört görünüm, üç boy. Mobilde min 44px dokunma hedefi; masaüstünde macOS'un 24px kontrol
-    yüksekliğine iner. Hover'da hafif yükselir, basınca küçülür — ikisi de <code>transform</code>,
-    yani layout'a dokunmaz.
+    Dört görünüm, üç boy. Hover'da hafif yükselir, basınca küçülür — ikisi de
+    <code>transform</code>, yani layout'a dokunmaz.
   </p>
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div>
+      <strong>Boy yalnızca mobilde ayrışır.</strong> macOS'ta Apple'ın <em>tek</em> push button
+      yüksekliği vardır: macOS 27 kitindeki Buttons bileşen setinde <code>Size</code> diye bir
+      özellik yok ve <strong>72 varyantın hepsi 24pt</strong> (yatay dolgu 16, dikey dolgu 0,
+      radius 6, etiket 13/16). Bu yüzden sm/md/lg masaüstünde aynı 24'e iner — üç ayrı yükseklik
+      uydurmak Apple'a aykırı olurdu. Yoğunluk düğmesiyle farkı görebilirsin.
+    </div>
+  </div>
   <div class="ornek">
     <h3>Görünümler</h3>
     <div class="satir">
@@ -288,10 +297,11 @@
   </div>
   <div class="ornek">
     <h3>Boylar</h3>
+    <p class="not">Rakamlar <strong>mobil</strong> yükseklikleridir; macOS yoğunluğunda üçü de 24 olur.</p>
     <div class="satir">
-      <button type="button" class="btn btn--sm btn--dolgulu">sm — 32</button>
-      <button type="button" class="btn btn--dolgulu">md — 44</button>
-      <button type="button" class="btn btn--lg btn--dolgulu">lg — 50</button>
+      <button type="button" class="btn btn--sm btn--dolgulu">sm — mobil 32</button>
+      <button type="button" class="btn btn--dolgulu">md — mobil 44</button>
+      <button type="button" class="btn btn--lg btn--dolgulu">lg — mobil 50</button>
     </div>
   </div>
 </section>

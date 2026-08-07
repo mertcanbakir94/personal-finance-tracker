@@ -17,6 +17,9 @@ function ikonYap(ad, boy = 20, etiket) {
   const ikon = IKONLAR[ad];
   const kutu = ikon?.kutu ?? 24;
   const svg = document.createElementNS(AD, "svg");
+  // Sınıf ver: CSS'te çıplak `svg` element seçicisi kullanmak, aynı öğeyi
+  // hedefleyemeyecek kurallar arasında bile azalan-özgüllük uyarısı üretiyor.
+  svg.setAttribute("class", "ikon");
   svg.setAttribute("width", boy);
   svg.setAttribute("height", boy);
   svg.setAttribute("viewBox", `0 0 ${kutu} ${kutu}`);

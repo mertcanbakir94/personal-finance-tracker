@@ -222,7 +222,10 @@ body {
   color: var(--blue-metin);
   font-weight: 590;
 }
-.yan a svg {
+/* `.yan a .ikon` değil: fazladan element seçicisi özgüllüğü (0,2,1)'e
+   çıkarıp sonraki `.btn > .ikon` (0,2,0) için azalan-özgüllük uyarısı
+   üretiyor. Yan menüde ikon zaten yalnızca bağlantılarda var. */
+.yan .ikon {
   flex: none;
   opacity: 0.75;
 }
@@ -477,14 +480,27 @@ code {
 .btn--yikici:hover {
   background: var(--red-aksiyon-hover);
 }
-.yog-mac .btn {
+/* İkon ölçüsü butonun sorumluluğu: 24'lük macOS butonunda 18px ikon,
+   etiketin 16px satır kutusundan bile büyük kalıp kontrolü tıka basa
+   doldurur. Mobilde buton 44 olduğu için 18 rahat durur. */
+.btn > .ikon {
+  width: 18px;
+  height: 18px;
+}
+/* macOS'ta Apple'ın TEK push button yüksekliği var: kitteki Buttons setinde
+   Size özelliği yok, 72 varyantın hepsi 24pt. Üç boy da buraya iner. */
+.yog-mac .btn,
+.yog-mac .btn--sm,
+.yog-mac .btn--lg {
   height: var(--mac-control);
+  padding-inline: 16px;
   border-radius: var(--radius-mac);
   font-size: var(--text-mac-body);
   line-height: var(--lh-mac-body);
 }
-.yog-mac .btn--lg {
-  height: 32px;
+.yog-mac .btn > .ikon {
+  width: 14px;
+  height: 14px;
 }
 
 /* Girdi */
@@ -977,7 +993,7 @@ code {
 /* Tasarımdaki ikon çerçevesi 28, glif 18 — solid Uicons kutusunu %100
    doldurduğu için 18'de basılır ve 28'lik düzen kutusuna oturtulur.
    Yükseklik değil margin: `height` ikonu esnetirdi. */
-.tabbar a.sekme svg {
+.tabbar a.sekme .ikon {
   margin-block: 5px; /* 18 + 2·5 = 28 */
 }
 .tabbar a.sekme {
