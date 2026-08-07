@@ -779,6 +779,12 @@ Code identifiers and file names are Turkish by project convention (see
 | **NavBar** | `../layout/ust-bar.tsx` | large title ↔ inline collapse, scroll edge effect |
 | **Sheet** | `sheet.tsx` | native `<dialog>`, grabber 58×4, radius 28 → desktop modal |
 | **ChartCard** | `../grafik/grafik-kart.tsx` | `price_date` freshness badge, fixed min-height |
+| **Donut** | `../grafik/donut.tsx` | asset split · pure SVG (0 KB) · 5 slices + "Diğer" · gaps, not strokes |
+| **AreaChart** | `../grafik/alan-grafik.tsx` | net-worth trend · Recharts · Y axis does **not** start at 0 |
+| **StackedBar** | `../grafik/yigin-bar.tsx` | FX/inflation split · Recharts `stackOffset="sign"` · zero line is the meaning |
+| **BarList** | `../grafik/bar-liste.tsx` | category split · pure SVG/CSS · scales to the largest slice, not the total |
+| **Sparkline** | `../grafik/sparkline.tsx` | row trend · pure SVG · decorative unless `etiket` is given |
+| **Series layer** | `../grafik/seri.ts`, `ipucu.tsx` | `--seri-*` palette, "Diğer" grouping, shared tooltip |
 | TabBar | `../layout/tab-bar.tsx` | ✓ pre-existing |
 | Sidebar | `../layout/sidebar.tsx` | ✓ pre-existing |
 

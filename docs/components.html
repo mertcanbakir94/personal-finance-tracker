@@ -38,6 +38,7 @@
   <h4>Bileşenler — Yapı</h4>
   <a href="#kart-liste" data-ikon="bank" data-boy="16">Kart &amp; Liste</a>
   <a href="#grafik" data-ikon="chart-pie" data-boy="16">Grafik Kartı</a>
+  <a href="#grafikler" data-ikon="chart-line-up" data-boy="16">Grafik Tipleri</a>
   <a href="#bos" data-ikon="coins" data-boy="16">Boş Durum</a>
 
   <h4>Bileşenler — Navigasyon</h4>
@@ -561,6 +562,210 @@
       <div class="grafik-alan" style="min-height:60px;place-items:center">
         <span style="color:var(--label-3);font-size:var(--text-subhead)">Fiyat güncellenemedi</span></div>
     </div>
+  </div>
+</section>
+
+<section class="bolum" id="grafikler">
+  <h2>Grafik Tipleri</h2>
+  <p class="aciklama">
+    Beş tip, iki uygulama yolu. <strong>Ekseni olmayanlar saf SVG</strong> (donut, bar listesi,
+    sparkline) — 0 KB. <strong>Ekseni olanlar Recharts</strong> (alan, işaretli yığın bar), çünkü
+    tick biçimlendirme, hover yakalama ve responsive ölçekleme gerçekten gerekiyor.
+    Bundle bütçesi ~130 KB gzip.
+  </p>
+
+  <div class="ornek">
+    <h3>Seri paleti</h3>
+    <p class="not">
+      Seriler ham Apple renkleri DEĞİL. Dolu bir şekil olarak ham yeşil light'ta 2,22:1,
+      ham sarı 1,50:1 veriyor. <code>--seri-*</code> ailesi hue'yu koruyup kart zeminine karşı
+      <strong>≥3:1</strong>'e taşıyor (WCAG 1.4.11 “grafik nesnesi”). Ölçümler light temada.
+    </p>
+    <div class="seri-palet">
+      <div class="seri-orn"><span style="background:var(--seri-blue)"></span><b>blue</b><i>3,52:1</i></div>
+      <div class="seri-orn"><span style="background:var(--seri-orange)"></span><b>orange</b><i>3,01:1</i></div>
+      <div class="seri-orn"><span style="background:var(--seri-green)"></span><b>green</b><i>3,01:1</i></div>
+      <div class="seri-orn"><span style="background:var(--seri-purple)"></span><b>purple</b><i>4,13:1</i></div>
+      <div class="seri-orn"><span style="background:var(--seri-cyan)"></span><b>cyan</b><i>3,01:1</i></div>
+      <div class="seri-orn"><span style="background:var(--seri-yellow)"></span><b>yellow</b><i>3,25:1</i></div>
+    </div>
+    <p class="not">
+      Komşu dilim ayrımı <strong>renkle değil yapıyla</strong> çözülür: dilimler arasında açıklık
+      var, oradan kart zemini görünür. Renkleri parlaklık merdivenine dizmek de bir seçenekti ama
+      turuncuyu <code>#7c4800</code>'e, sarıyı <code>#392d00</code>'a düşürüyordu — sayı tutuyor,
+      palet Apple olmaktan çıkıyordu.
+    </p>
+  </div>
+
+  <div class="ornek">
+    <h3>Donut — varlık dağılımı</h3>
+    <p class="not">
+      “Hangi sepetlerde?” 5 dilim + <b>Diğer</b>: 12 varlıklı donut okunmaz. Renk asla tek sinyal
+      değil — ad, tutar ve pay lejantta metin olarak var (WCAG 1.4.1).
+    </p>
+    <div class="kart" style="max-width:560px">
+      <div class="donut-kap">
+        <div class="donut-halka">
+          <svg viewBox="0 0 176 176" role="img" aria-label="Varlık dağılımı: Altın %36,6, Hisse %26,8, Mevduat %16,7">
+            <g transform="rotate(-90 88 88)" fill="none" stroke-width="20">
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-blue)"   stroke-dasharray="176.19 313.90" stroke-dashoffset="0"/>
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-orange)" stroke-dasharray="128.53 361.56" stroke-dashoffset="-179.19"/>
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-green)"  stroke-dasharray="79.05 411.04"  stroke-dashoffset="-310.72"/>
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-purple)" stroke-dasharray="54.85 435.24"  stroke-dashoffset="-392.76"/>
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-cyan)"   stroke-dasharray="19.56 470.53"  stroke-dashoffset="-450.61"/>
+              <circle cx="88" cy="88" r="78" stroke="var(--seri-yellow)" stroke-dasharray="13.92 476.17"  stroke-dashoffset="-473.17"/>
+            </g>
+          </svg>
+          <div class="donut-merkez">
+            <span class="donut-etiket">Toplam</span>
+            <span class="num donut-toplam">269.400,00 ₺</span>
+          </div>
+        </div>
+        <ul class="donut-lejant">
+          <li><span style="background:var(--seri-blue)"></span><b>Altın</b><i class="num">98.500,00 ₺</i><u class="num">%36,6</u></li>
+          <li><span style="background:var(--seri-orange)"></span><b>Hisse</b><i class="num">72.300,00 ₺</i><u class="num">%26,8</u></li>
+          <li><span style="background:var(--seri-green)"></span><b>Mevduat</b><i class="num">45.100,00 ₺</i><u class="num">%16,7</u></li>
+          <li><span style="background:var(--seri-purple)"></span><b>Döviz</b><i class="num">31.800,00 ₺</i><u class="num">%11,8</u></li>
+          <li><span style="background:var(--seri-cyan)"></span><b>Kripto</b><i class="num">12.400,00 ₺</i><u class="num">%4,6</u></li>
+          <li><span style="background:var(--seri-yellow)"></span><b>Diğer</b><i class="num">9.300,00 ₺</i><u class="num">%3,5</u></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="ornek">
+    <h3>Alan — net servet trendi</h3>
+    <p class="not">
+      ⚠️ Y ekseni <strong>0'dan başlamaz</strong>. Net servet 250 B civarındayken 0'dan başlayan
+      eksen bütün dalgalanmayı düz çizgiye ezer; okunan şey miktar değil <em>değişim</em>.
+      Yalnızca yatay ızgara — dikey çizgiler veriyle yarışıyor.
+    </p>
+    <div class="kart" style="max-width:720px">
+      <svg class="grafik-svg" viewBox="0 0 847 240" role="img" aria-label="Net servet Eylül'de 231 bin TL'den Şubat'ta 269 bin TL'ye yükseldi">
+        <g stroke="var(--grafik-izgara)" stroke-width="1">
+          <line x1="52" y1="18"  x2="843" y2="18"/>
+          <line x1="52" y1="66"  x2="843" y2="66"/>
+          <line x1="52" y1="114" x2="843" y2="114"/>
+          <line x1="52" y1="162" x2="843" y2="162"/>
+          <line x1="52" y1="210" x2="843" y2="210"/>
+        </g>
+        <defs>
+          <linearGradient id="dok-alan" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--seri-blue)" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="var(--seri-blue)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#dok-alan)" d="M52,195.79C104.73,179.61,157.47,163.42,210.2,163.42C262.93,163.42,315.67,177.30,368.4,177.30C421.13,177.30,473.87,135.67,526.6,121.80C579.33,107.93,632.07,111.32,684.8,94.05C737.53,76.79,790.27,47.50,843,18.21L843,210L52,210Z"/>
+        <path fill="none" stroke="var(--seri-blue)" stroke-width="2" d="M52,195.79C104.73,179.61,157.47,163.42,210.2,163.42C262.93,163.42,315.67,177.30,368.4,177.30C421.13,177.30,473.87,135.67,526.6,121.80C579.33,107.93,632.07,111.32,684.8,94.05C737.53,76.79,790.27,47.50,843,18.21"/>
+        <g fill="var(--grafik-eksen)" font-size="12" text-anchor="end">
+          <text x="44" y="22">272,5 B</text><text x="44" y="70">257,9 B</text>
+          <text x="44" y="118">242,9 B</text><text x="44" y="166">227,9 B</text>
+        </g>
+        <g fill="var(--grafik-eksen)" font-size="12" text-anchor="middle">
+          <text x="52" y="230">Eyl</text><text x="210" y="230">Eki</text><text x="368" y="230">Kas</text>
+          <text x="527" y="230">Ara</text><text x="685" y="230">Oca</text><text x="843" y="230">Şub</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="ornek">
+    <h3>İşaretli yığın bar — kur/enflasyon ayrıştırması ⭐</h3>
+    <p class="not">
+      “Bu artış gerçek mi, kur mu?” Pozitifler sıfırın üstünde, negatifler altında yığılır
+      (<code>stackOffset="sign"</code>). ⚠️ Bar grafik <strong>0'dan başlar</strong> — burada sıfır
+      çizgisi anlamın kendisi. Köşe yuvarlaması yok: “en üst seri” veriye göre değişiyor.
+    </p>
+    <div class="kart" style="max-width:720px">
+      <svg class="grafik-svg" viewBox="0 0 400 175" role="img" aria-label="Aylık değişim bileşenleri: gerçek getiri, kur etkisi ve enflasyon">
+        <g stroke="var(--grafik-izgara)" stroke-width="1">
+          <line x1="34" y1="16" x2="400" y2="16"/><line x1="34" y1="56" x2="400" y2="56"/>
+          <line x1="34" y1="137" x2="400" y2="137"/>
+        </g>
+        <g>
+          <rect x="58"  y="41.3" width="56" height="56.0" fill="var(--seri-green)"/>
+          <rect x="58"  y="13.3" width="56" height="28.0" fill="var(--seri-blue)"/>
+          <rect x="58"  y="97.3" width="56" height="45.3" fill="var(--seri-orange)"/>
+
+          <rect x="147" y="49.3" width="56" height="48.0" fill="var(--seri-blue)"/>
+          <rect x="147" y="97.3" width="56" height="24.0" fill="var(--seri-green)"/>
+          <rect x="147" y="121.3" width="56" height="38.7" fill="var(--seri-orange)"/>
+
+          <rect x="236" y="16.0" width="56" height="81.3" fill="var(--seri-green)"/>
+          <rect x="236" y="0.0"  width="56" height="16.0" fill="var(--seri-blue)"/>
+          <rect x="236" y="97.3" width="56" height="41.3" fill="var(--seri-orange)"/>
+
+          <rect x="325" y="65.3" width="56" height="32.0" fill="var(--seri-green)"/>
+          <rect x="325" y="1.3"  width="56" height="64.0" fill="var(--seri-blue)"/>
+          <rect x="325" y="97.3" width="56" height="48.0" fill="var(--seri-orange)"/>
+        </g>
+        <line x1="34" y1="97.3" x2="400" y2="97.3" stroke="var(--grafik-eksen)" stroke-width="1"/>
+        <g fill="var(--grafik-eksen)" font-size="11" text-anchor="end">
+          <text x="28" y="20">8 B</text><text x="28" y="60">4 B</text>
+          <text x="28" y="101">0</text><text x="28" y="141">-4 B</text>
+        </g>
+        <g fill="var(--grafik-eksen)" font-size="11" text-anchor="middle">
+          <text x="86" y="172">Eki</text><text x="175" y="172">Kas</text>
+          <text x="264" y="172">Ara</text><text x="353" y="172">Oca</text>
+        </g>
+      </svg>
+      <ul class="grafik-lejant">
+        <li><span style="background:var(--seri-green)"></span>Gerçek getiri</li>
+        <li><span style="background:var(--seri-blue)"></span>Kur etkisi</li>
+        <li><span style="background:var(--seri-orange)"></span>Enflasyon</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ornek">
+    <h3>Bar listesi — kategori dağılımı</h3>
+    <p class="not">
+      Donut'la aynı veri, aynı palet; <strong>mobilde donut'tan çok daha okunaklı</strong>.
+      Çubuk metnin arkasında ve düşük opaklıkta, böylece etiket kontrastı tam kalır.
+      ⚠️ Ölçek en büyük dilime göre, toplama göre değil.
+    </p>
+    <div class="kart" style="max-width:560px">
+      <ul class="bar-liste">
+        <li><span style="width:100%;background:color-mix(in srgb,var(--seri-blue) 22%,transparent)"></span><b>Altın</b><i class="num">98.500,00 ₺</i><u class="num">%36,6</u></li>
+        <li><span style="width:73.4%;background:color-mix(in srgb,var(--seri-orange) 22%,transparent)"></span><b>Hisse</b><i class="num">72.300,00 ₺</i><u class="num">%26,8</u></li>
+        <li><span style="width:45.8%;background:color-mix(in srgb,var(--seri-green) 22%,transparent)"></span><b>Mevduat</b><i class="num">45.100,00 ₺</i><u class="num">%16,7</u></li>
+        <li><span style="width:32.3%;background:color-mix(in srgb,var(--seri-purple) 22%,transparent)"></span><b>Döviz</b><i class="num">31.800,00 ₺</i><u class="num">%11,8</u></li>
+        <li><span style="width:12.6%;background:color-mix(in srgb,var(--seri-cyan) 22%,transparent)"></span><b>Kripto</b><i class="num">12.400,00 ₺</i><u class="num">%4,6</u></li>
+        <li><span style="width:9.4%;background:color-mix(in srgb,var(--seri-yellow) 22%,transparent)"></span><b>Diğer</b><i class="num">9.300,00 ₺</i><u class="num">%3,5</u></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ornek">
+    <h3>Sparkline — hesap satırı trendi</h3>
+    <p class="not">
+      Eksen, ızgara, ipucu yok; tek işi yön duygusu vermek. Erişilebilirlik kararı çağırana ait:
+      satırda delta metni varsa dekoratiftir (<code>aria-hidden</code>), tek başına duruyorsa
+      <code>etiket</code> ile özetlenir. Düz seri sıfıra bölünmeden ortadan geçer.
+    </p>
+    <ul class="liste" style="max-width:420px">
+      <li class="satir-liste"><span class="icerik"><b>Gram Altın</b></span>
+        <svg class="spark" viewBox="0 0 64 20" aria-hidden="true"><path d="M0,18.5 L10.7,14.9 L21.3,17.3 L32,10.1 L42.7,12.5 L53.3,6.3 L64,1.5" fill="none" stroke="var(--seri-green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="num">12.480,00 ₺</span></li>
+      <li class="satir-liste"><span class="icerik"><b>BIST Hisse</b></span>
+        <svg class="spark" viewBox="0 0 64 20" aria-hidden="true"><path d="M0,1.5 L10.7,6.0 L21.3,3.8 L32,10.6 L42.7,9.5 L53.3,14.9 L64,18.5" fill="none" stroke="var(--seri-orange)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="num">8.150,00 ₺</span></li>
+      <li class="satir-liste"><span class="icerik"><b>Vadesiz TL</b></span>
+        <svg class="spark" viewBox="0 0 64 20" aria-hidden="true"><path d="M0,10 L21.3,10 L42.7,10 L64,10" fill="none" stroke="var(--seri-green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="num">3.000,00 ₺</span></li>
+    </ul>
+  </div>
+
+  <div class="ornek">
+    <h3>Kurallar</h3>
+    <ul class="kural-liste">
+      <li><b>Çizgi/alan 0'dan başlamaz, bar başlar.</b> Biri değişimi, diğeri miktarı okutur.</li>
+      <li><b>Renk asla tek sinyal değil.</b> Her seri lejantta ad + tutar + pay taşır (WCAG 1.4.1).</li>
+      <li><b>Seri rengi <code>--seri-*</code>'dan gelir</b>, ham <code>--blue/--green</code>'den değil.</li>
+      <li><b>Grafik alanına her zaman sabit yükseklik ver.</b> Recharts'ın kabı ilk render'da 0px döner, CLS yapar.</li>
+      <li><b>Veri çekme Server Component'te, grafik <code>"use client"</code>'ta.</b> Grafiğe hesaplanmış veri geç.</li>
+      <li><b>İpucu <code>glass</code> değil düz kart.</b> Materyal, arkasındaki hareketli veriyi okunaksız yapıyor.</li>
+    </ul>
   </div>
 </section>
 

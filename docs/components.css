@@ -24,6 +24,18 @@
   --green-metin: light-dark(#1e7a34, #30d158);
   --red-metin: light-dark(#c9000f, #ff453a);
   --orange-metin: light-dark(#9a5200, #ff9f0a);
+
+  /* Grafik serileri — dolu şekil olarak kart zeminine karşı hepsi ≥3:1.
+     Ham Apple renkleri kullanılamaz: dolu yeşil light'ta 2,22:1, sarı 1,50:1.
+     Gerekçe ve ölçümler: src/styles/tokens.css */
+  --seri-blue: light-dark(#0088ff, #0a84ff);
+  --seri-orange: light-dark(#d97f00, #ff9f0a);
+  --seri-green: light-dark(#2daa4c, #30d158);
+  --seri-purple: light-dark(#af52de, #bf5af2);
+  --seri-cyan: light-dark(#00a2c4, #64d2ff);
+  --seri-yellow: light-dark(#ad8b00, #ffd60a);
+  --grafik-izgara: light-dark(#7676801f, #7676803d);
+  --grafik-eksen: var(--label-3);
   --blue-metin-tint: light-dark(#0062cc, #3d9bff);
   --blue-aksiyon-hover: light-dark(#0059b8, #0a6fe0);
   --red-aksiyon-hover: light-dark(#c02418, #d93025);
@@ -1269,4 +1281,197 @@ dialog.sheet::backdrop {
   width: 100%;
   height: 140px;
   display: block;
+}
+
+/* ── Grafik tipleri ────────────────────────────────────────────────────── */
+
+.seri-palet {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.seri-orn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-ios-sm);
+  background: var(--bg-card);
+}
+.seri-orn span {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+}
+.seri-orn b {
+  flex: 1;
+  font-size: var(--text-subhead);
+  font-weight: 590;
+}
+.seri-orn i {
+  font-family: var(--font-num);
+  font-size: var(--text-caption-1);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+/* Donut */
+.donut-kap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+.donut-halka {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  flex: none;
+}
+.donut-halka svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.donut-merkez {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  pointer-events: none;
+}
+.donut-etiket {
+  font-size: var(--text-caption-1);
+  color: var(--label-2);
+}
+.donut-toplam {
+  font-size: var(--text-title-3);
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+.donut-lejant {
+  min-width: 240px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.donut-lejant li,
+.bar-liste li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-subhead);
+}
+.donut-lejant li {
+  padding: 6px 8px;
+  border-radius: var(--radius-ios-sm);
+  transition: background-color var(--sure-hizli);
+}
+.donut-lejant li:hover {
+  background: var(--hover-yuzey);
+}
+.donut-lejant li > span {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.donut-lejant b,
+.bar-liste b {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.donut-lejant i,
+.bar-liste i {
+  flex: none;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+.donut-lejant u,
+.bar-liste u {
+  width: 56px;
+  flex: none;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-decoration: none;
+}
+
+/* Eksenli grafikler */
+.grafik-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.grafik-lejant {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-subhead);
+  color: var(--label-2);
+}
+.grafik-lejant li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.grafik-lejant span {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Bar listesi — çubuk metnin ARKASINDA, opaklık düşük ki etiket kontrastı bozulmasın */
+.bar-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bar-liste li {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 6px;
+  border-radius: var(--radius-ios-sm);
+  padding: 8px 10px;
+}
+.bar-liste li > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: var(--radius-ios-sm);
+}
+.bar-liste b,
+.bar-liste i,
+.bar-liste u {
+  position: relative;
+}
+
+.spark {
+  width: 64px;
+  height: 20px;
+  flex: none;
+  overflow: visible;
+}
+
+.kural-liste {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--text-subhead);
+  line-height: 1.6;
+  color: var(--label-2);
+}
+.kural-liste b {
+  color: var(--label);
 }

@@ -83,8 +83,10 @@
 
   /* ── Aksiyon renkleri — dolgu ve metin için WCAG AA'yı geçen varyantlar ──
      Ham `--blue/--green/--red/--orange` Apple'ın değerleri olarak KALIR:
-     ikon, kenarlık, grafik serisi ve dolgu-üstü-olmayan grafik öğeler onları
-     kullanır. Metin ve düğme dolgusu bu ailedendir; Apple'ın kendi paleti
+     ikon, kenarlık ve dolgu-üstü-olmayan grafik öğeler onları kullanır.
+     ⚠️ Grafik serisi BU AİLEDEN DEĞİL — dolu bir şekil olarak ham yeşil
+     light'ta 2,22:1, ham sarı 1,50:1 veriyor. Seriler `--seri-*` ailesinden.
+     Metin ve düğme dolgusu bu ailedendir; Apple'ın kendi paleti
      light mode'da AA'dan geçmiyor (ölçümler: docs/design-system.md §13.3).
 
      Dolgu (üstünde beyaz metin): 5,22:1 light · 4,82:1 dark */
@@ -96,6 +98,33 @@
   --green-metin: light-dark(#1e7a34, #30d158); /* 5,40:1 · 8,42:1 */
   --red-metin: light-dark(#c9000f, #ff453a); /* 6,02:1 · 4,99:1 */
   --orange-metin: light-dark(#9a5200, #ff9f0a); /* 5,86:1 · 8,28:1 */
+
+  /* ── Grafik serileri — kategorik palet ──
+     Dolu şekil olarak kart zeminine karşı hepsi ≥3:1 (WCAG 1.4.11 "grafik
+     nesnesi"). Light'ta yeşil/turuncu/cyan/sarı bunun için koyulaştırıldı;
+     hue korundu, yani turuncu turuncu kaldı. Dark'ta Apple'ın ham değerleri
+     zaten geçiyor.
+
+     Komşu dilimlerin AYRIMI renkle değil YAPIYLA çözülür: her dilim
+     `--seri-ayirici` renginde 2px konturla çizilir, böylece iki seri asla
+     temas etmez (Apple'ın Screen Time donut'undaki yaklaşım). Renkleri
+     parlaklık merdivenine dizmek de bir seçenekti ama turuncuyu #7c4800'e,
+     sarıyı #392d00'a düşürüyordu — sayı tutuyor, palet Apple olmaktan
+     çıkıyordu.
+
+     ⚠️ Renk ASLA tek sinyal değil: her seri lejantta etiket + değer + yüzde
+     taşır (WCAG 1.4.1, AGENTS "delta'da renge güvenme" kuralının grafik hâli). */
+  --seri-blue: light-dark(#0088ff, #0a84ff); /* 3,52:1 · 4,66:1 */
+  --seri-orange: light-dark(#d97f00, #ff9f0a); /* 3,01:1 · 8,28:1 */
+  --seri-green: light-dark(#2daa4c, #30d158); /* 3,01:1 · 8,42:1 */
+  --seri-purple: light-dark(#af52de, #bf5af2); /* 4,13:1 · 4,83:1 */
+  --seri-cyan: light-dark(#00a2c4, #64d2ff); /* 3,01:1 · 9,89:1 */
+  --seri-yellow: light-dark(#ad8b00, #ffd60a); /* 3,25:1 · 12,05:1 */
+  /* Dilim ayırıcı — kart zeminiyle aynı; grafik kart dışında kullanılırsa ez */
+  --seri-ayirici: var(--bg-card);
+  /* Eksen çizgisi ve ızgara — veri baskın kalsın diye zayıf */
+  --grafik-izgara: light-dark(#7676801f, #7676803d);
+  --grafik-eksen: var(--label-3);
 
   /* Labels — alfalar erişilebilirlik için Apple'ın değerlerinden yükseltildi
      (Figma'da kilitlenen karar): light 2. seviye %60→%75, 3. seviye %30→%62;

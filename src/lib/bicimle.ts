@@ -35,6 +35,13 @@ const yuzdeFmt = new Intl.NumberFormat("tr-TR", {
   signDisplay: "exceptZero",
 });
 
+/* Pay için ayrı: işaretsiz ve ondalık zorunlu değil — "%34" lejantta
+   "%34,0"dan daha sakin, ama "%7,5" gerektiğinde ondalık korunur. */
+const payFmt = new Intl.NumberFormat("tr-TR", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
 const tarihFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
 const tarihUzunFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" });
 const goreliFmt = new Intl.RelativeTimeFormat("tr-TR", { numeric: "auto" });
@@ -62,6 +69,14 @@ export const kompakt = (n: number): string => kompaktFmt.format(n);
 
 /** 0.123 → "+%12,3"  ⚠️ tr-TR % işaretini BAŞA koyar */
 export const yuzde = (oran: number): string => yuzdeFmt.format(oran);
+
+/**
+ * 0.342 → "%34,2" — dağılım payı.
+ *
+ * `yuzde()`den ayrı: o `signDisplay: "exceptZero"` taşır ve delta içindir.
+ * Bir payın başına "+" koymak yanlış olur ("+%34,2" artış gibi okunur).
+ */
+export const pay = (oran: number): string => payFmt.format(oran);
 
 /** Gram altın, adet vb. — para birimi değil */
 export const miktar = (n: number, birim: string): string => `${sayiFmt.format(n)} ${birim}`;
