@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { sinif } from "@/lib/sinif";
 
-type ButonGorunum = "dolgulu" | "renkli" | "duz" | "yikici";
+type ButonGorunum = "dolgulu" | "renkli" | "duz" | "yikici" | "yikici-renkli";
 type ButonBoy = "sm" | "md" | "lg";
 
 interface ButonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -22,6 +22,11 @@ const GORUNUM: Record<ButonGorunum, string> = {
   renkli: "bg-[color-mix(in_srgb,var(--blue)_15%,transparent)] text-[var(--blue-metin)]",
   duz: "bg-transparent text-[var(--blue-metin)]",
   yikici: "bg-[var(--red-aksiyon)] text-white hover:bg-[var(--red-aksiyon-hover)]",
+  // İkincil + yıkıcı: çıkış, hesap silme gibi geri dönüşü olan ama vurgulu
+  // olmaması gereken eylemler. Tint %15'te sabit — %22'ye derinleştirmek
+  // metni AA altına düşürüyor (light 4,34 · dark 4,11), o yüzden hover
+  // geri bildirimi diğer accent metinli varyantlar gibi hareketten geliyor.
+  "yikici-renkli": "bg-[color-mix(in_srgb,var(--red)_15%,transparent)] text-[var(--red-metin)]",
 };
 
 /*

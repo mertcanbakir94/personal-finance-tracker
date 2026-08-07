@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ikon, type IkonAdi } from "@/components/ikon";
+import { Buton } from "@/components/ui/buton";
 import { sinif } from "@/lib/sinif";
 
 /** `profiller` tablosunun sidebar'a yansıyan alanları. */
@@ -173,25 +174,25 @@ export function Sidebar({ kapali, kapaliDegistir, kullanici, cikisYap }: Sidebar
         })}
       </nav>
 
-      {/* ── Çıkış — ikincil ve yıkıcı: dolgu yok, kırmızı metin ── */}
-      <button
-        type="button"
+      {/* ── Çıkış — ikincil + yıkıcı buton ── */}
+      <Buton
+        gorunum="yikici-renkli"
         onClick={cikisYap}
         title={kapali ? "Çıkış yap" : undefined}
-        className={sinif(
-          SATIR,
-          "w-full text-[var(--red-metin)]",
-          "hover:bg-[color-mix(in_srgb,var(--red)_12%,transparent)]",
-          kapali && "justify-center",
-        )}
+        aria-label={kapali ? "Çıkış yap" : undefined}
+        // Daraltılmış rayda iç genişlik 48px (72 − 2×12 panel padding); `md`nin
+        // px-4'ü 32px yiyip 18px ikonu 14px'e sıkıştırıyordu.
+        //
+        // `!` şart: `sinif` düz bir birleştirici, Tailwind'de aynı özelliğe
+        // yazan iki sınıf arasında sırayı stil sayfası belirliyor ve px-4 her
+        // hâlükârda px-0'ı eziyor.
+        className={sinif("w-full", kapali && "px-0!")}
       >
-        {/* Tile YOK: çıkış ikincil bir eylem, düz ikon satırın kırmızısını
-            miras alır. 28'lik kap yalnızca üstteki tile'larla hizalamak için. */}
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center">
-          <Ikon ad="exit" boy={20} />
-        </span>
+        {/* Tile YOK: gezinme satırlarındaki renkli kare yön bulma işareti;
+            burada eylem zaten butonun kendi rengiyle okunuyor. */}
+        <Ikon ad="exit" />
         <span className={sinif(kapali && "sr-only")}>Çıkış yap</span>
-      </button>
+      </Buton>
     </aside>
   );
 }

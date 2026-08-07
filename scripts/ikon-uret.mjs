@@ -28,6 +28,10 @@ const VARLIK = yol("../../05-asset/ikon/uicons-solid-rounded/svg/");
 const KAYNAK = yol("../src/components/ikon/kaynak/");
 const MANIFEST = yol("../src/components/ikon/kullanilan.json");
 const HEDEF = yol("../src/components/ikon/yollar.ts");
+/* Doküman kendi kopyasını taşır (bağımsız açılabilsin diye). Bu dosyayı da
+   üreteç yazar — elle senkronlanan bir adım olarak bırakıldığında manifeste
+   ikon eklenip doküman güncellenmiyor ve oradaki ikonlar sessizce boş çıkıyordu. */
+const DOK_HEDEF = yol("../docs/ikonlar.js");
 
 /*
  * Not — koordinatlara bakan bir "artık path" filtresi BİLEREK yok.
@@ -136,6 +140,20 @@ ${govde}
 } as const;
 
 export type IkonAdi = keyof typeof IKON_YOLLARI;
+`,
+);
+
+writeFileSync(
+  DOK_HEDEF,
+  `/* ÜRETİLDİ — src/components/ikon/yollar.ts kopyası. Elle düzenleme.
+   Uicons by Flaticon — Solid Rounded · ücretsiz kullanımda ATIF ZORUNLU
+   https://www.flaticon.com/uicons
+
+   Klasik script (ES modül DEĞİL): file:// üzerinden modül importları
+   CORS ile bloklanır, dosya çift tıklamayla açılabilsin diye. */
+globalThis.IKONLAR = {
+${govde}
+};
 `,
 );
 

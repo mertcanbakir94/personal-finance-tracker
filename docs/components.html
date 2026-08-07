@@ -269,8 +269,9 @@
 <section class="bolum" id="buton">
   <h2>Buton</h2>
   <p class="aciklama">
-    Dört görünüm, üç boy. Hover'da hafif yükselir, basınca küçülür — ikisi de
-    <code>transform</code>, yani layout'a dokunmaz.
+    Beş görünüm, üç boy. Hover'da hafif yükselir, basınca küçülür — ikisi de
+    <code>transform</code>, yani layout'a dokunmaz. Yıkıcı eylemin iki ağırlığı
+    var: dolgulu (onay adımı) ve tint'li (çıkış gibi geri dönüşü olanlar).
   </p>
   <div class="ornek">
     <h3>Görünümler</h3>
@@ -279,6 +280,7 @@
       <button type="button" class="btn btn--renkli" data-ikon="search" data-boy="18">Filtrele</button>
       <button type="button" class="btn btn--duz">Vazgeç</button>
       <button type="button" class="btn btn--yikici" data-ikon="trash" data-boy="18">Hesabı Sil</button>
+      <button type="button" class="btn btn--yikici-renkli" data-ikon="exit" data-boy="18">Çıkış yap</button>
       <button type="button" class="btn btn--dolgulu" disabled>Kaydediliyor…</button>
     </div>
   </div>
@@ -688,7 +690,7 @@
         <a href="#navigasyon" class="satir"><span class="kenar-tile" style="background:var(--green-metin)" data-ikon="wallet" data-boy="16"></span><span class="kenar-metin">Bütçe</span></a>
         <a href="#navigasyon" class="satir"><span class="kenar-tile" style="background:#636366" data-ikon="settings" data-boy="16"></span><span class="kenar-metin">Ayarlar</span></a>
       </nav>
-      <button type="button" class="satir satir--cikis"><span class="kenar-cikis-ikon" data-ikon="exit" data-boy="20"></span><span class="kenar-metin">Çıkış yap</span></button>
+      <button type="button" class="btn btn--yikici-renkli kenar-cikis" data-ikon="exit" data-boy="18"><span class="kenar-metin">Çıkış yap</span></button>
     </nav></div>
       <div class="etiketli"><span class="ad">Daraltılmış — 72px</span><nav class="kenar kenar--dar" aria-label="Masaüstü gezinme (daraltılmış)">
       <div class="kenar-ust">
@@ -707,7 +709,7 @@
         <a href="#navigasyon" class="satir" title="Bütçe"><span class="kenar-tile" style="background:var(--green-metin)" data-ikon="wallet" data-boy="16"></span><span class="kenar-metin">Bütçe</span></a>
         <a href="#navigasyon" class="satir" title="Ayarlar"><span class="kenar-tile" style="background:#636366" data-ikon="settings" data-boy="16"></span><span class="kenar-metin">Ayarlar</span></a>
       </nav>
-      <button type="button" class="satir satir--cikis"><span class="kenar-cikis-ikon" data-ikon="exit" data-boy="20"></span><span class="kenar-metin">Çıkış yap</span></button>
+      <button type="button" class="btn btn--yikici-renkli kenar-cikis" data-ikon="exit" data-boy="18"><span class="kenar-metin">Çıkış yap</span></button>
     </nav></div>
     </div>
   </div>

@@ -470,6 +470,13 @@ code {
 .btn--yikici:hover {
   background: var(--red-aksiyon-hover);
 }
+/* İkincil + yıkıcı. Tint %15'te sabit — %22'ye derinleştirmek metni AA
+   altına düşürüyor (light 4,34 · dark 4,11), o yüzden hover'da yalnızca
+   .btn'in ortak hareketi var. */
+.btn--yikici-renkli {
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  color: var(--red-metin);
+}
 /* İkon ölçüsü butonun sorumluluğu, çağıranın değil. */
 .btn > .ikon {
   width: 18px;
@@ -1136,21 +1143,16 @@ code {
   color: var(--blue-metin);
   font-weight: 590;
 }
-/* Çıkış — ikincil ve yıkıcı: dolgu yok, kırmızı metin */
-/* Çıkışta tile YOK: düz ikon satırın kırmızısını miras alır. 28'lik kap
-   yalnızca üstteki tile'larla aynı sütunda kalsın diye. */
-.kenar-cikis-ikon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
+/* Çıkış: gezinme satırı değil, ikincil + yıkıcı buton (.btn--yikici-renkli).
+   Tile YOK — renkli kare gezinmede yön bulma işareti, burada eylem zaten
+   butonun kendi rengiyle okunuyor. */
+.kenar-cikis {
+  width: 100%;
 }
-.kenar .satir--cikis {
-  color: var(--red-metin);
-}
-.kenar .satir--cikis:hover {
-  background: color-mix(in srgb, var(--red) 12%, transparent);
+/* Daraltılmış rayda iç genişlik 48px (72 − 2×12 panel padding); .btn'in
+   16px yatay padding'i 18px ikonla 50px ederdi. */
+.kenar--dar .kenar-cikis {
+  padding-inline: 0;
 }
 .kenar--dar {
   width: 72px;

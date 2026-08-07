@@ -676,7 +676,7 @@ Build in Figma in this order:
 |---|---|---|
 | 1 | Text | 11 styles (§2.2) |
 | 2 | Icon | regular / fill · 20/24/26 |
-| 3 | Button | filled / tinted / plain / destructive · sm/md/lg · min 44px |
+| 3 | Button | filled / tinted / plain / destructive / tinted-destructive · sm/md/lg · min 44px |
 | 4 | Input | text / number / currency / date / **password** (show-hide icon) · **min 16px font** |
 | 5 | SegmentedControl | 2–4 segments |
 | 6 | Card | plain / inset grouped · radius 18 |
@@ -765,7 +765,7 @@ Code identifiers and file names are Turkish by project convention (see
 
 | Component (§10) | File | Notes |
 |---|---|---|
-| Button | `buton.tsx` | filled/tinted/plain/destructive · sm/md/lg · dual density |
+| Button | `buton.tsx` | filled/tinted/plain/destructive/tinted-destructive · sm/md/lg |
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
 | Input | `girdi.tsx` | filled field, min 16px font (below that iOS auto-zooms) |
