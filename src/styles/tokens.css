@@ -123,6 +123,11 @@
   /* Segmented control — seçili segment yüzeyi (iOS dark'ta #636366) */
   --segment-secili: light-dark(#ffffff, #636366);
 
+  /* Anahtar kapalı track — Apple iOS 27 kitinden birinci el: #3C3C43 @%30.
+     `--fill-2` (%16) bunun için fazla açık kalıyor. Dark'ta iOS'un
+     secondarySystemFill'i (%32) kullanılıyor. */
+  --anahtar-kapali: light-dark(#3c3c434d, #78788052);
+
   /* ── Hover ──
      Tailwind v4'te `hover:` zaten `@media (hover: hover)` ile sarılıdır, yani
      dokunmatikte "yapışan hover" oluşmaz — ayrıca sarmaya gerek yok.

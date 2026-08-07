@@ -31,7 +31,8 @@ export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps
       <p className="text-subhead text-[var(--label-2)]">{etiket}</p>
       <p className="num text-large-title">
         {tam}
-        <span className="text-[0.6em] text-[var(--label-2)]">,{kalan}</span>
+        {/* nowrap: para birimi rakamdan kopup alt satıra düşmesin */}
+        <span className="whitespace-nowrap text-[0.6em] text-[var(--label-2)]">,{kalan}</span>
       </p>
       {d && fark !== undefined && (
         <p className="num text-callout font-[590]" style={{ color: DELTA_RENK[d.yon] }}>

@@ -45,6 +45,7 @@
   --separator: light-dark(#c6c6c8, #38383a);
   --separator-v: light-dark(#e6e6e6, #2c2c2e);
   --segment-secili: light-dark(#ffffff, #636366);
+  --anahtar-kapali: light-dark(#3c3c434d, #78788052);
 
   /* Hover — dark'ta AÇILMAZ, KOYULAŞIR (accent metin AA altına düşüyor) */
   --hover-yuzey: light-dark(#7676801a, #0000004d);
@@ -542,20 +543,19 @@ code {
 }
 
 /* Anahtar */
+/* Anahtar — iOS 27 geometrisi (Apple kiti, Toggles 507:24690):
+   track 64×28 · knob 38×24 KAPSÜL (daire değil) · yol 22px
+   basılıyken knob 58×38'e büyüyüp track'i taşar */
 .anahtar {
   position: relative;
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   flex: none;
   cursor: pointer;
-  width: 51px;
-  height: 31px;
-  padding: 2px;
+  width: 64px;
+  height: 28px;
   border-radius: 999px;
-  background: var(--fill-2);
-  transition:
-    background-color var(--sure-hizli),
-    box-shadow var(--sure-hizli);
+  background: var(--anahtar-kapali);
+  transition: background-color var(--sure-hizli);
 }
 .anahtar:hover {
   box-shadow: 0 0 0 4px var(--hover-yuzey);
@@ -567,19 +567,33 @@ code {
   height: 0;
 }
 .anahtar i {
+  position: absolute;
+  left: 2px;
+  top: 2px;
   display: block;
-  width: 27px;
-  height: 27px;
+  width: 38px;
+  height: 24px;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-  transition: transform var(--sure-normal) var(--ease-ios);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  transition:
+    transform var(--sure-hizli) var(--ease-ios),
+    width var(--sure-hizli) var(--ease-ios),
+    height var(--sure-hizli) var(--ease-ios),
+    left var(--sure-hizli) var(--ease-ios),
+    top var(--sure-hizli) var(--ease-ios);
 }
 .anahtar:has(:checked) {
   background: var(--green);
 }
 .anahtar:has(:checked) i {
-  transform: translateX(20px);
+  transform: translateX(22px);
+}
+.anahtar:active i {
+  left: -8px;
+  top: -5px;
+  width: 58px;
+  height: 38px;
 }
 
 /* Segmentli kontrol — kayan gösterge */
@@ -760,6 +774,8 @@ code {
 .metrik .m-kurus {
   font-size: 0.6em;
   color: var(--label-2);
+  /* Para birimi rakamdan kopup alt satıra düşmesin */
+  white-space: nowrap;
 }
 .metrik .m-delta {
   margin: 2px 0 0;
