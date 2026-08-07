@@ -89,7 +89,9 @@ function kayanGosterge(kap, gostergeSecici, ogeSecici, aktifKontrol) {
   const ogeler = [...kap.querySelectorAll(ogeSecici)];
   if (!gosterge || ogeler.length === 0) return () => {};
 
-  gosterge.style.width = `calc((100% - 4px) / ${ogeler.length})`;
+  // Kabın iç boşluğunun iki katı düşülür (segment 2px, tab bar 4px)
+  const bosluk = 2 * Number.parseFloat(getComputedStyle(kap).paddingLeft || "0");
+  gosterge.style.width = `calc((100% - ${bosluk}px) / ${ogeler.length})`;
   const tasi = () => {
     const i = ogeler.findIndex(aktifKontrol);
     if (i >= 0) gosterge.style.transform = `translateX(${i * 100}%)`;

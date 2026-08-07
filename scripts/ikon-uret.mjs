@@ -4,9 +4,8 @@
  * Kaynaklar `src/components/ikon/kaynak/` içindedir ve Figma'dan
  * `download_assets` ile çekilir; elle çizilmez.
  *
- * İki kanvas boyutu birlikte yaşar:
- *   24×24 — Uicons by Flaticon (Solid), genel arayüz
- *   28×28 — `nav-*` öneki, projenin kendi Figma dosyasındaki tab bar ikonları
+ * Set: Uicons by Flaticon (Solid), 24×24. Kanvas boyutu yine de her dosyanın
+ * kendi viewBox'ından okunur — karışık boyutlu bir kaynak eklenirse bozulmaz.
  *
  * Çalıştırma: node scripts/ikon-uret.mjs
  */
@@ -19,22 +18,6 @@ import { fileURLToPath } from "node:url";
 const KAYNAK = fileURLToPath(new URL("../src/components/ikon/kaynak/", import.meta.url));
 const HEDEF = fileURLToPath(new URL("../src/components/ikon/yollar.ts", import.meta.url));
 
-/**
- * Kanvas uyumlama.
- *
- * `nav-*` ikonlarının çoğu tab bar çerçevesinden çekildiği için 28 kanvasta ve
- * mürekkebi kanvasın ~%66'sını kaplıyor. İkon kütüphanesinden tek başına
- * çekilenler ise 24 kanvasta ve ~%83 kaplıyor — aynı pikselde belirgin biçimde
- * daha iri görünürler. Buradaki dönüşüm onları 28 kanvasa ve aynı optik ölçeğe
- * oturtur.
- *
- * Türetme: mürekkep 20×20 ve (12,12) merkezli → hedef 18,5 kenar, (14,14)
- * merkez ⇒ ölçek 18,5/20 = 0,925 · öteleme 14 − 0,925·12 = 2,9.
- */
-const UYUMLAMA = {
-  "nav-wallet": { kutu: 28, donusum: "translate(2.9 2.9) scale(0.925)" },
-};
-
 const ikonlar = {};
 
 for (const dosya of readdirSync(KAYNAK)
@@ -43,7 +26,7 @@ for (const dosya of readdirSync(KAYNAK)
   const ad = dosya.replace(".svg", "");
   const icerik = readFileSync(KAYNAK + dosya, "utf8");
 
-  // Kanvas boyutu viewBox'tan okunur — 24 ve 28 karışık olabilir
+  // Kanvas boyutu viewBox'tan okunur; kaynaklar karışık boyutta olabilir
   const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(icerik);
   if (!vb) {
     console.error(`✗ ${ad}: viewBox okunamadı`);
@@ -55,16 +38,15 @@ for (const dosya of readdirSync(KAYNAK)
   const hamYollar = [...icerik.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
 
   /*
-   * Kanvas dışı path'leri ele. Figma bir ikonu kütüphane sayfasından dışa
-   * aktarırken bazen onu SARAN ÇERÇEVENİN zeminini ve konturunu da path
-   * olarak yazıyor; bunların koordinatları kanvasın çok dışında kalıyor
-   * (ör. nav-wallet'ta −213…405, kanvas 24). Elenmezlerse ikon 20 kat büyük
-   * bir dikdörtgene dönüşüyor. Arka plan <rect>'leri zaten yakalanmıyor.
-   */
-  /*
+   * Kanvas dışı path'leri ele. Figma bir ikonu dışa aktarırken bazen onu
+   * SARAN ÇERÇEVENİN zeminini/konturunu, tab bar içindeki bir ikonu da
+   * aksiyon butonunun DAİRESİNİ fazladan <path> olarak yazıyor. Elenmezlerse
+   * ikon dev bir dikdörtgene dönüşüyor. Arka plan <rect>'leri zaten
+   * yakalanmıyor.
+   *
    * Eşik yayılıma bakar, koordinat sınırına değil: bezier kontrol noktaları
    * kanvası meşru biçimde taşabildiği için mutlak sınır meşru path'leri de
-   * eliyordu. Mevcut sette ölçülen ayrışma nettir —
+   * eliyordu. Ölçülen ayrışma net —
    *   meşru en büyük: 1,41× (bank)   ·   artıklar: 2,21× ve 25,7×
    * 1,8 ikisinin arasında geniş bir boşlukta duruyor.
    */
@@ -99,23 +81,17 @@ for (const dosya of readdirSync(KAYNAK)
     console.warn(`  ⚠ ${ad}: yayılım %${doluluk} — beklenen %40–150, kaynağı gözden geçir`);
   }
 
-  const uyum = UYUMLAMA[ad];
-  ikonlar[ad] = uyum
-    ? { kutu: uyum.kutu, donusum: uyum.donusum, yollar: benzersiz }
-    : { kutu, yollar: benzersiz };
-  console.log(
-    `  ${ad.padEnd(18)} ${kutu}×${kutu}${uyum ? ` → ${uyum.kutu} (uyumlandı)` : ""}  ` +
-      `${yollar.length} path → ${benzersiz.length}`,
-  );
+  ikonlar[ad] = { kutu, yollar: benzersiz };
+  console.log(`  ${ad.padEnd(18)} ${kutu}×${kutu}  ${yollar.length} path → ${benzersiz.length}`);
 }
 
 const govde = Object.entries(ikonlar)
-  .map(([ad, { kutu, donusum, yollar }]) => {
-    const satirlar = [`    kutu: ${kutu},`];
-    if (donusum) satirlar.push(`    donusum: "${donusum}",`);
-    satirlar.push(`    yollar: [\n${yollar.map((y) => `      "${y}",`).join("\n")}\n    ],`);
-    return `  "${ad}": {\n${satirlar.join("\n")}\n  },`;
-  })
+  .map(
+    ([ad, { kutu, yollar }]) =>
+      `  "${ad}": {\n    kutu: ${kutu},\n    yollar: [\n${yollar
+        .map((y) => `      "${y}",`)
+        .join("\n")}\n    ],\n  },`,
+  )
   .join("\n");
 
 writeFileSync(
@@ -124,11 +100,10 @@ writeFileSync(
  * ⚠️ ELLE DÜZENLENMEZ — scripts/ikon-uret.mjs tarafından üretilir.
  *    Kaynak SVG'ler: kaynak/ (Figma'dan download_assets ile çekildi)
  *
- * \`kutu\` = viewBox kenar uzunluğu. İki set bir arada:
- *   24 — Uicons by Flaticon (Solid) · ücretsiz kullanım ATIF ZORUNLU
- *        https://www.flaticon.com/uicons
- *   28 — \`nav-*\`: projenin kendi Figma dosyasındaki tab bar ikonları
- *        (Font Awesome 7 Pro Regular outline, lisans kullanıcıya ait)
+ * \`kutu\` = viewBox kenar uzunluğu (bu sette 24).
+ *
+ * Uicons by Flaticon (Solid) · ücretsiz kullanım ATIF ZORUNLU
+ * https://www.flaticon.com/uicons
  */
 
 export const IKON_YOLLARI = {

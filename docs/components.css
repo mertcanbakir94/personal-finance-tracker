@@ -54,6 +54,11 @@
   --tab-secim: color-mix(in srgb, var(--blue) 12%, transparent);
   --tab-panel: light-dark(#ffffffb2, #1e1e1eb2);
 
+  /* Liquid Glass kenar ışığı — konturun yerini alır */
+  --glass-rim-ust: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.16));
+  --glass-rim-alt: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
+  --glass-rim-yan: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.09));
+
   /* Tipografi — iOS ölçeği */
   --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
   --text-large-title: 2.125rem;
@@ -900,12 +905,22 @@ code {
   backdrop-filter: blur(40px) saturate(180%);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
 }
+/* Liquid Glass — KONTUR YOK. Kenarı gri bir çizgi değil camın specular
+   rim'i çizer: Light Angle 0 ışığı üstten verir, üst kenar parlak, alt kenar
+   yalnızca hafif bir dönüş ışığı alır; yanlardaki ince iç halka ise cam
+   kalınlığının yakaladığı ışıktır, border değil. */
+/* ⚠️ Buraya `brightness(light-dark(...))` yazma: `light-dark()` yalnızca
+   <color> için tanımlı, sayı verilince bildirim geçersiz olup
+   `backdrop-filter` sessizce `none`a düşüyor ve cam tümüyle kayboluyor. */
 .glass-nav {
   background: var(--tab-panel);
   backdrop-filter: blur(14px) saturate(180%);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
-  border: 1px solid var(--separator);
-  box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-ust),
+    inset 0 -1px 0 0 var(--glass-rim-alt),
+    inset 0 0 0 0.5px var(--glass-rim-yan),
+    0 8px 15px rgb(0 0 0 / 0.12);
 }
 
 /* Telefon çerçevesi — gerçek iPhone genişliği (390pt).
@@ -945,19 +960,25 @@ code {
   grid-auto-columns: 1fr;
   height: 62px;
   border-radius: 999px;
-  padding: 2px;
+  /* 4px: kapsül 62 iken sekmelere 54 kalır — tasarımdaki sekme yüksekliği */
+  padding: 4px;
 }
-/* top/bottom 3px, 4 değil: kapsülün 1px konturu mutlak konumlu çocuğu 2px
-   içeri itiyor; 3px ile seçim tasarımdaki 54'e oturur (62 − 2·1 − 2·3). */
+/* Kapsülün iç boşluğuyla hizalı → seçim tasarımdaki 54'e oturur. */
 .tabbar .secim {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 2px;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
   border-radius: 999px;
   background: var(--tab-secim);
   pointer-events: none;
   transition: transform var(--sure-normal) var(--ease-ios);
+}
+/* Tasarımdaki ikon çerçevesi 28, glif 18 — solid Uicons kutusunu %100
+   doldurduğu için 18'de basılır ve 28'lik düzen kutusuna oturtulur.
+   Yükseklik değil margin: `height` ikonu esnetirdi. */
+.tabbar a.sekme svg {
+  margin-block: 5px; /* 18 + 2·5 = 28 */
 }
 .tabbar a.sekme {
   position: relative;
@@ -982,8 +1003,8 @@ code {
 .tabbar .ekle {
   display: grid;
   place-items: center;
-  width: 62px;
-  height: 62px;
+  width: 54px;
+  height: 54px;
   flex: none;
   border-radius: 999px;
   background: var(--blue-aksiyon);

@@ -181,6 +181,14 @@
   --tab-secim: color-mix(in srgb, var(--blue) 12%, transparent);
   --tab-panel: light-dark(#ffffffb2, #1e1e1eb2);
 
+  /* Liquid Glass kenar ışığı — konturun yerini alır (bkz. globals.css).
+     Light Angle 0: ışık üstten gelir, üst kenar parlak, alt kenar sönük.
+     Dark mode'da değerler geri çekilir; koyu zeminde aynı beyazlar
+     yüzeyi plastikleştiriyor. */
+  --glass-rim-ust: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.16));
+  --glass-rim-alt: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
+  --glass-rim-yan: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.09));
+
   /* macOS'un kendi label/fill alfaları (Primary %85, Secondary %50 …) burada
      BİLİNÇLİ OLARAK tanımlı değil: %50 secondary beyaz üstünde 3,98:1 verir,
      yani AA'nın altında kalır. Proje iki platformda TEK label paleti kullanır

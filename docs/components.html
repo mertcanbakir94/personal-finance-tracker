@@ -590,9 +590,20 @@
     Liquid Glass <strong>yalnızca navigasyon ve kontrol katmanında</strong>. Tab bar iOS 26'dan beri
     kenardan kenara bar değil, <em>yüzen kapsül</em>; aksiyon butonu kapsülün dışında ayrık durur
     çünkü HIG <em>"Don't use tab bars for actions"</em> diyor.
-    Ölçüler Figma referansından birinci el: kapsül 62 · sekme 54 · ikon 28 · etiket 10/12 ·
-    kenar 25 · aksiyon dairesi 62.
+    Ölçüler Figma referansından birinci el: kapsül 62 · sekme 54 · ikon çerçevesi 28 ·
+    glif 18 · etiket 10/12 · kenar 25 · aksiyon dairesi 54.
+    Kapsülde <strong>kontur yok</strong> — kenarı çizen şey camın kendi specular rim'i:
+    Light Angle 0 ışığı üstten verdiği için üst kenar parlak, alt kenar sönük.
   </p>
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div>
+      <strong>Solid ikon, ince glif ölçüsünde.</strong> Uicons Solid glifleri çizim kutusunu
+      %100 doldurur; tasarımın ince çizgili glifi ise 28'lik çerçevenin %64'ünü kaplar.
+      Aynı mürekkebi elde etmek için ikonlar <strong>18'de</strong> basılıp 28'lik düzen
+      kutusuna oturtulur — 28'de basılsalardı bar gözle belirgin şekilde ağırlaşırdı.
+    </div>
+  </div>
   <div class="ornek">
     <h3>Mobil kabuk — sekmeye tıkla, kapsül kayar</h3>
     <p class="not">
@@ -619,12 +630,12 @@
         <nav class="tabbar" aria-label="Ana gezinme">
           <div class="kapsul glass-nav">
             <span class="secim"></span>
-            <a href="#navigasyon" class="sekme" aria-current="page" data-ikon="nav-home" data-boy="28">Özet</a>
-            <a href="#navigasyon" class="sekme" data-ikon="nav-chart-pie" data-boy="28">Portföy</a>
-            <a href="#navigasyon" class="sekme" data-ikon="nav-wallet" data-boy="28">Bütçe</a>
-            <a href="#navigasyon" class="sekme" data-ikon="nav-settings" data-boy="28">Ayarlar</a>
+            <a href="#navigasyon" class="sekme" aria-current="page" data-ikon="home" data-boy="18">Özet</a>
+            <a href="#navigasyon" class="sekme" data-ikon="chart-pie" data-boy="18">Portföy</a>
+            <a href="#navigasyon" class="sekme" data-ikon="wallet" data-boy="18">Bütçe</a>
+            <a href="#navigasyon" class="sekme" data-ikon="settings" data-boy="18">Ayarlar</a>
           </div>
-          <a href="#navigasyon" class="ekle" data-ikon="nav-plus" data-boy="28" aria-label="İşlem ekle"></a>
+          <a href="#navigasyon" class="ekle" data-ikon="plus" data-boy="18" aria-label="İşlem ekle"></a>
         </nav>
       </div>
 

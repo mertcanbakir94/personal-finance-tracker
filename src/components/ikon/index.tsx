@@ -27,17 +27,18 @@ interface IkonProps {
  *
  * ⚠️ Set tek ağırlıklıdır (Solid). Seçili/seçilmemiş ayrımı ağırlıkla değil
  * renk ve konumla yapılır — tab bar'daki kayan seçim kapsülü gibi.
+ *
+ * Dolu glifler ince çizgililerden daha çok mürekkep taşır: aynı `boy`
+ * değerinde gözle daha iri dururlar. Tab bar bu yüzden 28 yerine 22 kullanır.
  */
 export function Ikon({ ad, boy = 20, className, etiket }: IkonProps) {
   const ikon = IKON_YOLLARI[ad];
-  // Kanvas ikondan ikona değişir: Uicons 24, tab bar ikonları 28
-  const donusum = "donusum" in ikon ? ikon.donusum : undefined;
-  const yollar = ikon.yollar.map((d) => <path key={d} d={d} />);
 
   return (
     <svg
       width={boy}
       height={boy}
+      // Kanvas sabit varsayılmaz; her ikon kendi viewBox'ını taşır
       viewBox={`0 0 ${ikon.kutu} ${ikon.kutu}`}
       fill="currentColor"
       className={className}
@@ -45,7 +46,9 @@ export function Ikon({ ad, boy = 20, className, etiket }: IkonProps) {
       aria-label={etiket}
       aria-hidden={etiket ? undefined : true}
     >
-      {donusum ? <g transform={donusum}>{yollar}</g> : yollar}
+      {ikon.yollar.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }

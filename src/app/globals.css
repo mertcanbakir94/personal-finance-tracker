@@ -56,16 +56,30 @@
   font-feature-settings: "tnum" 1;
 }
 
-/* Tab bar paneli — Figma referansı 233:170'ten birinci el:
-   Glass/chrome blur 14 · panel %70 beyaz · 1px separator konturu ·
-   gölge 0 8px 15px rgb(0 0 0 / .12). Genel `glass`tan ayrı tutuldu çünkü
-   o, üst bar gibi kontur yerine rim ışığı kullanan yüzeyler için. */
+/* Tab bar paneli — Liquid Glass. Figma referansı 233:170'ten birinci el:
+   Glass/chrome blur 14 · panel %70 beyaz · gölge 0 8px 15px rgb(0 0 0 / .12).
+
+   KONTUR YOK. Kenarı çizen şey gri bir çizgi değil, camın kendi specular
+   rim'i: Apple'ın Light Angle 0 değeri ışığı üstten verir, bu yüzden üst
+   kenar parlak, alt kenar yalnızca hafif bir dönüş ışığı alır. Yanlara da
+   çok ince bir iç halka konur — bu bir border değil, cam kalınlığının
+   kenarda yakaladığı ışıktır ve beyaz zeminde panelin kaybolmasını önler.
+
+   `saturate` camın altındaki rengi canlandırır — Apple'ın imzası budur.
+
+   ⚠️ Buraya `brightness(light-dark(...))` YAZMA. `light-dark()` yalnızca
+   <color> değerleri için tanımlıdır; sayı verilince bildirimin tamamı
+   geçersiz olur ve `backdrop-filter` sessizce `none`a düşer, yani cam
+   efekti tümüyle kaybolur. Bu hata bir kez yapıldı. */
 @utility glass-nav {
   background: var(--tab-panel);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
   backdrop-filter: blur(14px) saturate(180%);
-  border: 1px solid var(--separator);
-  box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-ust),
+    inset 0 -1px 0 0 var(--glass-rim-alt),
+    inset 0 0 0 0.5px var(--glass-rim-yan),
+    0 8px 15px rgb(0 0 0 / 0.12);
 }
 
 /* Sheet giriş hareketi — iOS sheet eğrisi.
