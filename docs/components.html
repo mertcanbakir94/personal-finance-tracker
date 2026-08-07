@@ -661,15 +661,49 @@
 
   <div class="ornek">
     <h3>Masaüstü kabuk — sidebar</h3>
-    <p class="not">Masaüstünde tab bar yerine 240px sidebar; aksiyon butonu altta sabit. Pasif satırlar hover'da nötr katman alır.</p>
-    <nav class="kenar" aria-label="Ana gezinme (masaüstü örneği)">
-      <div class="marka">Finans</div>
-      <a href="#navigasyon" aria-current="page" data-ikon="home">Özet</a>
-      <a href="#navigasyon" data-ikon="chart-pie">Portföy</a>
-      <a href="#navigasyon" data-ikon="wallet">Bütçe</a>
-      <a href="#navigasyon" data-ikon="settings">Ayarlar</a>
-      <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18" style="width:100%;margin-top:20px">İşlem ekle</button>
-    </nav>
+    <p class="not">
+      Genişlik <strong>260</strong>, satır <strong>44</strong> — Apple'ın iOS 27 kitinden
+      (Sidebars <code>507:26013</code>). En üstte profil: baş harflerden avatar, görünen ad ve
+      <code>@kullanıcı_adı</code>; yönetici ise rol de yazar. Daraltılınca <strong>72px</strong>'lik
+      ikon rayına iner — etiketler görsel olarak gizlenir ama <code>sr-only</code> ile ekran
+      okuyucuda kalır, fareyle üzerine gelince <code>title</code> ipucu çıkar.
+    </p>
+    <div class="satir" style="align-items:flex-start;gap:24px">
+      <div class="etiketli"><span class="ad">Genişletilmiş — 260px</span><nav class="kenar" aria-label="Masaüstü gezinme">
+      <a href="#navigasyon" class="kenar-profil">
+        <span class="kenar-avatar" aria-hidden="true">MB</span>
+        <span class="kenar-metin">
+          <span class="kenar-ad">Mertcan Bakır</span>
+          <span class="kenar-alt">@mertcan · Yönetici</span>
+        </span>
+      </a>
+      <nav>
+        <a href="#navigasyon" class="satir" aria-current="page" data-ikon="home" data-boy="20"><span class="kenar-metin">Özet</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="chart-pie" data-boy="20"><span class="kenar-metin">Portföy</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="wallet" data-boy="20"><span class="kenar-metin">Bütçe</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="settings" data-boy="20"><span class="kenar-metin">Ayarlar</span></a>
+      </nav>
+      <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18" style="width:100%"><span class="kenar-metin">İşlem ekle</span></button>
+      <button type="button" class="kenar-daralt" data-ikon="sidebar" data-boy="20" aria-expanded="true"><span class="kenar-metin">Menüyü daralt</span></button>
+    </nav></div>
+      <div class="etiketli"><span class="ad">Daraltılmış — 72px</span><nav class="kenar kenar--dar" aria-label="Masaüstü gezinme (daraltılmış)">
+      <a href="#navigasyon" class="kenar-profil">
+        <span class="kenar-avatar" aria-hidden="true">MB</span>
+        <span class="kenar-metin">
+          <span class="kenar-ad">Mertcan Bakır</span>
+          <span class="kenar-alt">@mertcan · Yönetici</span>
+        </span>
+      </a>
+      <nav>
+        <a href="#navigasyon" class="satir" aria-current="page" data-ikon="home" data-boy="20" title="Özet"><span class="kenar-metin">Özet</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="chart-pie" data-boy="20" title="Portföy"><span class="kenar-metin">Portföy</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="wallet" data-boy="20" title="Bütçe"><span class="kenar-metin">Bütçe</span></a>
+        <a href="#navigasyon" class="satir" data-ikon="settings" data-boy="20" title="Ayarlar"><span class="kenar-metin">Ayarlar</span></a>
+      </nav>
+      <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18" style="width:100%"><span class="kenar-metin">İşlem ekle</span></button>
+      <button type="button" class="kenar-daralt" data-ikon="sidebar-flip" data-boy="20" aria-expanded="false"><span class="kenar-metin">Menüyü daralt</span></button>
+    </nav></div>
+    </div>
   </div>
 </section>
 

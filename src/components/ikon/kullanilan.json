@@ -25,6 +25,8 @@
     "plus": "fi-sr-plus",
     "search": "fi-sr-search",
     "settings": "fi-sr-settings",
+    "sidebar": "fi-sr-sidebar",
+    "sidebar-flip": "fi-sr-sidebar-flip",
     "trash": "fi-sr-trash",
     "wallet": "fi-sr-wallet"
   }

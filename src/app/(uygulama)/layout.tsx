@@ -1,20 +1,22 @@
-import { Sidebar } from "@/components/layout/sidebar";
-import { TabBar } from "@/components/layout/tab-bar";
+import { Kabuk } from "@/components/layout/kabuk";
+import type { Kullanici } from "@/components/layout/sidebar";
+
+/*
+ * TODO(auth): oturumdan gelecek — `profiller` tablosundan ad, kullanici_adi ve
+ * rol okunup buraya verilecek. Giriş akışı henüz yok, o yüzden yer tutucu.
+ * Bkz. 03-urun/akislar/giris-ve-kullanici-yonetimi.md §5
+ */
+const YER_TUTUCU_KULLANICI: Kullanici = {
+  ad: "Mertcan Bakır",
+  kullaniciAdi: "mertcan",
+  rol: "admin",
+};
 
 /**
  * Adaptif kabuk: masaüstünde sidebar'lı dashboard, mobilde tab bar'lı uygulama.
- * Aynı route'lar, farklı kabuk.
+ * Kabuk `Kabuk` bileşeninde çünkü sidebar'ın daralma durumu hem menüyü hem
+ * içeriğin sol boşluğunu besliyor ve bu bir client durumu.
  */
 export default function UygulamaLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-dvh" style={{ background: "var(--bg-grouped)" }}>
-      <Sidebar />
-      <main className="md:ml-60">
-        <div className="mx-auto max-w-3xl px-4 pb-32 md:max-w-none md:px-8 md:pb-12">
-          {children}
-        </div>
-      </main>
-      <TabBar />
-    </div>
-  );
+  return <Kabuk kullanici={YER_TUTUCU_KULLANICI}>{children}</Kabuk>;
 }

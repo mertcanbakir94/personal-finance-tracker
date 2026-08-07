@@ -1002,20 +1002,68 @@ code {
   white-space: nowrap;
 }
 
-/* Uygulama sidebar'ı (örnek) */
+/* Uygulama sidebar'ı — Apple iOS 27 kiti (Sidebars 507:26013):
+   genişlik 260, satır 44. Daraltılınca 72px'lik ikon rayı. */
 .kenar {
-  width: 240px;
-  padding: 20px 12px;
+  width: 260px;
+  padding: 12px;
   background: var(--bg);
   border-right: 0.5px solid var(--separator-v);
   border-radius: var(--radius-ios-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.kenar .marka {
-  padding: 0 12px 20px;
-  font-size: var(--text-headline);
+.kenar--dar {
+  width: 72px;
+  align-items: stretch;
+}
+.kenar-profil {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: var(--radius-ios-md);
+  text-decoration: none;
+  color: var(--label);
+  transition: background-color var(--sure-hizli);
+}
+.kenar-profil:hover {
+  background: var(--hover-yuzey);
+}
+.kenar-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--fill-2);
+  font-size: 13px;
   font-weight: 590;
+  color: var(--label);
 }
-.kenar a {
+.kenar-ad {
+  display: block;
+  font-size: 15px;
+  font-weight: 590;
+  letter-spacing: -0.0153em;
+}
+.kenar-alt {
+  display: block;
+  font-size: var(--text-footnote);
+  line-height: var(--lh-footnote);
+  color: var(--label-2);
+}
+.kenar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  flex: 1;
+}
+.kenar a.satir {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1024,16 +1072,54 @@ code {
   border-radius: var(--radius-ios-md);
   text-decoration: none;
   color: var(--label);
-  font-size: var(--text-subhead);
+  font-size: 15px;
+  letter-spacing: -0.0153em;
   transition: background-color var(--sure-hizli);
 }
-.kenar a:hover:not([aria-current]) {
+.kenar a.satir:hover:not([aria-current]) {
   background: var(--hover-yuzey);
 }
-.kenar a[aria-current] {
+.kenar a.satir[aria-current] {
   background: var(--fill-3);
   color: var(--blue-metin);
   font-weight: 590;
+}
+.kenar-daralt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius-ios-md);
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--label-2);
+  transition:
+    background-color var(--sure-hizli),
+    color var(--sure-hizli);
+}
+.kenar-daralt:hover {
+  background: var(--hover-yuzey);
+  color: var(--label);
+}
+
+/* Değiştirici kurallar temel kurallardan SONRA gelmeli — yoksa
+   azalan-özgüllük uyarısı çıkar ve sıra kafa karıştırır. */
+.kenar--dar a.satir,
+.kenar--dar .kenar-profil,
+.kenar--dar .kenar-daralt {
+  justify-content: center;
+  padding-inline: 0;
+}
+.kenar--dar .kenar-metin {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* Sheet */
