@@ -605,11 +605,40 @@ that highlights under the cursor is a false affordance — `ListeSatir` opts in 
 **Uicons by Flaticon — Solid** (`fi-sr-*`), on a 24×24 canvas. Replaced Phosphor
 on August 7, 2026; `@phosphor-icons/react` has been removed from the project.
 
-SVGs are pulled from the Figma file with `download_assets` and turned into path
-data by `scripts/ikon-uret.mjs` → `src/components/ikon/yollar.ts`. The source
-SVGs are committed under `src/components/ikon/kaynak/` for provenance. Adding an
-icon means exporting it from Figma and re-running the script — nothing is drawn
-by hand.
+The **full 5,059-icon set now lives in the project** at
+`05-asset/ikon/uicons-solid-rounded/` (outside the git repo). The pipeline:
+
+```
+kullanilan.json  →  05-asset/.../svg/fi-sr-*.svg  →  kaynak/*.svg  →  yollar.ts
+```
+
+**Adding an icon is two steps:** find the name under
+`05-asset/ikon/uicons-solid-rounded/svg/`, add a line to
+`src/components/ikon/kullanilan.json`, then run:
+
+```bash
+npm run ikon:uret
+```
+
+The script copies the SVG into `kaynak/` (committed, so the repo can still
+regenerate without the asset folder), adds a `<title>`, extracts the path data
+and formats the output. Nothing is drawn by hand. Re-running is idempotent.
+
+⚠️ **The webfont is deliberately unused.** The set ships `.woff2` (~502 KB),
+`.woff` and `.eot`, but a font loads all 5,059 glyphs to render the ~21 we
+use — against a ~130 KB gzip budget. Embedding only the listed paths costs
+**4.7 KB gzip** and adds no network request.
+
+**Two things measured on this set, worth knowing:**
+
+- **Canvas size is not uniform** — 4,985 icons use `0 0 24 24`, ~74 use a
+  512-based box, and 23 of those carry decimals (`511.991`). Each icon stores
+  its own `kutu`; `viewBox` scaling makes them render identically at the same
+  pixel size.
+- **Glyphs fill their canvas edge to edge** — measured 99.6–100.1% across all
+  21 in use. That is why no per-icon normalisation transform is needed here
+  (the earlier Figma exports varied 64–83% and did need one), and why the tab
+  bar draws an 18px glyph inside a 28px slot rather than a 28px glyph.
 
 ```tsx
 import { Ikon } from "@/components/ikon";

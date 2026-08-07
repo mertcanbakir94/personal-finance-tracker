@@ -1,96 +1,120 @@
 /**
- * İkon üreteci — kaynak SVG'leri path verisine çevirir.
+ * İkon üreteci — Uicons setinden path verisi çıkarır.
  *
- * Kaynaklar `src/components/ikon/kaynak/` içindedir ve Figma'dan
- * `download_assets` ile çekilir; elle çizilmez.
+ * Akış:
+ *   kullanilan.json  →  05-asset/.../svg/fi-sr-*.svg  →  kaynak/*.svg  →  yollar.ts
  *
- * Set: Uicons by Flaticon (Solid), 24×24. Kanvas boyutu yine de her dosyanın
- * kendi viewBox'ından okunur — karışık boyutlu bir kaynak eklenirse bozulmaz.
+ * Yeni ikon eklemek: `src/components/ikon/kullanilan.json` dosyasına bir satır
+ * ekle, sonra `npm run ikon:uret`.
  *
- * Çalıştırma: node scripts/ikon-uret.mjs
+ * ⚠️ Webfont BİLEREK kullanılmıyor. Setin woff2'si tek başına ~502 KB ve
+ * 5059 ikonun tamamını yükler; projenin bundle bütçesi ~130 KB gzip. Burada
+ * yalnızca manifeste yazılmış ikonların path verisi gömülür ve ağ üzerinden
+ * ek istek gitmez.
+ *
+ * Varlık klasörü repo DIŞINDA (05-asset). Bulunamazsa üreteç, daha önce
+ * kopyalanmış `kaynak/` dosyalarıyla çalışmayı sürdürür — böylece repoyu tek
+ * başına klonlayan biri de ikonları yeniden üretebilir.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // fileURLToPath şart: `URL.pathname` boşlukları %20 olarak kodlar ve proje
 // yolunda boşluk var ("My Projects/Personal Finance App").
-const KAYNAK = fileURLToPath(new URL("../src/components/ikon/kaynak/", import.meta.url));
-const HEDEF = fileURLToPath(new URL("../src/components/ikon/yollar.ts", import.meta.url));
+const yol = (goreli) => fileURLToPath(new URL(goreli, import.meta.url));
+
+const VARLIK = yol("../../05-asset/ikon/uicons-solid-rounded/svg/");
+const KAYNAK = yol("../src/components/ikon/kaynak/");
+const MANIFEST = yol("../src/components/ikon/kullanilan.json");
+const HEDEF = yol("../src/components/ikon/yollar.ts");
+
+/*
+ * Not — koordinatlara bakan bir "artık path" filtresi BİLEREK yok.
+ *
+ * Önceki sürüm, Figma'dan tek tek dışa aktarılan ikonlarda çerçeve/buton
+ * artıklarını ayıklamak için path'in koordinat yayılımını ölçüyordu. Bu set
+ * öyle değil: path'ler GÖRELİ komutlar kullanıyor (küçük harf m/h/v/c/a), yani
+ * sayılar mutlak koordinat değil delta. Min-max'a bakmak burada geometrik
+ * olarak anlamsız — `bank` ve `chart-line-up` bu yüzden yanlışlıkla "kanvas
+ * dışı" damgası yiyor, `angle-right` ile `gem` ise tek path'lerini kaybediyordu.
+ *
+ * Setin kendisi zaten temiz: dosya başına tek ikon, arka plan dikdörtgeni yok.
+ * Bu yüzden heuristik yerine aşağıda yapısal denetim var.
+ */
+
+const { ikonlar: istenen } = JSON.parse(readFileSync(MANIFEST, "utf8"));
+const varlikVar = existsSync(VARLIK);
+if (!varlikVar) {
+  console.warn(`⚠ Varlık klasörü yok: ${VARLIK}`);
+  console.warn("  Kopyalama atlanıyor, mevcut kaynak/ dosyalarıyla üretiliyor.\n");
+}
 
 const ikonlar = {};
+const sorunlar = [];
 
-for (const dosya of readdirSync(KAYNAK)
-  .filter((f) => f.endsWith(".svg"))
-  .sort()) {
-  const ad = dosya.replace(".svg", "");
-  const icerik = readFileSync(KAYNAK + dosya, "utf8");
+for (const [ad, uiconsAdi] of Object.entries(istenen).sort(([a], [b]) => a.localeCompare(b))) {
+  const kaynakDosya = `${KAYNAK}${ad}.svg`;
 
-  // Kanvas boyutu viewBox'tan okunur; kaynaklar karışık boyutta olabilir
-  const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(icerik);
-  if (!vb) {
-    console.error(`✗ ${ad}: viewBox okunamadı`);
+  // Varlık klasöründen tazele; yoksa daha önce kopyalanmışa düş
+  if (varlikVar) {
+    const varlikDosya = `${VARLIK}${uiconsAdi}.svg`;
+    if (!existsSync(varlikDosya)) {
+      sorunlar.push(`${ad}: sette bulunamadı (${uiconsAdi}.svg)`);
+      continue;
+    }
+    // Düz kopya değil: <title> eklenir. Hem erişilebilirlik denetimini geçer
+    // hem de dosyayı tek başına açan biri hangi ikon olduğunu görür.
+    const ham = readFileSync(varlikDosya, "utf8");
+    writeFileSync(
+      kaynakDosya,
+      ham.includes("<title>") ? ham : ham.replace(/(<svg[^>]*>)/, `$1<title>${ad}</title>`),
+    );
+  } else if (!existsSync(kaynakDosya)) {
+    sorunlar.push(`${ad}: ne varlık klasöründe ne kaynak/ içinde var`);
     continue;
   }
-  if (vb[1] !== vb[2]) console.warn(`⚠ ${ad}: kare olmayan kanvas ${vb[1]}×${vb[2]}`);
+
+  const icerik = readFileSync(kaynakDosya, "utf8");
+
+  // Kanvas — ondalık olabilir (sette 23 ikon 511.991 gibi değerler taşıyor)
+  const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(icerik);
+  if (!vb) {
+    sorunlar.push(`${ad}: viewBox okunamadı`);
+    continue;
+  }
+  if (vb[1] !== vb[2]) sorunlar.push(`${ad}: kare olmayan kanvas ${vb[1]}×${vb[2]}`);
   const kutu = Number(vb[1]);
 
-  const hamYollar = [...icerik.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
+  // Yapısal denetim: ikon dosyası yalnızca <path> içerir. <rect>/<image>/<mask>
+  // görülürse dosya bir ikon değil, kompozisyon ya da çerçevelenmiş dışa
+  // aktarımdır — sessizce gömmek yerine bildir.
+  for (const etiket of ["rect", "image", "mask", "clipPath"]) {
+    if (icerik.includes(`<${etiket}`)) sorunlar.push(`${ad}: beklenmedik <${etiket}> içeriyor`);
+  }
 
-  /*
-   * Kanvas dışı path'leri ele. Figma bir ikonu dışa aktarırken bazen onu
-   * SARAN ÇERÇEVENİN zeminini/konturunu, tab bar içindeki bir ikonu da
-   * aksiyon butonunun DAİRESİNİ fazladan <path> olarak yazıyor. Elenmezlerse
-   * ikon dev bir dikdörtgene dönüşüyor. Arka plan <rect>'leri zaten
-   * yakalanmıyor.
-   *
-   * Eşik yayılıma bakar, koordinat sınırına değil: bezier kontrol noktaları
-   * kanvası meşru biçimde taşabildiği için mutlak sınır meşru path'leri de
-   * eliyordu. Ölçülen ayrışma net —
-   *   meşru en büyük: 1,41× (bank)   ·   artıklar: 2,21× ve 25,7×
-   * 1,8 ikisinin arasında geniş bir boşlukta duruyor.
-   */
-  const YAYILIM_ESIGI = 1.8;
-  const icerideMi = (d) => {
-    const n = d.match(/-?\d+\.?\d*/g)?.map(Number) ?? [];
-    if (n.length === 0) return false;
-    return (Math.max(...n) - Math.min(...n)) / kutu <= YAYILIM_ESIGI;
-  };
-  const yollar = hamYollar.filter(icerideMi);
-  const elenen = hamYollar.length - yollar.length;
-  if (elenen > 0) console.warn(`  ⚠ ${ad}: kanvas dışı ${elenen} path elendi (çerçeve artığı)`);
-
-  const benzersiz = [...new Set(yollar)];
-  if (benzersiz.length === 0) {
-    console.error(`✗ ${ad}: kanvas içinde path bulunamadı`);
+  const yollar = [...new Set([...icerik.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]))];
+  if (yollar.length === 0) {
+    sorunlar.push(`${ad}: <path> yok`);
     continue;
   }
 
-  /*
-   * Doluluk denetimi — eleme filtresinden kaçan bir artığa karşı son ağ.
-   *
-   * Ölçü ham koordinat yayılımıdır, gerçek mürekkep kutusu değil: bezier
-   * kontrol noktaları glifin dışına taştığı için sağlıklı ikonlar bile
-   * %140'a kadar çıkabiliyor (bank %141, home %133). Bant bu yüzden geniş;
-   * amacı ince ayar değil, dev bir dikdörtgeni ya da noktaya çökmüş bir
-   * dışa aktarımı yakalamak.
-   */
-  const sayilar = benzersiz.flatMap((d) => (d.match(/-?\d+\.?\d*/g) ?? []).map(Number));
-  const doluluk = Math.round(((Math.max(...sayilar) - Math.min(...sayilar)) / kutu) * 100);
-  if (doluluk < 40 || doluluk > 150) {
-    console.warn(`  ⚠ ${ad}: yayılım %${doluluk} — beklenen %40–150, kaynağı gözden geçir`);
-  }
+  ikonlar[ad] = { kutu, yollar };
+}
 
-  ikonlar[ad] = { kutu, yollar: benzersiz };
-  console.log(`  ${ad.padEnd(18)} ${kutu}×${kutu}  ${yollar.length} path → ${benzersiz.length}`);
+// Manifestte olmayan artık kaynak dosyalarını bildir — sessizce birikmesinler
+if (existsSync(KAYNAK)) {
+  const fazlalik = readdirSync(KAYNAK)
+    .filter((f) => f.endsWith(".svg"))
+    .map((f) => f.replace(".svg", ""))
+    .filter((ad) => !(ad in istenen));
+  if (fazlalik.length) sorunlar.push(`kaynak/ içinde manifestte olmayan: ${fazlalik.join(", ")}`);
 }
 
 const govde = Object.entries(ikonlar)
   .map(
     ([ad, { kutu, yollar }]) =>
-      `  "${ad}": {\n    kutu: ${kutu},\n    yollar: [\n${yollar
-        .map((y) => `      "${y}",`)
-        .join("\n")}\n    ],\n  },`,
+      `  "${ad}": {\n    kutu: ${kutu},\n    yollar: [\n${yollar.map((y) => `      "${y}",`).join("\n")}\n    ],\n  },`,
   )
   .join("\n");
 
@@ -98,12 +122,13 @@ writeFileSync(
   HEDEF,
   `/**
  * ⚠️ ELLE DÜZENLENMEZ — scripts/ikon-uret.mjs tarafından üretilir.
- *    Kaynak SVG'ler: kaynak/ (Figma'dan download_assets ile çekildi)
+ *    Hangi ikonların girdiği: kullanilan.json · kaynak SVG'ler: kaynak/
  *
- * \`kutu\` = viewBox kenar uzunluğu (bu sette 24).
+ * Uicons by Flaticon — Solid Rounded (fi-sr-*).
+ * ⚠️ Ücretsiz kullanımda ATIF ZORUNLU: "Uicons by Flaticon"
+ *    https://www.flaticon.com/uicons
  *
- * Uicons by Flaticon (Solid) · ücretsiz kullanım ATIF ZORUNLU
- * https://www.flaticon.com/uicons
+ * \`kutu\` = viewBox kenar uzunluğu; sette çoğu 24, bir kısmı 512 tabanlı.
  */
 
 export const IKON_YOLLARI = {
@@ -114,4 +139,12 @@ export type IkonAdi = keyof typeof IKON_YOLLARI;
 `,
 );
 
-console.log(`\n${Object.keys(ikonlar).length} ikon → src/components/ikon/yollar.ts`);
+const kutular = [...new Set(Object.values(ikonlar).map((i) => i.kutu))].sort((a, b) => a - b);
+console.log(
+  `${Object.keys(ikonlar).length} ikon → src/components/ikon/yollar.ts  (kanvas: ${kutular.join(", ")})`,
+);
+if (sorunlar.length) {
+  console.warn(`\n⚠ ${sorunlar.length} sorun:`);
+  for (const s of sorunlar) console.warn(`  · ${s}`);
+  process.exitCode = 1;
+}

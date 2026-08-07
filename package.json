@@ -13,6 +13,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
+    "ikon:uret": "node scripts/ikon-uret.mjs && biome check --write src/components/ikon/yollar.ts src/components/ikon/kaynak",
     "fiyat:cek": "tsx scripts/fiyat-cek.ts",
     "fiyat:backfill": "tsx scripts/backfill.ts",
     "db:types": "supabase gen types typescript --linked > src/types/database.types.ts"
