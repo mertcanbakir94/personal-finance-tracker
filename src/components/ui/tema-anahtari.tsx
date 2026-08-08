@@ -21,7 +21,21 @@ import { kayitliTema, temayiUygula } from "@/lib/tema";
  * bağlamak hidrasyondan sonra güneş→ay zıplaması üretiyordu. React yalnızca
  * `aria-checked` için durum tutuyor.
  */
-export function TemaAnahtari({ className }: { className?: string }) {
+interface TemaAnahtariProps {
+  /**
+   * Track'i Liquid Glass materyaline çevirir. Kontrol bir görselin ya da duvar
+   * kağıdının üstünde duruyorsa gerekli: düz `--anahtar-kapali` dolgu fotoğraf
+   * üstünde 1,03:1'de kalıyor, yani yuva okunmuyor. Cam materyalin kendi rim
+   * ışığı ve bulanıklığı yuvayı geri getiriyor.
+   *
+   * Varsayılan kapalı, çünkü sidebar zaten `glass` bir panelin üstünde: orada
+   * cam track ikinci bir `backdrop-filter` katmanı olurdu.
+   */
+  cam?: boolean;
+  className?: string;
+}
+
+export function TemaAnahtari({ cam, className }: TemaAnahtariProps) {
   // Sunucuda bilinemez; mount'ta çözülür. Görsel bundan etkilenmiyor.
   const [koyu, setKoyu] = useState(false);
 
@@ -46,7 +60,8 @@ export function TemaAnahtari({ className }: { className?: string }) {
         setKoyu(!koyu);
       }}
       className={sinif(
-        "relative h-[26px] w-11 shrink-0 rounded-full bg-[var(--anahtar-kapali)]",
+        "relative h-[26px] w-11 shrink-0 rounded-full",
+        cam ? "glass" : "bg-[var(--anahtar-kapali)]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
         className,
       )}

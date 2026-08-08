@@ -32,12 +32,13 @@ export default function GirisSayfasi() {
       {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmemesi için
           güvenli alan kadar içeri alınıyor.
 
-          Cam kapsül KALDIRILDI. Ölçüm notu kalsın ki tercih bilinçli okunsun:
-          çıplak fotoğrafın üstünde anahtarın beyaz knob'u 9,57:1 ile net
-          çıkıyor, track ise 1,03:1'de kayboluyor — bu ekranda kontrolü
-          tanıtan şey yuva değil, knob ve gölgesi. */}
+          Cam, anahtarın ETRAFINDA değil KENDİSİNDE: track `glass` materyali
+          (`cam` prop'u). Sarmalayıcı kapsül denenmişti, fazladan bir kutu
+          olarak duruyordu. Düz dolgulu track ise çıplak fotoğrafın üstünde
+          1,03:1'de kayboluyor, yani yuva okunmuyordu; cam materyalin rim ışığı
+          ve bulanıklığı yuvayı kutu eklemeden geri getiriyor. */}
       <div className="giris-tema fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10">
-        <TemaAnahtari />
+        <TemaAnahtari cam />
       </div>
 
       <div
