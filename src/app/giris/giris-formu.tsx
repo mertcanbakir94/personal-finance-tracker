@@ -19,11 +19,14 @@ const BASLANGIC: GirisDurumu = {};
  * "şifre yanlış"ı ayırmak kullanıcı adı sayımına kapı açar. Alanlar bu yüzden
  * `hata` prop'u almıyor.
  */
-export function GirisFormu() {
+export function GirisFormu({ donus }: { donus?: string }) {
   const [durum, eylem, bekliyor] = useActionState(girisYap, BASLANGIC);
 
   return (
     <form action={eylem} className="space-y-4">
+      {/* Korumalı bir rotadan yönlendirildiyse giriş sonrası oraya döner.
+          Değeri sunucu ayrıca doğrular — açık yönlendirme kapalı (eylemler.ts). */}
+      {donus && <input type="hidden" name="donus" value={donus} />}
       <Girdi
         etiket="Kullanıcı adı"
         name="kullaniciAdi"

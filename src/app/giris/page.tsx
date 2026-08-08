@@ -26,7 +26,17 @@ export const metadata = { title: "Giriş" };
  * kart 631'den 304'e düşüyordu, yani tablette şikâyet edilen darlık geri
  * geliyordu.
  */
-export default function GirisSayfasi() {
+export default async function GirisSayfasi({
+  searchParams,
+}: {
+  // Next 16: searchParams bir Promise
+  searchParams: Promise<{ donus?: string }>;
+}) {
+  const { donus } = await searchParams;
+  return govde(donus);
+}
+
+function govde(donus?: string) {
   return (
     <main className="giris-zemin relative min-h-dvh">
       {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmemesi için
@@ -84,7 +94,7 @@ export default function GirisSayfasi() {
             </p>
           </div>
 
-          <GirisFormu />
+          <GirisFormu donus={donus} />
         </section>
       </div>
     </main>

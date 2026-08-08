@@ -1,6 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { z } from "zod";
+import { sentetikEposta } from "@/lib/kimlik";
+import { supabaseSunucu } from "@/lib/supabase/server";
 
 /**
  * Giriş — Server Action.
@@ -17,6 +20,13 @@ const HATA_MESAJI = "Kullanıcı adı veya şifre hatalı";
 const girisSemasi = z.object({
   kullaniciAdi: z.string().regex(/^[a-z0-9_]{3,32}$/, HATA_MESAJI),
   sifre: z.string().min(1, HATA_MESAJI),
+  // Açık yönlendirme (open redirect) kapalı: yalnızca tek eğik çizgiyle
+  // başlayan iç yollar kabul edilir. "//evil.com" ve "https://…" elenir.
+  donus: z
+    .string()
+    .regex(/^\/(?!\/)[\w\-/?=&.]*$/)
+    .optional()
+    .catch(undefined),
 });
 
 export interface GirisDurumu {
@@ -27,21 +37,25 @@ export async function girisYap(_onceki: GirisDurumu, form: FormData): Promise<Gi
   const sonuc = girisSemasi.safeParse({
     kullaniciAdi: form.get("kullaniciAdi"),
     sifre: form.get("sifre"),
+    donus: form.get("donus") ?? undefined,
   });
 
   if (!sonuc.success) return { hata: HATA_MESAJI };
 
+  const supabase = await supabaseSunucu();
+  const { error } = await supabase.auth.signInWithPassword({
+    // ⚠️ E-posta istemciden GELMEZ, burada üretilir (kimlik.ts)
+    email: sentetikEposta(sonuc.data.kullaniciAdi),
+    password: sonuc.data.sifre,
+  });
+
+  // Hata TÜRÜ ayrıştırılmaz: "kullanıcı yok" ile "şifre yanlış" aynı cümleyi
+  // döndürür, yoksa kullanıcı adı sayımı mümkün olur.
+  if (error) return { hata: HATA_MESAJI };
+
   /*
-   * TODO(auth): supabaseSunucu().auth.signInWithPassword(...) ve başarıda
-   * redirect(donus ?? "/").
-   *
-   * `email` istemciden GELMEZ — kullanıcı adına sabit alan adı eklenerek
-   * sunucuda üretilir (giris-ve-kullanici-yonetimi.md §75: sentetik iç
-   * e-posta). Eşlemeyi okuyan public bir RPC bilinçli olarak reddedilmişti.
-   *
-   * Oturum çerezi, middleware koruması ve `?donus=` yönlendirmesi bu akışın
-   * parçası ve hiçbiri henüz kurulmadı; `cikisYap` da aynı durumda. Form şu an
-   * yalnızca doğrulama yapıp hata yolunu çalıştırıyor.
+   * redirect() bir istisna fırlatarak çalışır; try/catch içine ALINMAZ, yoksa
+   * yönlendirme yutulup "başarılı ama sayfada kalındı" hâli çıkar.
    */
-  return { hata: HATA_MESAJI };
+  redirect(sonuc.data.donus ?? "/");
 }
