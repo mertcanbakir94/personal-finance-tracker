@@ -4,6 +4,7 @@ import { TemaAnahtari } from "@/components/ui/tema-anahtari";
 import { site } from "@/config/site";
 import { GirisFormu } from "./giris-formu";
 import { KlavyeIzleyici } from "./klavye-izleyici";
+import { TemaRengi } from "./tema-rengi";
 
 export const metadata = { title: "Giriş" };
 
@@ -85,6 +86,10 @@ function govde(donus?: string) {
   return (
     <main className="giris-zemin relative min-h-dvh">
       <KlavyeIzleyici />
+      {/* Aşağıdaki statik `themeColor` sistem temasına bakar; kullanıcı temayı
+          zorladığında status bar yanlış renkte kalıyordu. Bu bileşen efektif
+          temaya göre düzeltir — renkler oradaki değerlerle aynı. */}
+      <TemaRengi acik="#827164" koyu="#1f1f31" />
       {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmemesi için
           güvenli alan kadar içeri alınıyor.
 
