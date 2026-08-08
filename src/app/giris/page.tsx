@@ -15,12 +15,14 @@ export const metadata = { title: "Giriş" };
  * bölgeleriydi — status bar ve alt çubuk çevresi. Safari o alanları
  * `theme-color` ile boyuyor ve kök layout'ta bu değer dark için `#000000`.
  *
- * Değerler görselin kenarlarından ölçüldü (canvas ile örneklendi):
- *   mobil koyu  → üst #212134 · alt #232537   (ikisi de aynı tonda)
- *   mobil açık  → üst #897567 · alt #46485b   (üst esas alındı)
+ * Değerler görselin EN UÇ piksel satırından örneklendi (ortalama değil —
+ * ortalama, bandın görselle birleştiği yerde gözle görülür bir kesinti
+ * bırakıyordu):
+ *   mobil koyu  → ilk satır #1f1f31 · son satır #202130  (aynı tonda)
+ *   mobil açık  → ilk satır #827164 · son satır #3d4053  (üst esas alındı)
  *
- * Açık temada üst/alt belirgin farklı; status bar sürekli görünür olduğu ve
- * alt çubuğu Safari yarı saydam materyaliyle örttüğü için üst kenar seçildi.
+ * Açık temada iki uç belirgin farklı; status bar sürekli görünür olduğu ve alt
+ * çubuğu Safari yarı saydam materyaliyle örttüğü için üst kenar seçildi.
  *
  * ⚠️ Sayfa seviyesi `viewport` kökü EZER — bu yüzden kökteki alanlar burada
  * yeniden yazılıyor, yoksa `viewport-fit` ve `interactive-widget` kaybolur.
@@ -31,8 +33,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#897567" },
-    { media: "(prefers-color-scheme: dark)", color: "#212134" },
+    { media: "(prefers-color-scheme: light)", color: "#827164" },
+    { media: "(prefers-color-scheme: dark)", color: "#1f1f31" },
   ],
 };
 
@@ -101,17 +103,18 @@ function govde(donus?: string) {
             // `giris-kart`: dikey alan darken (klavye açık ya da küçük ekran)
             // yoğunluğu azaltan kuralların tutunma noktası — globals.css
             "giris-kart glass w-full rounded-ios-xl p-6",
-            // Alt çubuk açılıp kapandıkça kart onun 24px üstünde kalsın
-            "sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-            /* Klavye açılınca kartı onun üstüne it. `sticky` tek başına
-               yetmiyordu: sayfa tam viewport kadar olduğu için kaydırma payı
-               sıfır ve sticky hiç devreye girmiyordu (ölçüldü). `transform`
-               kaydırmadan bağımsız çalışır ve compositor'da kalır. */
+            /* Kart KİLİTLİ: sayfa kaydırılmıyor (body overflow:hidden), kartın
+               tek hareketi klavye açılınca yukarı çıkması.
+
+               `sticky` kaldırıldı — kaydırma payı zaten sıfır olduğu için hiç
+               devreye girmiyordu (ölçülmüştü) ve artık kaydırma tümüyle kapalı.
+               Konum `justify-end` + alt boşluktan geliyor; hareket yalnızca
+               `transform` ile, compositor'da. */
             "translate-y-[calc(-1*var(--klavye,0px))]",
             "transition-transform duration-[var(--sure-normal)] ease-ios motion-reduce:transition-none",
             // Her iki ızgarada da 4 sütun dolu, yalnızca başlangıç değişiyor:
             // 6 sütunun ortadaki 4'ü (2–5) · 12 sütunun ortadaki 4'ü (5–8)
-            "md:static md:col-span-4 md:col-start-2 md:p-8",
+            "md:col-span-4 md:col-start-2 md:p-8",
             "xl:col-start-5",
           ].join(" ")}
         >
