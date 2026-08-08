@@ -171,6 +171,43 @@
   }
 }
 
+/* ── Giriş kartı, dikey alan darken ──
+   Klavye açıldığında `interactive-widget=resizes-content` layout viewport'u
+   kısaltır, yani bu sorgu klavyeyle birlikte devreye girer. Aynı kural küçük
+   ekranlarda da geçerli — koşul cihaz değil, kalan yükseklik.
+
+   Ölçüldü: 375×390'da kart 420px'te kalınca "Giriş yap" 5px kırpılıyordu.
+   Marka küçülüp alt başlık gizlenince ve iç boşluk azalınca kart sığıyor.
+
+   Kimlik değil YOĞUNLUK değişiyor: marka duruyor, başlık duruyor, alanların
+   44px dokunma hedefi korunuyor. Yalnızca dekoratif nefes payı kısılıyor. */
+@media (height < 480px) {
+  .giris-kart {
+    padding: 1rem;
+  }
+  .giris-kart .giris-baslik-kap {
+    margin-bottom: 1rem;
+  }
+  .giris-kart .giris-marka {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .giris-kart .giris-marka svg {
+    width: 20px;
+    height: 20px;
+  }
+  .giris-kart .giris-alt-baslik {
+    display: none;
+  }
+  /* Kart neredeyse tüm yüksekliği kaplıyor ve sabit konumlu anahtar sağ üst
+     köşeye biniyordu (ölçüldü: 36×29px çakışma). Klavye açıkken kullanıcı
+     yazı yazıyor, tema değiştirmiyor — kabuk geri çekilir. */
+  .giris-tema {
+    display: none;
+  }
+}
+
 @utility sr-only {
   position: absolute;
   width: 1px;

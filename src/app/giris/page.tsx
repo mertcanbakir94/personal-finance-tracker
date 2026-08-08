@@ -36,7 +36,7 @@ export default function GirisSayfasi() {
           çıplak fotoğrafın üstünde anahtarın beyaz knob'u 9,57:1 ile net
           çıkıyor, track ise 1,03:1'de kayboluyor — bu ekranda kontrolü
           tanıtan şey yuva değil, knob ve gölgesi. */}
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10">
+      <div className="giris-tema fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10">
         <TemaAnahtari />
       </div>
 
@@ -55,7 +55,9 @@ export default function GirisSayfasi() {
         <section
           aria-labelledby="giris-baslik"
           className={[
-            "glass w-full rounded-ios-xl p-6",
+            // `giris-kart`: dikey alan darken (klavye açık ya da küçük ekran)
+            // yoğunluğu azaltan kuralların tutunma noktası — globals.css
+            "giris-kart glass w-full rounded-ios-xl p-6",
             // Alt çubuk açılıp kapandıkça kart onun 24px üstünde kalsın
             "sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
             // Her iki ızgarada da 4 sütun dolu, yalnızca başlangıç değişiyor:
@@ -64,19 +66,21 @@ export default function GirisSayfasi() {
             "xl:col-start-5",
           ].join(" ")}
         >
-          <div className="mb-6 flex flex-col items-center text-center">
+          <div className="giris-baslik-kap mb-6 flex flex-col items-center text-center">
             {/* Uygulama işareti — sidebar'daki tile diliyle aynı: renkli
                 yuvarlak kare, içinde beyaz glif. */}
             <span
               aria-hidden
-              className="mb-4 grid size-14 place-items-center rounded-[14px] bg-[var(--blue-aksiyon)] text-white shadow-[0_4px_12px_rgb(0_0_0/0.18)]"
+              className="giris-marka mb-4 grid size-14 place-items-center rounded-[14px] bg-[var(--blue-aksiyon)] text-white shadow-[0_4px_12px_rgb(0_0_0/0.18)]"
             >
               <Ikon ad="coins" boy={28} />
             </span>
             <h1 id="giris-baslik" className="text-title-2 font-bold tracking-[-0.0173em]">
               {site.ad}
             </h1>
-            <p className="mt-1 text-subhead text-[var(--label-2)]">Hesabına giriş yap</p>
+            <p className="giris-alt-baslik mt-1 text-subhead text-[var(--label-2)]">
+              Hesabına giriş yap
+            </p>
           </div>
 
           <GirisFormu />

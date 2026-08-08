@@ -14,6 +14,22 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover", // ⚠️ env(safe-area-inset-*) için ŞART
+  /*
+   * Klavye açılınca layout viewport da küçülsün.
+   *
+   * Varsayılan `resizes-visual`da yalnızca görsel viewport küçülür; `dvh`
+   * aynı kalır, yani alta yaslı giriş kartı klavyenin ARKASINDA kalır ve
+   * tarayıcı yalnızca odaklanan alanı kaydırıp gösterir — gönder butonu
+   * çoğunlukla klavyenin altında kaybolur.
+   *
+   * `resizes-content` ile `dvh` gerçekten kısalır, sticky kart klavyenin
+   * üstüne çıkar ve "alt çubuğun 24px üstünde" kuralı klavye açıkken de
+   * geçerli kalır.
+   *
+   * ⚠️ iOS Safari bu anahtarı yok sayar: orada klavye her zaman yalnızca
+   * görsel viewport'u küçültür, alanı görünür kılmak Safari'nin işidir.
+   */
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
