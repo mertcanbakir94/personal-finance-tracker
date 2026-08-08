@@ -132,6 +132,45 @@
   }
 }
 
+/* ── Giriş ekranı zemini ──
+   Dört görsel var (masaüstü/mobil × açık/koyu) ama sayfa başına YALNIZCA biri
+   inilir: tarayıcı yalnızca eşleşen medya sorgusundaki `background-image`i
+   getirir.
+
+   Neden `<picture>` değil: onun medya sorguları gerçek sistem tercihine bakar.
+   Bu uygulamada tema zorlanabiliyor (`data-tema`), yani sistemi koyu olup açık
+   temayı seçen biri yanlış görseli görürdü. Tema anahtarındaki desenin aynısı
+   burada da geçerli — iki koşul: açık seçim ya da hiç seçim yokken sistem.
+
+   Sanat yönetimi kırılımı 768px: mobil görsel 1320×2868 (dikey), masaüstü
+   2880×1985 (yatay). Aynı görselin kırpılması değil, ayrı kadrajlar. */
+.giris-zemin {
+  background-image: url("/gorsel/mobile-light.jpg");
+  background-position: center;
+  background-size: cover;
+}
+:root[data-tema="koyu"] .giris-zemin {
+  background-image: url("/gorsel/mobile-dark.jpg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) .giris-zemin {
+    background-image: url("/gorsel/mobile-dark.jpg");
+  }
+}
+@media (width >= 768px) {
+  .giris-zemin {
+    background-image: url("/gorsel/desktop-light.jpg");
+  }
+  :root[data-tema="koyu"] .giris-zemin {
+    background-image: url("/gorsel/desktop-dark.jpg");
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema]) .giris-zemin {
+      background-image: url("/gorsel/desktop-dark.jpg");
+    }
+  }
+}
+
 @utility sr-only {
   position: absolute;
   width: 1px;
