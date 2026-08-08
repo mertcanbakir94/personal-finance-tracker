@@ -10,69 +10,67 @@ export const metadata = { title: "Giriş" };
  * Bu yüzden `(uygulama)` grubunun dışında duruyor: sidebar da tab bar da
  * burada görünmez.
  *
- * Masaüstü ve mobil AYRI kadrajlar. Fark yalnızca arka plan görseli değil,
- * kompozisyon da:
- *   · mobil    → kart alta yaslı, sanat eseri üstte kalır. Alanlar başparmak
- *                menzilinde; ortaya koymak 6,9"lik bir telefonda uzanma
- *                gerektiriyor.
- *   · masaüstü → kart ortada, yüzen bir panel. Yatay kadraj ortada sakin,
- *                kenarlarda hareketli; kart oraya oturuyor.
+ * İki kadraj, TEK kırılım noktası (768px). Tailwind `md` ile arka planın medya
+ * sorgusu bilerek aynı eşiği kullanır; ayrışırlarsa görselle yerleşim
+ * uyumsuz kalır (mobil kadrajın üstünde masaüstü ızgarası gibi).
+ *
+ *   · mobil    → tek sütun, kenarlarda 24px, kart genişliği doldurur ve alta
+ *                yaslanır. `sticky` + `dvh`: tarayıcının alt çubuğu açılıp
+ *                kapandıkça kart her zaman onun 24px üstünde kalır.
+ *   · masaüstü → 12 sütunluk ızgara; kart 5–8. sütunları doldurur (ortadaki 4)
+ *                ve dikeyde ortalanır.
  */
 export default function GirisSayfasi() {
   return (
-    <main
-      className={[
-        "giris-zemin relative flex min-h-dvh flex-col items-center px-4",
-        // Mobil: alta yaslı · Masaüstü: dikey ortalı
-        "justify-end md:justify-center",
-        "pb-[max(2rem,env(safe-area-inset-bottom))] md:pb-4",
-      ].join(" ")}
-    >
-      {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmesin diye
+    <main className="giris-zemin relative min-h-dvh">
+      {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmemesi için
           güvenli alan kadar içeri alınıyor.
 
-          ⚠️ Anahtar cam bir kapsülün içinde. Doğrudan fotoğrafın üstündeyken
-          ölçüldü: beyaz knob 9,57:1 ile görünüyordu ama TRACK 1,03:1'de
-          kayboluyordu — yani iOS 26/27 geometrisinin "yuva"sı yok oluyor,
-          geriye havada duran bir kapsül kalıyordu. Anahtar kart/cam yüzeyler
-          için tasarlandı; çıplak duvar kağıdının üstünde altına materyal
-          gerekiyor. Apple da kontrolü duvar kağıdına doğrudan koymaz. */}
-      <div className="glass fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10 rounded-full p-1.5">
+          Cam kapsül KALDIRILDI. Ölçüm notu kalsın ki tercih bilinçli okunsun:
+          çıplak fotoğrafın üstünde anahtarın beyaz knob'u 9,57:1 ile net
+          çıkıyor, track ise 1,03:1'de kayboluyor — bu ekranda kontrolü
+          tanıtan şey yuva değil, knob ve gölgesi. */}
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10">
         <TemaAnahtari />
       </div>
 
-      <section
-        aria-labelledby="giris-baslik"
-        className="glass w-full max-w-[400px] rounded-ios-xl p-6 md:p-8"
+      <div
+        className={[
+          // Mobil: tek sütun, 24px kenar, alta yaslı
+          "mx-auto flex min-h-dvh max-w-[1280px] flex-col justify-end px-6",
+          "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
+          // Masaüstü: 12 sütun, dikeyde ortalı
+          "md:grid md:grid-cols-12 md:content-center md:justify-center md:gap-6 md:px-8 md:pb-0",
+        ].join(" ")}
       >
-        <div className="mb-6 flex flex-col items-center text-center">
-          {/* Uygulama işareti — sidebar'daki tile diliyle aynı: renkli yuvarlak
-              kare, içinde beyaz glif. */}
-          <span
-            aria-hidden
-            className="mb-4 grid size-14 place-items-center rounded-[14px] bg-[var(--blue-aksiyon)] text-white shadow-[0_4px_12px_rgb(0_0_0/0.18)]"
-          >
-            <Ikon ad="coins" boy={28} />
-          </span>
-          <h1 id="giris-baslik" className="text-title-2 font-bold tracking-[-0.0173em]">
-            {site.ad}
-          </h1>
-          <p className="mt-1 text-subhead text-[var(--label-2)]">Hesabına giriş yap</p>
-        </div>
+        <section
+          aria-labelledby="giris-baslik"
+          className={[
+            "glass w-full rounded-ios-xl p-6",
+            // Alt çubuk açılıp kapandıkça kart onun 24px üstünde kalsın
+            "sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+            // 12 sütunun ortadaki 4'ü: 5, 6, 7, 8
+            "md:static md:col-span-4 md:col-start-5 md:p-8",
+          ].join(" ")}
+        >
+          <div className="mb-6 flex flex-col items-center text-center">
+            {/* Uygulama işareti — sidebar'daki tile diliyle aynı: renkli
+                yuvarlak kare, içinde beyaz glif. */}
+            <span
+              aria-hidden
+              className="mb-4 grid size-14 place-items-center rounded-[14px] bg-[var(--blue-aksiyon)] text-white shadow-[0_4px_12px_rgb(0_0_0/0.18)]"
+            >
+              <Ikon ad="coins" boy={28} />
+            </span>
+            <h1 id="giris-baslik" className="text-title-2 font-bold tracking-[-0.0173em]">
+              {site.ad}
+            </h1>
+            <p className="mt-1 text-subhead text-[var(--label-2)]">Hesabına giriş yap</p>
+          </div>
 
-        <GirisFormu />
-
-        {/* Kayıt ol / şifremi unuttum bağlantısı YOK — hesabı yalnızca admin
-            açar (AGENTS). Yerine tek satırlık yönlendirme.
-
-            ⚠️ Kartın İÇİNDE duruyor. Dışarıda, doğrudan fotoğrafın üstündeyken
-            ölçüldü: 1,25:1. Sebebi `--label-vib-*` ailesini yanlış yerde
-            kullanmaktı — o aile cam yüzey ÜSTÜNDEKİ içerik için tanımlı,
-            çıplak görsel için değil. Camın arkasında `--label-2` 6,66:1. */}
-        <p className="mt-5 text-center text-footnote text-[var(--label-2)]">
-          Hesabın yoksa yöneticinle görüş.
-        </p>
-      </section>
+          <GirisFormu />
+        </section>
+      </div>
     </main>
   );
 }
