@@ -144,28 +144,41 @@
 
    Sanat yönetimi kırılımı 768px: mobil görsel 1320×2868 (dikey), masaüstü
    2880×1985 (yatay). Aynı görselin kırpılması değil, ayrı kadrajlar. */
-.giris-zemin {
+/* ⚠️ Görsel `main`'in KENDİ zemininde değil, `fixed inset-0` bir katmanda.
+   Sebep ölçüldü: `main` `min-h-dvh` kadar yer kaplıyor ve `dvh`, Safari'nin
+   adres çubuğu göründükçe küçülüyor — arka plan da onunla birlikte küçülüp
+   üstte/altta `body`nin siyahını (dark'ta #000) açıkta bırakıyordu. Sabit
+   katman güvenli alanlar ve çubuk bölgeleri dâhil tüm ekranı kaplar, çubuk
+   açılıp kapandıkça yeniden boyutlanmaz.
+
+   `z-index: -1`: negatif katman kök yığının arka planının ÜSTÜNDE ama normal
+   akış içeriğinin ALTINDA boyanır — body'nin siyahını örter, kartı örtmez. */
+.giris-zemin::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
   background-image: url("/gorsel/mobile-light.jpg");
   background-position: center;
   background-size: cover;
 }
-:root[data-tema="koyu"] .giris-zemin {
+:root[data-tema="koyu"] .giris-zemin::before {
   background-image: url("/gorsel/mobile-dark.jpg");
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-tema]) .giris-zemin {
+  :root:not([data-tema]) .giris-zemin::before {
     background-image: url("/gorsel/mobile-dark.jpg");
   }
 }
 @media (width >= 768px) {
-  .giris-zemin {
+  .giris-zemin::before {
     background-image: url("/gorsel/desktop-light.jpg");
   }
-  :root[data-tema="koyu"] .giris-zemin {
+  :root[data-tema="koyu"] .giris-zemin::before {
     background-image: url("/gorsel/desktop-dark.jpg");
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-tema]) .giris-zemin {
+    :root:not([data-tema]) .giris-zemin::before {
       background-image: url("/gorsel/desktop-dark.jpg");
     }
   }

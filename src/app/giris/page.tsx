@@ -2,6 +2,7 @@ import { Ikon } from "@/components/ikon";
 import { TemaAnahtari } from "@/components/ui/tema-anahtari";
 import { site } from "@/config/site";
 import { GirisFormu } from "./giris-formu";
+import { KlavyeIzleyici } from "./klavye-izleyici";
 
 export const metadata = { title: "Giriş" };
 
@@ -39,6 +40,7 @@ export default async function GirisSayfasi({
 function govde(donus?: string) {
   return (
     <main className="giris-zemin relative min-h-dvh">
+      <KlavyeIzleyici />
       {/* Sağ üst köşe — çentiğin ve tarayıcı çubuğunun altına düşmemesi için
           güvenli alan kadar içeri alınıyor.
 
@@ -71,6 +73,12 @@ function govde(donus?: string) {
             "giris-kart glass w-full rounded-ios-xl p-6",
             // Alt çubuk açılıp kapandıkça kart onun 24px üstünde kalsın
             "sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+            /* Klavye açılınca kartı onun üstüne it. `sticky` tek başına
+               yetmiyordu: sayfa tam viewport kadar olduğu için kaydırma payı
+               sıfır ve sticky hiç devreye girmiyordu (ölçüldü). `transform`
+               kaydırmadan bağımsız çalışır ve compositor'da kalır. */
+            "translate-y-[calc(-1*var(--klavye,0px))]",
+            "transition-transform duration-[var(--sure-normal)] ease-ios motion-reduce:transition-none",
             // Her iki ızgarada da 4 sütun dolu, yalnızca başlangıç değişiyor:
             // 6 sütunun ortadaki 4'ü (2–5) · 12 sütunun ortadaki 4'ü (5–8)
             "md:static md:col-span-4 md:col-start-2 md:p-8",
