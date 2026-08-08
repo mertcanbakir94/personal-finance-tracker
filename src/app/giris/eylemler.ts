@@ -49,9 +49,21 @@ export async function girisYap(_onceki: GirisDurumu, form: FormData): Promise<Gi
     password: sonuc.data.sifre,
   });
 
-  // Hata TÜRÜ ayrıştırılmaz: "kullanıcı yok" ile "şifre yanlış" aynı cümleyi
-  // döndürür, yoksa kullanıcı adı sayımı mümkün olur.
-  if (error) return { hata: HATA_MESAJI };
+  if (error) {
+    /*
+     * Kullanıcıya TEK cümle döner ama sunucuya gerçek sebep yazılır — ikisi
+     * ayrı şeyler. Dışarıya "kullanıcı yok" ile "şifre yanlış" farkını
+     * sızdırmak sayıma kapı açar; sebebi hiç kaydetmemek ise teşhisi tahmine
+     * bırakıyor ("Email not confirmed" ile "Invalid login credentials" dışarıdan
+     * aynı görünüyor).
+     *
+     * Kullanıcı adı loglanır, ŞİFRE ASLA.
+     */
+    console.error(
+      `[giris] basarisiz — kullanici: ${sonuc.data.kullaniciAdi}, sebep: ${error.message}`,
+    );
+    return { hata: HATA_MESAJI };
+  }
 
   /*
    * redirect() bir istisna fırlatarak çalışır; try/catch içine ALINMAZ, yoksa
