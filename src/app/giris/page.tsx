@@ -14,11 +14,17 @@ export const metadata = { title: "Giriş" };
  * sorgusu bilerek aynı eşiği kullanır; ayrışırlarsa görselle yerleşim
  * uyumsuz kalır (mobil kadrajın üstünde masaüstü ızgarası gibi).
  *
- *   · mobil    → tek sütun, kenarlarda 24px, kart genişliği doldurur ve alta
- *                yaslanır. `sticky` + `dvh`: tarayıcının alt çubuğu açılıp
- *                kapandıkça kart her zaman onun 24px üstünde kalır.
- *   · masaüstü → 12 sütunluk ızgara; kart 5–8. sütunları doldurur (ortadaki 4)
- *                ve dikeyde ortalanır.
+ *   · mobil (<768)   → tek sütun, kenarlarda 24px, kart genişliği doldurur ve
+ *                      alta yaslanır. `sticky` + `dvh`: tarayıcının alt çubuğu
+ *                      açılıp kapandıkça kart hep onun 24px üstünde kalır.
+ *   · tablet (≥768)  → 6 sütun, kart 2–5. sütunları doldurur.
+ *   · masaüstü(≥1280)→ 12 sütun, kart 5–8. sütunları doldurur.
+ *
+ * Kart her iki ızgarada da 4 sütun, ama 4/6 (%67) ile 4/12 (%33) arasında
+ * geçiş matematiksel olarak bir sıçrama üretir — kaçınılmaz. Eşik 1280'de
+ * çünkü orada iki uç da kullanılabilir kalıyor (549 → 389px). 1024 denendi:
+ * kart 631'den 304'e düşüyordu, yani tablette şikâyet edilen darlık geri
+ * geliyordu.
  */
 export default function GirisSayfasi() {
   return (
@@ -37,10 +43,13 @@ export default function GirisSayfasi() {
       <div
         className={[
           // Mobil: tek sütun, 24px kenar, alta yaslı
-          "mx-auto flex min-h-dvh max-w-[1280px] flex-col justify-end px-6",
+          "mx-auto flex min-h-dvh flex-col justify-end px-6",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
-          // Masaüstü: 12 sütun, dikeyde ortalı
-          "md:grid md:grid-cols-12 md:content-center md:justify-center md:gap-6 md:px-8 md:pb-0",
+          // Tablet: 6 sütun. Kapsayıcı 900'de duruyor, yoksa 4/6'lık kart
+          // 1279px'te 800px'e kadar şişiyor.
+          "md:grid md:max-w-[900px] md:grid-cols-6 md:content-center md:justify-center md:gap-6 md:px-8 md:pb-0",
+          // Masaüstü: 12 sütun
+          "xl:max-w-[1280px] xl:grid-cols-12",
         ].join(" ")}
       >
         <section
@@ -49,8 +58,10 @@ export default function GirisSayfasi() {
             "glass w-full rounded-ios-xl p-6",
             // Alt çubuk açılıp kapandıkça kart onun 24px üstünde kalsın
             "sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-            // 12 sütunun ortadaki 4'ü: 5, 6, 7, 8
-            "md:static md:col-span-4 md:col-start-5 md:p-8",
+            // Her iki ızgarada da 4 sütun dolu, yalnızca başlangıç değişiyor:
+            // 6 sütunun ortadaki 4'ü (2–5) · 12 sütunun ortadaki 4'ü (5–8)
+            "md:static md:col-span-4 md:col-start-2 md:p-8",
+            "xl:col-start-5",
           ].join(" ")}
         >
           <div className="mb-6 flex flex-col items-center text-center">
