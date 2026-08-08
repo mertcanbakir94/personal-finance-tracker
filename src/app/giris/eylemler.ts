@@ -1,7 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { hizSiniriAsildi } from "@/lib/hiz-siniri";
 import { sentetikEposta } from "@/lib/kimlik";
 import { supabaseSunucu } from "@/lib/supabase/server";
 
@@ -41,6 +43,18 @@ export async function girisYap(_onceki: GirisDurumu, form: FormData): Promise<Gi
   });
 
   if (!sonuc.success) return { hata: HATA_MESAJI };
+
+  /*
+   * Hız sınırı Supabase'e gitmeden ÖNCE: sunucudan çıkan istekler Vercel'in
+   * IP'sini taşıdığı için Supabase'in kendi freni saldırganı ayırt edemiyor —
+   * gerçek istemci IP'si yalnızca burada, x-forwarded-for'da var.
+   * Mesaj spec'ten: giris-ve-kullanici-yonetimi.md §hata-sözlüğü.
+   */
+  const istemciIp = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "bilinmeyen";
+  if (hizSiniriAsildi(`${istemciIp}|${sonuc.data.kullaniciAdi}`)) {
+    console.error(`[giris] hiz siniri — kullanici: ${sonuc.data.kullaniciAdi}, ip: ${istemciIp}`);
+    return { hata: "Çok fazla deneme yapıldı. 1 dakika sonra tekrar dene." };
+  }
 
   const supabase = await supabaseSunucu();
   const { error } = await supabase.auth.signInWithPassword({

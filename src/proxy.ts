@@ -24,8 +24,50 @@ import { zorunluOrtam } from "@/lib/ortam";
 /** Oturum gerektirmeyen tek sayfa (site-haritasi.md:33). */
 const ACIK_ROTALAR = ["/giris"];
 
+/**
+ * CSP — nonce'lu, istek başına.
+ *
+ * Nonce hem yanıt başlığına hem İSTEK başlığına konur: Next, istekteki
+ * `content-security-policy`den nonce'u okuyup kendi enjekte ettiği inline
+ * script'lere uygular; tema betiği ise `x-nonce` üzerinden layout'ta alır.
+ * App Router'da nonce'lu CSP'nin belgelenmiş yolu bu.
+ *
+ * `style-src 'unsafe-inline'`: Next'in enjekte ettiği stiller + React'in
+ * `style={{}}` nitelikleri nonce alamıyor; script tarafı sıkı olduğu sürece
+ * bilinen ve kabul edilen bir ödün.
+ *
+ * `connect-src 'self'`: tarayıcı Supabase'e hiç bağlanmıyor (ölçüldü — tüm
+ * sorgular sunucudan). İleride tarayıcı istemcisi kullanılırsa Supabase
+ * origin'i buraya eklenecek.
+ */
+function icerikGuvenligi(nonce: string): string {
+  const dev = process.env.NODE_ENV !== "production";
+  return [
+    "default-src 'self'",
+    // strict-dynamic: nonce'lu script'in yüklediği zincir (Next chunk'ları) da güvenilir
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self'${dev ? " ws:" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
 export async function proxy(istek: NextRequest) {
-  let yanit = NextResponse.next({ request: istek });
+  // Edge çalışma zamanı: Buffer yok — btoa + getRandomValues
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  const csp = icerikGuvenligi(nonce);
+
+  const istekBasliklari = new Headers(istek.headers);
+  istekBasliklari.set("x-nonce", nonce);
+  istekBasliklari.set("content-security-policy", csp);
+
+  let yanit = NextResponse.next({ request: { headers: istekBasliklari } });
 
   const supabase = createServerClient(
     zorunluOrtam("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL),
@@ -35,7 +77,9 @@ export async function proxy(istek: NextRequest) {
         getAll: () => istek.cookies.getAll(),
         setAll: (gelenler) => {
           for (const { name, value } of gelenler) istek.cookies.set(name, value);
-          yanit = NextResponse.next({ request: istek });
+          // ⚠️ Nonce'lu istek başlıkları burada da taşınmalı — `istek` ile
+          // yeniden kurulursa Next kendi script'lerine nonce uygulayamaz
+          yanit = NextResponse.next({ request: { headers: istekBasliklari } });
           for (const { name, value, options } of gelenler) {
             yanit.cookies.set(name, value, options);
           }
@@ -66,6 +110,8 @@ export async function proxy(istek: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // CSP yalnızca belge yanıtına — yönlendirmelerde belge yok, başlık anlamsız
+  yanit.headers.set("content-security-policy", csp);
   return yanit;
 }
 

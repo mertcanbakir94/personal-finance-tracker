@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { site } from "@/config/site";
 import { TEMA_BETIGI } from "@/lib/tema";
 import "./globals.css";
@@ -36,7 +37,11 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // CSP nonce'u — proxy her istekte üretip `x-nonce` ile taşıyor. Tema betiği
+  // inline olduğu için nonce'suz kalırsa CSP onu engeller ve sayfa bir kare
+  // yanlış temayla açılır.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // suppressHydrationWarning: aşağıdaki betik <html>'e `data-tema` yazıyor,
     // yani sunucu çıktısıyla istemci ağacı bilerek ayrışıyor.
@@ -46,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             temayla çizilip zıplar. İçerik geliştirici tarafından yazılmış
             sabit bir string; kullanıcı girdisi bulaşmıyor. */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sabit, veri içermeyen tema betiği */}
-        <script dangerouslySetInnerHTML={{ __html: TEMA_BETIGI }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: TEMA_BETIGI }} />
         {children}
       </body>
     </html>
