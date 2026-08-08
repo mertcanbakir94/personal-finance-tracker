@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { Ikon } from "@/components/ikon";
 import { TemaAnahtari } from "@/components/ui/tema-anahtari";
 import { site } from "@/config/site";
@@ -5,6 +6,35 @@ import { GirisFormu } from "./giris-formu";
 import { KlavyeIzleyici } from "./klavye-izleyici";
 
 export const metadata = { title: "Giriş" };
+
+/**
+ * Giriş sayfasına ÖZEL `theme-color`.
+ *
+ * Siyah bantların gerçek kaynağı buydu: sayfanın çizebildiği alan zaten
+ * doluydu (zemin `fixed inset-0`), siyah kalan yerler Safari'nin KENDİ chrome
+ * bölgeleriydi — status bar ve alt çubuk çevresi. Safari o alanları
+ * `theme-color` ile boyuyor ve kök layout'ta bu değer dark için `#000000`.
+ *
+ * Değerler görselin kenarlarından ölçüldü (canvas ile örneklendi):
+ *   mobil koyu  → üst #212134 · alt #232537   (ikisi de aynı tonda)
+ *   mobil açık  → üst #897567 · alt #46485b   (üst esas alındı)
+ *
+ * Açık temada üst/alt belirgin farklı; status bar sürekli görünür olduğu ve
+ * alt çubuğu Safari yarı saydam materyaliyle örttüğü için üst kenar seçildi.
+ *
+ * ⚠️ Sayfa seviyesi `viewport` kökü EZER — bu yüzden kökteki alanlar burada
+ * yeniden yazılıyor, yoksa `viewport-fit` ve `interactive-widget` kaybolur.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#897567" },
+    { media: "(prefers-color-scheme: dark)", color: "#212134" },
+  ],
+};
 
 /**
  * Giriş — uygulamanın tek public sayfası, kabuk YOK (site-haritasi.md:33).

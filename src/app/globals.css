@@ -153,6 +153,28 @@
 
    `z-index: -1`: negatif katman kök yığının arka planının ÜSTÜNDE ama normal
    akış içeriğinin ALTINDA boyanır — body'nin siyahını örter, kartı örtmez. */
+/* Canvas rengi — parmakla esnetince (rubber-band) viewport DIŞINDA kalan
+   alanda `::before` görünmez, oraya kök elementin rengi boyanır. Varsayılan
+   `body` zemini dark'ta #000 olduğu için orası siyah çakıyordu.
+
+   Renkler görselin üst kenarından ölçüldü; `theme-color` ile aynı değerler,
+   böylece Safari'nin chrome'u, canvas ve görsel tek parça okunuyor.
+   `body` şeffaflaşmalı, yoksa opak zemini kökü örter. */
+:root:has(.giris-zemin) {
+  background: #897567;
+}
+:root[data-tema="koyu"]:has(.giris-zemin) {
+  background: #212134;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]):has(.giris-zemin) {
+    background: #212134;
+  }
+}
+body:has(.giris-zemin) {
+  background: transparent;
+}
+
 .giris-zemin::before {
   content: "";
   position: fixed;
