@@ -30,6 +30,18 @@ export const metadata = { title: "Giriş" };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  /*
+   * Parmakla yakınlaştırma kapalı — giriş ekranı tek ekranlık, kilitli bir
+   * yüzey; kaydırma da kapalı olduğu için zoom yalnızca kompozisyonu bozuyor.
+   *
+   * ⚠️ Erişilebilirlik ödünü bilinçli ve BU SAYFAYA ÖZEL: WCAG 1.4.4 zoom
+   * engellemeyi ihlal sayar. Burada kabul edilebilir çünkü metin zaten 17px
+   * (iOS'un otomatik yakınlaştırma eşiğinin üstünde) ve sayfada okunacak uzun
+   * içerik yok. Uygulamanın geri kalanında zoom AÇIK kalır — kök layout'a
+   * dokunulmadı.
+   */
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [

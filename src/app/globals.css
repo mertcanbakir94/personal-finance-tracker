@@ -186,6 +186,11 @@ body:has(.giris-zemin) {
   overflow: hidden;
   overscroll-behavior: none;
   background: transparent;
+  /* Zoom'un ikinci katmanı. `user-scalable=no` meta'sı tek başına yetmiyor:
+     iOS Safari onu tarihsel olarak yok sayıyor. `manipulation` çift dokunma
+     yakınlaştırmasını kaldırır ve dokunma gecikmesini de siler; tıklama,
+     odaklanma ve klavye açılışı etkilenmez. */
+  touch-action: manipulation;
 }
 
 .giris-zemin::before {
