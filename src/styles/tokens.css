@@ -138,16 +138,27 @@
   --label-vib: light-dark(#1a1a1a, #f5f5f5);
   --label-vib-2: light-dark(#727272, #999999);
 
-  /* Backgrounds — grouped inversiyonu: light'ta kart AÇIK, dark'ta KOYU */
-  --bg: light-dark(#ffffff, #000000);
-  --bg-grouped: light-dark(#f2f2f7, #000000);
-  --bg-card: light-dark(#ffffff, #1c1c1e);
+  /* Backgrounds — grouped inversiyonu: light'ta kart AÇIK, dark'ta KOYU
+   *
+   * Dark tarafta Apple'ın **elevated** grouped seti kullanılıyor, base seti
+   * değil. Base set zemini saf siyah (#000000) yapar; bu iOS'ta OLED için
+   * doğru ama masaüstü penceresinde yanlış — macOS'un pencere zemini gridir.
+   * System Settings ve App Store pencerelerinde görülen tonlar bu setin ta
+   * kendisi: zemin #1C1C1E, satır/kart #2C2C2E.
+   *
+   * HIG bunu "elevated" bağlam olarak tanımlıyor (sheet, popover, pencere).
+   * Uydurma bir ara ton değil, Apple'ın ikinci resmî grouped paleti. */
+  --bg: light-dark(#ffffff, #1c1c1e);
+  --bg-grouped: light-dark(#f2f2f7, #1c1c1e);
+  --bg-card: light-dark(#ffffff, #2c2c2e);
 
   /* Fills & separators */
   --fill-2: light-dark(#78788029, #78788052);
   --fill-3: light-dark(#7676801f, #7676803d);
-  --separator: light-dark(#c6c6c8, #38383a);
-  --separator-v: light-dark(#e6e6e6, #2c2c2e);
+  --separator: light-dark(#c6c6c8, #48484a);
+  /* Kart zemini #2C2C2E'ye çıkınca eski #2c2c2e ayırıcı görünmez kalıyordu —
+     elevated sette kart içi ayırıcı bir basamak yukarı, #3A3A3C. */
+  --separator-v: light-dark(#e6e6e6, #3a3a3c);
 
   /* Segmented control — seçili segment yüzeyi (iOS dark'ta #636366) */
   --segment-secili: light-dark(#ffffff, #636366);

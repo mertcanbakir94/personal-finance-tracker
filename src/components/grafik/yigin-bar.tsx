@@ -12,6 +12,59 @@ import {
 } from "recharts";
 import { kompakt } from "@/lib/bicimle";
 import { Ipucu } from "./ipucu";
+import { GRAFIK_YUKSEKLIK, KOSE_YARICAP, Y_EKSEN_GENISLIK } from "./seri";
+
+type Isaret = "pozitif" | "negatif" | "karisik";
+
+/** Bir serinin veri boyunca işareti — yuvarlanacak uç bundan belirleniyor. */
+function seriIsareti(veri: readonly YiginNoktasi[], anahtar: string): Isaret {
+  let poz = false;
+  let neg = false;
+  for (const nokta of veri) {
+    const deger = Number(nokta[anahtar] ?? 0);
+    if (deger > 0) poz = true;
+    if (deger < 0) neg = true;
+  }
+  if (poz && neg) return "karisik";
+  return neg ? "negatif" : "pozitif";
+}
+
+/**
+ * Yığının DIŞ köşelerini yuvarlar: her segmente ayrı yarıçap verilseydi iç
+ * dikişler de yuvarlanır, yığın tek parça okunmaz olurdu.
+ *
+ * Hangi serinin uçta olduğu sabit indeksten DEĞİL veriden okunuyor. İşaretli
+ * yığında bir bileşen bir ay pozitif, ertesi ay negatif olabilir; sabit indekse
+ * verilen yuvarlama o zaman sıfırın altındaki çubuğun tepesine düşer. Bir seri
+ * işaret değiştiriyorsa (karışık) yuvarlama tamamen kapanır — yanlış köşeyi
+ * yuvarlamaktansa düz bırakmak doğru.
+ *
+ * Recharts yığını Bar sırasına göre dizer: ilk Bar sıfıra en yakın, sonrakiler
+ * dışa doğru. Dolayısıyla son pozitif seri en üstte, son negatif seri en altta.
+ */
+function koseYaricaplari(
+  veri: readonly YiginNoktasi[],
+  seriler: readonly YiginSeri[],
+): Map<string, [number, number, number, number]> {
+  const isaretler = new Map(seriler.map((s) => [s.anahtar, seriIsareti(veri, s.anahtar)]));
+  const sonuc = new Map<string, [number, number, number, number]>();
+  if ([...isaretler.values()].includes("karisik")) return sonuc;
+
+  const enUst = seriler.filter((s) => isaretler.get(s.anahtar) === "pozitif").at(-1);
+  const enAlt = seriler.filter((s) => isaretler.get(s.anahtar) === "negatif").at(-1);
+
+  if (enUst) sonuc.set(enUst.anahtar, [KOSE_YARICAP, KOSE_YARICAP, 0, 0]);
+
+  /*
+   * ⚠️ Negatif seride de ÜST indeksler veriliyor, alt değil — sezgiye aykırı
+   * ama ölçülmüş davranış: Recharts negatif değerde dikdörtgeni ters yükseklikle
+   * üretip normalize ediyor, bu da yarıçap dizisini dikeyde aynalıyor.
+   * `[0,0,K,K]` verildiğinde yaylar turuncu barın kutusunun (y 159→194)
+   * tepesine, y≈158,5–162,5'e düşüyordu. `[K,K,0,0]` görünen dibi yuvarlıyor.
+   */
+  if (enAlt) sonuc.set(enAlt.anahtar, [KOSE_YARICAP, KOSE_YARICAP, 0, 0]);
+  return sonuc;
+}
 
 /*
  * İşaretli yığın bar — "Bu artış gerçek mi, kur mu?" (feature-listesi §6,
@@ -25,8 +78,6 @@ import { Ipucu } from "./ipucu";
  * Renk tek sinyal değil: ipucunda her bileşen adı ve tutarıyla, net toplam ayrı
  * satırda yazılı (WCAG 1.4.1).
  */
-
-const MIN_YUKSEKLIK = 240;
 
 export interface YiginSeri {
   /** Veri nesnesindeki alan adı */
@@ -44,8 +95,10 @@ interface YiginBarProps {
   yukseklik?: number;
 }
 
-export function YiginBar({ veri, seriler, yukseklik = MIN_YUKSEKLIK }: YiginBarProps) {
+export function YiginBar({ veri, seriler, yukseklik = GRAFIK_YUKSEKLIK }: YiginBarProps) {
   if (veri.length === 0 || seriler.length === 0) return null;
+
+  const yaricaplar = koseYaricaplari(veri, seriler);
 
   return (
     <div style={{ height: yukseklik }}>
@@ -53,7 +106,8 @@ export function YiginBar({ veri, seriler, yukseklik = MIN_YUKSEKLIK }: YiginBarP
         <BarChart
           data={[...veri]}
           stackOffset="sign"
-          margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+          // right: son X etiketinin yarısı kart kenarından taşıyordu
+          margin={{ top: 4, right: 14, bottom: 0, left: 0 }}
         >
           <CartesianGrid vertical={false} stroke="var(--grafik-izgara)" />
           <XAxis
@@ -64,7 +118,7 @@ export function YiginBar({ veri, seriler, yukseklik = MIN_YUKSEKLIK }: YiginBarP
             dy={6}
           />
           <YAxis
-            width={52}
+            width={Y_EKSEN_GENISLIK}
             tickLine={false}
             axisLine={false}
             tick={{ fill: "var(--grafik-eksen)", fontSize: 12 }}
@@ -90,17 +144,16 @@ export function YiginBar({ veri, seriler, yukseklik = MIN_YUKSEKLIK }: YiginBarP
               );
             }}
           />
-          {/* Köşe yuvarlaması YOK. İşaretli yığında "en üst seri" veriye göre
-              değişir — bir ay pozitif olan bileşen ertesi ay negatif olabilir,
-              o zaman sabit bir indekse verilen yuvarlama sıfırın altındaki
-              çubuğun tepesine düşer. Düz köşe hem doğru hem de yığının tek
-              parça okunmasını sağlıyor. */}
+          {/* Yuvarlama yalnızca yığının uçlarında — gerekçe `koseYaricaplari`de.
+              ⚠️ Bir ayda uçtaki serinin değeri 0 ise o segment hiç çizilmez ve
+              yuvarlama o çubukta görünmez; yığın grafiklerin bilinen sınırı. */}
           {seriler.map((s) => (
             <Bar
               key={s.anahtar}
               dataKey={s.anahtar}
               stackId="a"
               fill={s.renk}
+              radius={yaricaplar.get(s.anahtar)}
               isAnimationActive={false}
             />
           ))}

@@ -37,6 +37,21 @@ export function kayitliTema(): Tema | null {
   }
 }
 
+/**
+ * Açık tercihi kaldır — uygulama tekrar işletim sistemini izler.
+ *
+ * `data-tema` niteliği de silinmek zorunda: yalnızca localStorage temizlenirse
+ * nitelik DOM'da kalır ve seçim bir sonraki yüklemeye kadar etkisiz görünür.
+ */
+export function sistemeBirak(): void {
+  delete document.documentElement.dataset.tema;
+  try {
+    localStorage.removeItem(TEMA_ANAHTARI);
+  } catch {
+    // Silinemiyorsa da bu oturumda sistem teması geçerli
+  }
+}
+
 /** Tercihi uygula ve kalıcılaştır. */
 export function temayiUygula(tema: Tema): void {
   document.documentElement.dataset.tema = tema;

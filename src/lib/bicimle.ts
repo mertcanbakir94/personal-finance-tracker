@@ -64,11 +64,45 @@ export function tlIsaretli(k: Kurus): string {
   return `${k > 0n ? "+" : "−"}${tl(mutlak)}`;
 }
 
-/** 2847300 → "2,8 Mn"  ⚠️ tr-TR "M" değil "Mn"/"Mr" kullanır */
-export const kompakt = (n: number): string => kompaktFmt.format(n);
+/* İki ondalıklı kompakt biçim — dar aralıklı eksenler için. Günlük net servet
+   görünümünde aralık 2,73–2,85 Mn; tek ondalıkla üç tick birden "2,8 Mn"
+   basıyor ve eksen okunmaz hâle geliyordu (ölçüldü). */
+const kompaktIkiFmt = new Intl.NumberFormat("tr-TR", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
 
-/** 0.123 → "+%12,3"  ⚠️ tr-TR % işaretini BAŞA koyar */
-export const yuzde = (oran: number): string => yuzdeFmt.format(oran);
+/**
+ * 2847300 → "2,8 Mn" · `basamak: 2` ile → "2,85 Mn"
+ * ⚠️ tr-TR "M" değil "Mn"/"Mr" kullanır.
+ *
+ * Varsayılan tek ondalık: geniş aralıklı eksende ikinci hane gürültü. Çağıran
+ * aralığın darlığını bilir, basamağı o seçer.
+ */
+export const kompakt = (n: number, basamak: 1 | 2 = 1): string =>
+  (basamak === 2 ? kompaktIkiFmt : kompaktFmt).format(n);
+
+/* İki basamaklı ikinci bir yüzde biçimlendiricisi — piyasa günlük değişimi
+   için. Finansta günlük değişim iki haneyle kote edilir (+%2,41); tek hane
+   %2,41 ile %2,44'ü aynı gösterir ve dar aralıklı kurlarda bilgi kaybettirir.
+   İkisi de modül seviyesinde — render içinde Intl yaratılmaz. */
+const yuzdeIkiFmt = new Intl.NumberFormat("tr-TR", {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
+
+/**
+ * 0.123 → "+%12,3" · `basamak: 2` ile → "+%12,30"
+ * ⚠️ tr-TR % işaretini BAŞA koyar.
+ *
+ * Varsayılan tek hane: net servetin 30 günlük farkı ya da pozisyon K/Z'si gibi
+ * geniş aralıklı değerlerde ikinci hane sahte hassasiyet olur. Günlük piyasa
+ * değişimi ise iki hane ister — çağıran hangi bağlamda olduğunu bilir.
+ */
+export const yuzde = (oran: number, basamak: 1 | 2 = 1): string =>
+  (basamak === 2 ? yuzdeIkiFmt : yuzdeFmt).format(oran);
 
 /**
  * 0.342 → "%34,2" — dağılım payı.
@@ -80,6 +114,24 @@ export const pay = (oran: number): string => payFmt.format(oran);
 
 /** Gram altın, adet vb. — para birimi değil */
 export const miktar = (n: number, birim: string): string => `${sayiFmt.format(n)} ${birim}`;
+
+/**
+ * Piyasa kotasyonu — `50,88 ₺` · `2.660,20 $` · `11.482,37`
+ *
+ * `tl()`den ayrı olmasının sebebi: `tl()` `Kurus` (bigint) alır, kur ise bir
+ * PARA TUTARI değil bir ORANDIR ve `number` taşır. Endeks de hiçbir para
+ * birimi taşımaz — BIST 100'ün yanına ₺ koymak endeksi fiyat sanmaya davet
+ * olurdu; sembol bu yüzden isteğe bağlı.
+ *
+ * ⚠️ Kur piyasada dört haneyle kote edilir (43,2140) ama burada **iki hane**
+ * gösteriliyor (kullanıcı kararı, 2026-08-09): bu ekran alım satım terminali
+ * değil, günlük bakış. Dört hane hem sayıyı uzatıyor hem de sağdaki değer
+ * sütununu diğer kartlarla aynı hizada tutmayı zorlaştırıyordu.
+ */
+export function kotasyon(deger: number, sembol?: "₺" | "$"): string {
+  const sayi = sayiFmt.format(deger);
+  return sembol ? `${sayi} ${sembol}` : sayi;
+}
 
 export const tarih = (d: Date | string): string =>
   tarihFmt.format(typeof d === "string" ? new Date(d) : d);
@@ -96,6 +148,31 @@ export function gorelizaman(d: Date | string): string {
   const saat = Math.round(dk / 60);
   if (Math.abs(saat) < 24) return goreliFmt.format(saat, "hour");
   return goreliFmt.format(Math.round(saat / 24), "day");
+}
+
+/**
+ * "1 dk" · "3 sa" · "2 gn" — dar bağlamlar için kısa göreli zaman.
+ *
+ * `gorelizaman()`in yerini ALMAZ, dar kaplarda onun yerine geçer. Uzun biçim
+ * ("1 dakika önce") 327px'lik bir kartta alt satırı taşırıyor ve `truncate`
+ * devreye girip metni "…" ile kesiyordu; kesilmiş bir zaman damgası hiçbir şey
+ * söylemiyor. Kısaltmak, kırpmaktan iyidir.
+ *
+ * `Intl.RelativeTimeFormat`'ın `style: "narrow"` seçeneği tr-TR'de yine "1 dk.
+ * önce" veriyor — "önce" kalıyor ve asıl yeri o yiyor. Bu yüzden birimler elle
+ * yazılıyor.
+ */
+export function gorelizamanKisa(d: Date | string): string {
+  const t = typeof d === "string" ? new Date(d) : d;
+  const dk = Math.max(0, Math.round((Date.now() - t.getTime()) / 60_000));
+
+  if (dk < 1) return "şimdi";
+  if (dk < 60) return `${dk} dk`;
+
+  const saat = Math.round(dk / 60);
+  if (saat < 24) return `${saat} sa`;
+
+  return `${Math.round(saat / 24)} gn`;
 }
 
 /**

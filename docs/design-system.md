@@ -69,9 +69,9 @@ From the Apple Figma `Accents`, `Labels`, `Backgrounds`, `Fills`, and `Separator
 | `Labels/Primary` | `#000000` | `#FFFFFF` |
 | `Labels/Secondary` | `#3C3C4399` (60%) | `#EBEBF599` |
 | `Labels/Tertiary` | `#3C3C434D` (30%) | `#EBEBF54D` |
-| `Backgrounds/Primary` | `#FFFFFF` | `#000000` |
-| `Backgrounds (Grouped)/Primary` | `#F2F2F7` | `#000000` |
-| `Backgrounds (Grouped)/Secondary` | `#FFFFFF` | `#1C1C1E` |
+| `Backgrounds/Primary` | `#FFFFFF` | `#1C1C1E` |
+| `Backgrounds (Grouped)/Primary` | `#F2F2F7` | `#1C1C1E` |
+| `Backgrounds (Grouped)/Secondary` | `#FFFFFF` | `#2C2C2E` |
 | `Fills/Secondary` | `#78788029` | — |
 | `Fills/Tertiary` | `#7676801F` | — |
 | `Fills/Quaternary` | `#74748014` | — |
@@ -115,16 +115,16 @@ Text/icons sitting on a Liquid Glass surface use the **vibrant** variant, not th
   --label-vib:   light-dark(#1A1A1A, #F5F5F5);
   --label-vib-2: light-dark(#727272, #999999);
 
-  /* Backgrounds */
-  --bg:         light-dark(#FFFFFF, #000000);
-  --bg-grouped: light-dark(#F2F2F7, #000000);
-  --bg-card:    light-dark(#FFFFFF, #1C1C1E);
+  /* Backgrounds — dark side uses the ELEVATED set, not the base one */
+  --bg:         light-dark(#FFFFFF, #1C1C1E);
+  --bg-grouped: light-dark(#F2F2F7, #1C1C1E);
+  --bg-card:    light-dark(#FFFFFF, #2C2C2E);
 
   /* Fills & separators */
   --fill-2:      light-dark(#78788029, #78788052);
   --fill-3:      light-dark(#7676801F, #7676803D);
-  --separator:   light-dark(#C6C6C8, #38383A);
-  --separator-v: light-dark(#E6E6E6, #2C2C2E);
+  --separator:   light-dark(#C6C6C8, #48484A);
+  --separator-v: light-dark(#E6E6E6, #3A3A3C);
 }
 ```
 
@@ -172,9 +172,24 @@ placeholder and disabled text, never body copy.
 ### 1.5 🔴 Grouped-list inversion
 
 - **Light:** background is **gray** `#F2F2F7`, cards are **white** `#FFFFFF`
-- **Dark:** background is **black** `#000000`, cards are **`#1C1C1E`**
+- **Dark:** background is `#1C1C1E`, cards are `#2C2C2E`
 
 This inversion is iOS's signature feel. Get it wrong and it immediately reads as "a website".
+
+⭐ **The dark side uses the ELEVATED set, not the base one.** Apple ships two
+official dark grouped palettes:
+
+| | Background | Card | In-card separator |
+|---|---|---|---|
+| Base | `#000000` | `#1C1C1E` | `#2C2C2E` |
+| **Elevated** ✅ | `#1C1C1E` | `#2C2C2E` | `#3A3A3C` |
+
+The base set is right for iOS on OLED but wrong inside a desktop window —
+macOS window backgrounds are never pure black. The tones in System Settings and
+the App Store are exactly the elevated set; the HIG defines that context for
+sheets, popovers and windows. Since this app shares one shell across mobile and
+desktop, a single palette was picked and elevated won: no contrast is lost on
+mobile either (white text on `#2C2C2E` measures 12.6:1).
 
 ### 1.6 Chart palette
 
@@ -322,6 +337,22 @@ Apple defines this in Figma as **numeric variables** — no guessing needed:
   mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }
 ```
+
+> 🔴 **The band's fill is the page background (`--bg-grouped`), not a lighter
+> surface colour.** The shipped version is `scroll-edge-ust` in `globals.css`.
+>
+> It was briefly switched to `--bg-card` (dark `#2c2c2e`): visible everywhere,
+> but it read as a grey plate sitting on top of the page. **Rejected.**
+>
+> What made the band look "clipped left and right" was never the colour — it was
+> **opacity**. At 88% the charts' saturated colours bled through as bright
+> patches, and since those patches stopped where the cards stopped, the band
+> appeared to stop there too. The band always spanned the full viewport
+> (measured 0→1639). **94%** kills the bleed: the strip now reads as one tone
+> edge to edge, and the glass still works because the mask fades downward.
+>
+> The band is `z-20` and the sidebar `z-40`, so it passes **underneath** the
+> sidebar.
 
 ### 3.2 HIG rule: where it's used
 

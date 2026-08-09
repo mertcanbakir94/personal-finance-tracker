@@ -1,6 +1,10 @@
 # finance.mertcanbakir.com
 
-Kişisel finans + portföy takip uygulaması. Tek kullanıcı.
+Kişisel finans + portföy takip uygulaması.
+
+**Erişim:** Giriş ekranıyla açılır — kullanıcı adı + şifre. 1 admin + N alt kullanıcı.
+Kayıt ol ve şifremi unuttum yok; hesabı yalnızca admin açar. Kullanıcılar
+birbirinin verisini görmez. → `../03-urun/akislar/giris-ve-kullanici-yonetimi.md`
 
 ## Kurulum
 
@@ -15,10 +19,12 @@ npm run dev
 ## Yapı
 
 ```
-src/app/          → sadece routing
+src/proxy.ts      → oturum yoksa /giris'e (Next 16'da middleware'in adı)
+src/app/          → sadece routing. /giris herkese açık, gerisi korumalı
 src/features/     → özellik bazlı iş mantığı (queries · actions · hesaplama)
+                    kimlik/ · kullanicilar/ (admin) · net-servet/ · portfoy/ …
 src/components/   → paylaşılan, iş mantığı yok
-src/lib/          → para.ts (bigint kuruş) · bicimle.ts (Intl tr-TR) · supabase/
+src/lib/          → para.ts (bigint kuruş) · bicimle.ts (Intl tr-TR) · ortam.ts · supabase/
 src/styles/       → tokens.css (Apple iOS 27 token'ları)
 scripts/          → GitHub Actions cron script'leri
 supabase/         → migration'lar

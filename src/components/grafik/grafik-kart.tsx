@@ -41,8 +41,10 @@ export function GrafikKart({
     fiyatTarihi !== undefined && Date.now() - new Date(fiyatTarihi).getTime() > BAYAT_MS;
 
   return (
-    <section className={sinif("rounded-ios-lg bg-[var(--bg-card)] p-5", className)}>
-      <div className="mb-4 flex items-start gap-3">
+    // flex kolon: ızgara kartı satırın en uzun kartına kadar uzattığında fazla
+    // yükseklik gövdeye gidiyor, kartın altında ölü bir boşluk kalmıyor.
+    <section className={sinif("flex flex-col rounded-ios-lg bg-[var(--bg-card)] p-5", className)}>
+      <div className="mb-4 flex shrink-0 items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-headline">{baslik}</h2>
           {fiyatTarihi !== undefined && (
@@ -54,7 +56,11 @@ export function GrafikKart({
         {aksiyon && <div className="shrink-0">{aksiyon}</div>}
       </div>
 
-      <div style={{ minHeight: minYukseklik }}>{children}</div>
+      {/* justify-center: kart uzadığında fazlalık grafiğin altına yığılmaz,
+          üstüne ve altına eşit dağılır — boşluk kasıtlı görünür, artık değil. */}
+      <div className="flex flex-1 flex-col justify-center" style={{ minHeight: minYukseklik }}>
+        {children}
+      </div>
     </section>
   );
 }

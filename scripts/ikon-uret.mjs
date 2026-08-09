@@ -47,6 +47,41 @@ const DOK_HEDEF = yol("../docs/ikonlar.js");
  * Bu yüzden heuristik yerine aşağıda yapısal denetim var.
  */
 
+/*
+ * 🔴 Sette her ikon path'lerden İBARET DEĞİL — bazıları dairesel parçaları
+ * `<circle>` olarak taşıyor (`user-add`ın kafası, `eye`in gözbebeği, `list`in
+ * madde imleri). Üreteç yalnızca `<path>` topladığı için bu parçalar sessizce
+ * düşüyordu: ekranda kafasız bir gövde, iris'siz bir göz çıkıyordu ve hiçbir
+ * uyarı verilmiyordu.
+ *
+ * `Ikon` bileşeni yalnızca `<path>` çiziyor; bileşene ikinci bir şekil türü
+ * eklemek yerine daire burada path'e çevriliyor — böylece "ikon = path listesi"
+ * sözleşmesi tek parça kalıyor ve çalışma anına yeni bir dal girmiyor.
+ *
+ * İki yarım yay: yatay çapın iki ucu arasında `a` komutuyla gidip geliyor.
+ * Tek yaylı gösterim (başlangıç = bitiş) yozlaşmış olur ve hiçbir şey çizmez.
+ */
+function daireYollari(icerik) {
+  const dairoid = /<(circle|ellipse)\b([^>]*)\/?>/g;
+  const oznitelik = (metin, ad) => {
+    const m = new RegExp(`\\b${ad}="([-\\d.]+)"`).exec(metin);
+    return m ? Number(m[1]) : null;
+  };
+
+  const cikti = [];
+  for (const [, tur, govde] of icerik.matchAll(dairoid)) {
+    const cx = oznitelik(govde, "cx") ?? 0;
+    const cy = oznitelik(govde, "cy") ?? 0;
+    const rx = tur === "circle" ? oznitelik(govde, "r") : oznitelik(govde, "rx");
+    const ry = tur === "circle" ? rx : oznitelik(govde, "ry");
+    if (rx === null || ry === null || rx <= 0 || ry <= 0) continue;
+    cikti.push(
+      `M${cx - rx},${cy}a${rx},${ry} 0 1,0 ${rx * 2},0a${rx},${ry} 0 1,0 ${-rx * 2},0Z`,
+    );
+  }
+  return cikti;
+}
+
 const { ikonlar: istenen } = JSON.parse(readFileSync(MANIFEST, "utf8"));
 const varlikVar = existsSync(VARLIK);
 if (!varlikVar) {
@@ -90,16 +125,20 @@ for (const [ad, uiconsAdi] of Object.entries(istenen).sort(([a], [b]) => a.local
   if (vb[1] !== vb[2]) sorunlar.push(`${ad}: kare olmayan kanvas ${vb[1]}×${vb[2]}`);
   const kutu = Number(vb[1]);
 
-  // Yapısal denetim: ikon dosyası yalnızca <path> içerir. <rect>/<image>/<mask>
-  // görülürse dosya bir ikon değil, kompozisyon ya da çerçevelenmiş dışa
-  // aktarımdır — sessizce gömmek yerine bildir.
+  // Yapısal denetim: <rect>/<image>/<mask> görülürse dosya bir ikon değil,
+  // kompozisyon ya da çerçevelenmiş dışa aktarımdır — bildir.
   for (const etiket of ["rect", "image", "mask", "clipPath"]) {
     if (icerik.includes(`<${etiket}`)) sorunlar.push(`${ad}: beklenmedik <${etiket}> içeriyor`);
   }
 
-  const yollar = [...new Set([...icerik.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]))];
+  const yollar = [
+    ...new Set([
+      ...[...icerik.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]),
+      ...daireYollari(icerik),
+    ]),
+  ];
   if (yollar.length === 0) {
-    sorunlar.push(`${ad}: <path> yok`);
+    sorunlar.push(`${ad}: çizilebilir şekil yok`);
     continue;
   }
 

@@ -32,10 +32,16 @@ interface TemaAnahtariProps {
    * cam track ikinci bir `backdrop-filter` katmanı olurdu.
    */
   cam?: boolean;
+  /**
+   * Native `title`'ı bastırır. Anahtar bir `KenarIpucu` içine sarıldığında
+   * şart: ikisi birlikte açılırsa tarayıcının sarı kutusu bizim balonun
+   * üstüne biner.
+   */
+  ipucusuz?: boolean;
   className?: string;
 }
 
-export function TemaAnahtari({ cam, className }: TemaAnahtariProps) {
+export function TemaAnahtari({ cam, ipucusuz, className }: TemaAnahtariProps) {
   // Sunucuda bilinemez; mount'ta çözülür. Görsel bundan etkilenmiyor.
   const [koyu, setKoyu] = useState(false);
 
@@ -54,7 +60,7 @@ export function TemaAnahtari({ cam, className }: TemaAnahtariProps) {
       role="switch"
       aria-checked={koyu}
       aria-label="Koyu tema"
-      title="Koyu tema"
+      title={ipucusuz ? undefined : "Koyu tema"}
       onClick={() => {
         temayiUygula(koyu ? "acik" : "koyu");
         setKoyu(!koyu);

@@ -82,6 +82,100 @@
     0 8px 15px rgb(0 0 0 / 0.12);
 }
 
+/* Üst kenar scroll edge effect — Apple Music'in pencere başlığındaki bant.
+
+   `scroll-edge`in (tokens.css) aynadaki hâli: o tab bar için YUKARI doğru
+   maskeliyor, bu üst bar için AŞAĞI. İkisi ayrı yön, biri diğerinin yerini
+   almaz.
+
+   Materyal Liquid Glass: yarı saydam zemin + blur + saturate. Maske onu alta
+   doğru eritiyor — üstte başlık okunacak kadar yoğun, altta tamamen şeffaf,
+   böylece kart kenarı bantla çarpışmıyor.
+
+   Kenarlık, rim ışığı ve gölge YOK. `glass`in kendisi kullanılsaydı bunlar da
+   gelir ve bant içeriğin üstünde çerçeveli ayrı bir levha gibi dururdu; burada
+   istenen şey kenarı olmayan, arka plana karışan bir geçiş. */
+@utility scroll-edge-ust {
+  /* Zemin yarı saydam ama %88 — %72'de altındaki donut'un doygun renkleri
+     banda vurup gökkuşağı gibi lekeler bırakıyordu (ekranda ölçüldü). Cam hâlâ
+     çalışıyor, arkasındaki içerik hâlâ seziliyor; ama renk taşımıyor.
+
+     `saturate` 180 → 130: 180 kroma yükseltici olduğu için tam da o lekeleri
+     güçlendiren şeydi. Tab bar'da 180 doğru çünkü orada arkada düz zemin var;
+     burada arkada grafik var. */
+  /* 🔴 Zemin ARKA PLAN RENGİ (`--bg-grouped`), açık bir yüzey rengi DEĞİL.
+     Bir ara `--bg-card`'a (dark #2c2c2e) çekilmişti: bant her yerde görünür
+     oluyordu ama üstte gri bir plaka gibi duruyor, sayfadan kopuyordu.
+
+     Kesilme hissinin gerçek sebebi renk değil ÖRTÜCÜLÜKTÜ. %88'de grafiklerin
+     doygun renkleri banda sızıp parlak lekeler bırakıyordu; lekeler kartların
+     bittiği yerde bittiği için bant sağdan ve soldan kesikmiş gibi
+     görünüyordu — oysa bant hep tam genişlikteydi (0→1639 ölçüldü).
+
+     %94: sızıntı kesiliyor, şerit bir uçtan bir uca aynı tonda okunuyor.
+     Cam hâlâ çalışıyor — maske aşağı doğru saydamlaştığı için içerik banda
+     eriyerek giriyor, ama renk taşımıyor. */
+  background: color-mix(in srgb, var(--bg-grouped) 94%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(20px) saturate(130%);
+
+  /* Kaydırma boyunca her karede yeniden boyanan bir backdrop katmanı —
+     tarayıcıya kendi katmanında tutmasını söylemek repaint'i ucuzlatıyor. */
+  will-change: opacity;
+  contain: paint;
+
+  /* Üç duraklı maske: düz iki duraklı gradyan lineer düşüyor ve gözde bir
+     "kenar" bırakıyordu. Ortadaki 0,55'lik durak eğriyi ease-out'a yaklaştırıp
+     geçişi yumuşatıyor.
+
+     🔴 Duraklar YÜZDE DEĞİL, kuyruğa bağlı. Yüzdeyken (`38%`) opak bölge bar'ın
+     boyuyla birlikte oynuyordu: bar 92px'ken opaklık 46px'e kadar sürüyordu,
+     mobilde iki satıra çıkıp 130px olunca 60px'e kaydı ve başlık satırı
+     (72-106px) solma bölgesine düştü — altındaki liste satırı başlığın
+     arkasından okunur hâle geldi (ölçüldü).
+
+     Kuyruğa bağlanınca opak bölge her zaman bar'ın TAMAMINI örtüyor, solma da
+     her zaman bar'ın altındaki kuyrukta oluyor; bar ne kadar uzarsa uzasın
+     davranış aynı. Eğrinin şekli korundu: solmanın %45'inde 0,55.
+
+     `--bant-kuyruk`ı bileşen inline yazıyor (ust-bar.tsx, `BANT_KUYRUK`);
+     buradaki değer CSS tek başına okunduğunda da anlamlı kalsın diye. */
+  --bant-kuyruk: 28px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--bant-kuyruk)),
+    rgb(0 0 0 / 0.55) calc(100% - var(--bant-kuyruk) * 0.45),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--bant-kuyruk)),
+    rgb(0 0 0 / 0.55) calc(100% - var(--bant-kuyruk) * 0.45),
+    transparent 100%
+  );
+}
+
+/* ── Profil avatarı ──
+   Görsel `<html>` üstündeki değişkenden geliyor; onu ilk boyamadan önce çalışan
+   betik yazıyor (`lib/avatar.ts`). React'e bağlansaydı her açılışta önce baş
+   harfler, sonra memoji çizilir ve avatar takla atardı — tema anahtarındaki
+   kararın aynısı.
+
+   Değişken tanımsızken `background-image: none` çözülüyor, yani zemin
+   `--fill-2` kalıyor ve baş harfler görünüyor. Ayrı bir "avatar yok"
+   dallanmasına gerek yok. */
+@utility avatar-gorsel {
+  background-image: var(--avatar-gorsel, none);
+  background-size: cover;
+  background-position: center;
+}
+
+/* Avatar seçiliyken baş harfler gizlenir. `visibility` kullanılıyor,
+   `display: none` değil: öğe yerinde kalınca ızgara hizası bozulmuyor. */
+[data-avatar] .avatar-bas-harf {
+  visibility: hidden;
+}
+
 /* Sheet giriş hareketi — iOS sheet eğrisi.
    prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
 @keyframes sheet-yukari {

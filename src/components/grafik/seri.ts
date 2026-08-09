@@ -5,6 +5,28 @@
  * Apple renklerinden DEĞİL (dolu şekil olarak light'ta ham yeşil 2,22:1).
  */
 
+/**
+ * 🔴 ORTAK GRAFİK GEOMETRİSİ — üç eksenli grafik de buradan okur.
+ *
+ * Daha önce her dosya kendi sayısını taşıyordu ve kaçınılmaz olan oldu:
+ * alan/yığın 240×52'de, çift çizgi 220×48'de kalmıştı. Sonuç, yan yana duran
+ * iki kartın çizim alanının ne aynı yükseklikte ne aynı sol kenarda olması —
+ * ızgara hizalı olsa bile grafikler kaymış görünüyordu (ölçüldü).
+ *
+ * Y ekseni genişliği sabit olmak ZORUNDA: Recharts genişliği etiket uzunluğuna
+ * göre kendi seçseydi "%60" ile "135 B" farklı yer kaplar, alt alta duran iki
+ * grafiğin çizim alanı birbirinden kayardı.
+ */
+export const GRAFIK_YUKSEKLIK = 240;
+export const Y_EKSEN_GENISLIK = 52;
+
+/**
+ * Grafik işaretlerinin (dilim, çubuk) köşe yumuşaması. Donut ile yığın çubuk
+ * aynı sayıyı paylaşır — iki grafik yan yana durduğunda köşe yarıçapının
+ * farklı olması gözle yakalanır.
+ */
+export const KOSE_YARICAP = 4;
+
 /** Kategorik palet — sırayla tüketilir, tükenince başa döner. */
 export const SERI_RENKLERI = [
   "var(--seri-blue)",

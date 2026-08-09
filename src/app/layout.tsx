@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { site } from "@/config/site";
+import { AVATAR_BETIGI } from "@/lib/avatar";
 import { TEMA_BETIGI } from "@/lib/tema";
 import "./globals.css";
 
@@ -52,6 +53,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             sabit bir string; kullanıcı girdisi bulaşmıyor. */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sabit, veri içermeyen tema betiği */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: TEMA_BETIGI }} />
+        {/* Avatar da aynı sebeple bloklayıcı: React'e bağlansaydı sayfa önce
+            baş harflerle çizilip mount'tan sonra memoji'ye atlardı. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sabit, veri içermeyen avatar betiği */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: AVATAR_BETIGI }} />
         {children}
       </body>
     </html>

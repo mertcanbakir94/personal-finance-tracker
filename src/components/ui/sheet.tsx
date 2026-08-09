@@ -8,7 +8,10 @@ interface SheetProps {
   acik: boolean;
   kapat: () => void;
   baslik: string;
-  /** yarim: kısa formlar · tam: uzun içerik (varsayılan) */
+  /**
+   * Yüksekliğin ÜST SINIRI — sabit yükseklik değil. Sheet her zaman içeriği
+   * kadar yüksektir; tavanı aşınca içerik kaydırılır.
+   */
   boy?: "yarim" | "tam";
   children: ReactNode;
 }
@@ -19,9 +22,22 @@ interface SheetProps {
  * `showModal()` odak tuzağını, Esc ile kapanmayı ve arka planın inert olmasını
  * tarayıcıdan getirir; elle kurulan focus trap'ler bunların hepsini kaçırır.
  *
- * Geometri Apple Figma'dan: üst köşe radius 28, grabber 58×4.
- * Masaüstünde ortalanmış modal'a döner (§10.1: "İşlem Ekle → mobilde sheet,
- * masaüstünde modal").
+ * 🔴 Native <dialog>'un üç UA kuralı ezilmek ZORUNDA, yoksa sessizce bozuluyor:
+ *   1. `max-width: calc(100% - 6px - 2em)` → sağda 38px'lik bir boşluk bırakır.
+ *      `max-w-none` olmadan sheet ekranın sağına yetişemez.
+ *   2. `padding: 1em` ve `border: 2px groove` → `p-0`, kenarlığı `glass` yazıyor.
+ *   3. `dialog:not([open]) { display: none }` → üstüne `flex` yazılırsa kapalı
+ *      dialog görünür kalır. Bu yüzden `hidden open:flex`.
+ *
+ * 🔴 Sabit yükseklik YOK. Önceki sürüm `h-[92svh]` taşıyordu; üç satırlık seçim
+ * listesi ekranın tamamını kaplayıp altında kocaman bir boşluk bırakıyordu.
+ * Şimdi dialog'un kendisi flex kolon: başlık `shrink-0`, gövde `min-h-0
+ * overflow-y-auto`, yükseklik içerikten geliyor.
+ *
+ * Mobilde **havada duran kart**: sidebar'la aynı 12px kenar boşluğu, dört köşesi
+ * de yuvarlak, Liquid Glass. Kenara yapışan bottom sheet değil — iOS 26'nın
+ * yüzen yüzey dili tab bar'da da, sidebar'da da, burada da aynı.
+ * Masaüstünde ortalanmış modal.
  */
 export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -55,41 +71,52 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
     <dialog
       ref={dialogRef}
       aria-label={baslik}
-      onClose={kapat}
+      /*
+       * 🔴 Yalnızca KULLANICI kapatınca haber ver (Esc, backdrop). `acik` false
+       * olduğu için programatik `close()` çağrıldığında da bu olay tetikleniyor;
+       * korumasız bırakılınca bir sheet'ten diğerine geçiş kırılıyordu: "Ekle"
+       * listesinden kategori seçilince liste kapanıyor, onun `close` olayı yeni
+       * set edilen hedefi null'a çekiyor ve hedef sheet hiç açılmıyordu.
+       */
+      onClose={() => {
+        if (acik) kapat();
+      }}
       className={sinif(
-        "sheet-giris fixed inset-x-0 bottom-0 top-auto m-0 w-full text-[var(--label)]",
-        "rounded-t-ios-xl bg-[var(--bg-grouped)] backdrop:bg-black/40",
-        boy === "yarim" ? "h-[50svh]" : "h-[92svh]",
-        "md:inset-0 md:m-auto md:h-auto md:max-h-[80svh] md:w-[520px] md:rounded-ios-lg",
+        // UA `display:none`'ı korumak için: kapalıyken hidden, açıkken flex
+        "sheet-giris hidden flex-col open:flex",
+        // Mobil: havada duran kart. Sidebar `left-3` kullanıyor, aynı ritim.
+        "fixed inset-x-3 top-auto bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+        "m-0 w-auto max-w-none overflow-hidden rounded-ios-xl p-0",
+        boy === "yarim" ? "max-h-[62svh]" : "max-h-[86svh]",
+        "glass text-[var(--label)] backdrop:bg-black/40",
+        // Masaüstü: ortalanmış modal, yine içerik kadar yüksek
+        "md:inset-0 md:m-auto md:h-fit md:max-h-[80svh] md:w-[min(520px,calc(100vw-3rem))] md:rounded-ios-lg",
       )}
     >
-      <div className="flex h-full flex-col">
-        {/* shrink-0 yeter: başlık kaydırma kabının dışında, sticky işe yaramaz */}
-        <div className="glass-medium shrink-0 rounded-t-ios-xl md:rounded-t-ios-lg">
-          {/* Grabber — Apple Figma: 58×4, yalnızca mobil sheet'te */}
-          <div aria-hidden className="flex justify-center pt-1.5 md:hidden">
-            <span className="h-1 w-[58px] rounded-full bg-[var(--fill-2)]" />
-          </div>
-
-          <div className="flex min-h-11 items-center gap-2 px-4 py-2">
-            <h2 className="min-w-0 flex-1 truncate text-headline text-[var(--label-vib)]">
-              {baslik}
-            </h2>
-            <button
-              type="button"
-              onClick={kapat}
-              aria-label="Kapat"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-guclu)] hover:text-[var(--label)]"
-            >
-              <Ikon ad="cross" boy={14} />
-            </button>
-          </div>
+      {/* Başlık — kaydırma kabının dışında, bu yüzden shrink-0 yeter */}
+      <div className="shrink-0">
+        {/* Grabber — Apple Figma: 58×4, yalnızca mobil sheet'te */}
+        <div aria-hidden className="flex justify-center pt-1.5 md:hidden">
+          <span className="h-1 w-[58px] rounded-full bg-[var(--fill-2)]" />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-2">
-          {children}
+        <div className="flex min-h-11 items-center gap-2 px-3 py-2">
+          <h2 className="min-w-0 flex-1 truncate text-headline text-[var(--label-vib)]">
+            {baslik}
+          </h2>
+          <button
+            type="button"
+            onClick={kapat}
+            aria-label="Kapat"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-guclu)] hover:text-[var(--label)]"
+          >
+            <Ikon ad="cross" boy={14} />
+          </button>
         </div>
       </div>
+
+      {/* İç kenar boşluğu 12px — kullanıcı kararı: sayfa marjı 24, modal 12 */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">{children}</div>
     </dialog>
   );
 }
