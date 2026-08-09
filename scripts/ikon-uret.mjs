@@ -75,9 +75,7 @@ function daireYollari(icerik) {
     const rx = tur === "circle" ? oznitelik(govde, "r") : oznitelik(govde, "rx");
     const ry = tur === "circle" ? rx : oznitelik(govde, "ry");
     if (rx === null || ry === null || rx <= 0 || ry <= 0) continue;
-    cikti.push(
-      `M${cx - rx},${cy}a${rx},${ry} 0 1,0 ${rx * 2},0a${rx},${ry} 0 1,0 ${-rx * 2},0Z`,
-    );
+    cikti.push(`M${cx - rx},${cy}a${rx},${ry} 0 1,0 ${rx * 2},0a${rx},${ry} 0 1,0 ${-rx * 2},0Z`);
   }
   return cikti;
 }
