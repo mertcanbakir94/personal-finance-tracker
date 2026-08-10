@@ -1,12 +1,16 @@
 import { Ikon } from "@/components/ikon";
 import { Sayfa } from "@/components/layout/sayfa";
 import { AracIpucu } from "@/components/ui/arac-ipucu";
+import { BosDurum } from "@/components/ui/bos-durum";
 import { Buton } from "@/components/ui/buton";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Rozet } from "@/components/ui/rozet";
+import { hesapVarMi } from "@/features/hesaplar/sorgular";
 import { gorelizaman, tarihUzun } from "@/lib/bicimle";
+import { oturumProfili } from "@/lib/kimlik";
 import { type CronKaydi, cronKayitlari } from "@/lib/ornek-ayarlar";
 import { type TazelikSatiri, tazelik } from "@/lib/ornek-veri";
+import { ornekVeriGorunur } from "@/lib/ornek-veri-kapisi";
 
 export const metadata = { title: "Veri" };
 
@@ -37,7 +41,16 @@ const CRON_ROZETI: Record<CronKaydi["durum"], RozetTasarimi> = {
  * rakam taze sanılır, kararlar onun üstüne kurulur. Bayat veri gösterilebilir,
  * ama bayat olduğu söylenerek.
  */
-export default function VeriAyarlariSayfasi() {
+export default async function VeriAyarlariSayfasi() {
+  /* Örnek veri yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. Tazelik ve
+     cron satırları da o kümeden geliyor; alt kullanıcıya kendi verisiyle
+     ilgisiz bir "6 sembolden 5'i güncellendi" satırı göstermek yanlış. */
+  /* İki okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. */
+  const [profil, gercekHesapVar] = await Promise.all([oturumProfili(), hesapVarMi()]);
+  const ornekVeri = ornekVeriGorunur(profil?.rol, gercekHesapVar);
+  const gorunenTazelik = ornekVeri ? tazelik : [];
+  const gorunenCron = ornekVeri ? cronKayitlari : [];
+
   return (
     <Sayfa baslik="Veri" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
       <div className="flex flex-col gap-6">
@@ -61,7 +74,14 @@ export default function VeriAyarlariSayfasi() {
           baslik="Veri tazeliği"
           dipnot="Her sınıfın fiyatı farklı kaynaktan ve farklı sıklıkta gelir. Hafta sonu kapalı bir piyasanın verisi bayat görünür — bu bir arıza değil."
         >
-          {tazelik.map((satir) => {
+          {gorunenTazelik.length === 0 && (
+            <BosDurum
+              ikon={<Ikon ad="clock" boy={40} />}
+              baslik="İzlenen fiyat yok"
+              aciklama="Bir yatırım eklediğinde her varlık sınıfının fiyat tarihi burada ayrı ayrı takip edilir."
+            />
+          )}
+          {gorunenTazelik.map((satir) => {
             const rozet = TAZELIK_ROZETI[satir.durum];
             return (
               <ListeSatir
@@ -89,7 +109,14 @@ export default function VeriAyarlariSayfasi() {
           baslik="Otomatik işler"
           dipnot="Fiyatlar ve enflasyon verisi zamanlanmış işlerle çekilir. Bir iş kısmi kalırsa eksik sembolü Fiyatlar ekranından elle girebilirsin."
         >
-          {cronKayitlari.map((is) => {
+          {gorunenCron.length === 0 && (
+            <BosDurum
+              ikon={<Ikon ad="refresh" boy={40} />}
+              baslik="Çalışan iş yok"
+              aciklama="Fiyat çekimi izlenen bir sembol olduğunda başlar. İlk yatırımını ekledikten sonra iş kayıtları burada görünür."
+            />
+          )}
+          {gorunenCron.map((is) => {
             const rozet = CRON_ROZETI[is.durum];
             return (
               <ListeSatir

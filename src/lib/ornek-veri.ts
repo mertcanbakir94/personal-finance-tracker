@@ -237,97 +237,18 @@ export const reelGetiri = [
   { etiket: "Ağu", nominal: 43.5, reel: 11.6 },
 ];
 
-export interface Pozisyon {
-  sembol: string;
-  ad: string;
-  sinif: "hisse" | "fon" | "altin" | "doviz";
-  adet: number;
-  birim: string;
-  /** Ağırlıklı ortalama maliyet — birim başına, kuruş */
-  ortMaliyet: Kurus;
-  /** Son kapanış — birim başına, kuruş. `null` = fiyat çekilemedi (0 YAZMA) */
-  sonFiyat: Kurus | null;
-  /** Piyasa değeri, kuruş. Fiyat yoksa null */
-  deger: Kurus | null;
-  /** Realize olmamış K/Z, kuruş */
-  kz: Kurus | null;
-  kzOran: number | null;
-  /** Fiyatın AİT OLDUĞU gün — ISO. Hafta sonu/tatil burada görünür */
-  fiyatTarihi: string | null;
-  /** Fiyat neden bayat/eksik — kullanıcıya gösterilecek sakin açıklama */
-  not?: string;
-}
-
-export const pozisyonlar: readonly Pozisyon[] = [
-  {
-    sembol: "XAU",
-    ad: "Gram altın",
-    sinif: "altin",
-    adet: 250,
-    birim: "gram",
-    ortMaliyet: 268400n,
-    sonFiyat: 369600n,
-    deger: 92400000n,
-    kz: 25300000n,
-    kzOran: 0.377,
-    fiyatTarihi: "2026-08-07",
-    not: "Cuma kapanışı — ons piyasası hafta sonu kapalı",
-  },
-  {
-    sembol: "THYAO",
-    ad: "Türk Hava Yolları",
-    sinif: "hisse",
-    adet: 1200,
-    birim: "adet",
-    ortMaliyet: 21450n,
-    sonFiyat: 28900n,
-    deger: 34680000n,
-    kz: 8940000n,
-    kzOran: 0.347,
-    fiyatTarihi: "2026-08-07",
-  },
-  {
-    sembol: "ASELS",
-    ad: "Aselsan",
-    sinif: "hisse",
-    adet: 400,
-    birim: "adet",
-    ortMaliyet: 18200n,
-    sonFiyat: 16250n,
-    deger: 6500000n,
-    kz: -780000n,
-    kzOran: -0.107,
-    fiyatTarihi: "2026-08-07",
-  },
-  {
-    sembol: "TTE",
-    ad: "İş Portföy Teknoloji Fonu",
-    sinif: "fon",
-    adet: 18500,
-    birim: "pay",
-    ortMaliyet: 1980n,
-    sonFiyat: 2089n,
-    deger: 38646500n,
-    kz: 2016500n,
-    kzOran: 0.055,
-    fiyatTarihi: "2026-08-06",
-    not: "6 Ağu fiyatı — fonlar günde bir kez, ertesi gün açıklanır",
-  },
-  {
-    sembol: "USD",
-    ad: "Amerikan doları",
-    sinif: "doviz",
-    adet: 14200,
-    birim: "USD",
-    ortMaliyet: 3640n,
-    sonFiyat: null,
-    deger: null,
-    kz: null,
-    kzOran: null,
-    fiyatTarihi: null,
-    not: "7 Ağu kuru çekilemedi",
-  },
-];
+/*
+ * 🔴 POZİSYONLAR BURADAN TAŞINDI → `src/lib/portfoy-veri.ts` (10 Ağu 2026).
+ *
+ * `Pozisyon` ve `pozisyonlar` burada elle yazılıydı: `adet`, `ortMaliyet`,
+ * `deger`, `kz` ve `kzOran` beş ayrı sabitti. Beşi de aynı üç girdinin (lotlar,
+ * son fiyat, komisyon) sonucu; elle tutuldukları sürece biri değişip diğeri
+ * unutulduğunda hangisinin doğru olduğu anlaşılmıyordu. Yeni dosyada **lot
+ * defteri kaynak, pozisyon türev** — `grup` kolonundaki kararın aynısı.
+ *
+ * Buradan yeniden ihraç EDİLMEDİ: `portfoy-veri.ts` bu dosyadan `hesaplar`ı
+ * okuyor, ters yönde bir ihraç iki modülü döngüye sokardı.
+ */
 
 /**
  * İşlem kategorileri — iki seviye (üst grup → kategori), hazır TR seti.
@@ -341,25 +262,139 @@ export interface Kategori {
   ustGrup: string;
   /** Küçük sayı = daha yakın zamanda kullanıldı; `null` = hiç kullanılmadı */
   sonKullanilan: number | null;
+  /**
+   * "Her ay tekrarla" anahtarının varsayılanı. Kira, fatura, abonelik ve maaş
+   * doğaları gereği aylık; kullanıcıya her seferinde aynı anahtarı açtırmak
+   * gereksiz bir dokunuş. Market ya da yeme içmede kapalı gelir.
+   */
+  tekrarlayanOnerilir?: boolean;
 }
 
+/**
+ * 🔴 GELİR TARAFINDA TEMETTÜ VE FAİZ YOK (kullanıcı kararı 2026-08-10).
+ *
+ * İkisi de bir **pozisyonun getirisi**: değeri zaten varlığın değerlemesinde
+ * görünüyor. Gelir olarak da yazılsalardı aynı para iki kez sayılırdı — bir kez
+ * akışta, bir kez varlıkta. Girilecekleri yer "Yatırım ekle" akışının hisse
+ * detayındaki `temettu` işlem tipi (`config/yatirim-taksonomi.ts`).
+ */
 export const kategoriler: readonly Kategori[] = [
   // ── Gider ──
   { id: "k-market", ad: "Market", tip: "gider", ustGrup: "Yaşam", sonKullanilan: 1 },
   { id: "k-ulasim", ad: "Ulaşım", tip: "gider", ustGrup: "Yaşam", sonKullanilan: 2 },
   { id: "k-yemek", ad: "Yeme içme", tip: "gider", ustGrup: "Yaşam", sonKullanilan: 3 },
-  { id: "k-fatura", ad: "Fatura", tip: "gider", ustGrup: "Ev", sonKullanilan: 4 },
-  { id: "k-kira", ad: "Kira", tip: "gider", ustGrup: "Ev", sonKullanilan: 5 },
+  {
+    id: "k-fatura",
+    ad: "Fatura",
+    tip: "gider",
+    ustGrup: "Ev",
+    sonKullanilan: 4,
+    tekrarlayanOnerilir: true,
+  },
+  {
+    id: "k-kira",
+    ad: "Kira",
+    tip: "gider",
+    ustGrup: "Ev",
+    sonKullanilan: 5,
+    tekrarlayanOnerilir: true,
+  },
+  {
+    id: "k-abonelik",
+    ad: "Abonelik",
+    tip: "gider",
+    ustGrup: "Ev",
+    sonKullanilan: null,
+    tekrarlayanOnerilir: true,
+  },
   { id: "k-saglik", ad: "Sağlık", tip: "gider", ustGrup: "Yaşam", sonKullanilan: null },
-  { id: "k-abonelik", ad: "Abonelik", tip: "gider", ustGrup: "Ev", sonKullanilan: null },
   { id: "k-giyim", ad: "Giyim", tip: "gider", ustGrup: "Yaşam", sonKullanilan: null },
+  { id: "k-diger-gider", ad: "Diğer", tip: "gider", ustGrup: "Yaşam", sonKullanilan: null },
   // ── Gelir ──
-  { id: "k-maas", ad: "Maaş", tip: "gelir", ustGrup: "Düzenli", sonKullanilan: 1 },
-  { id: "k-kira-geliri", ad: "Kira geliri", tip: "gelir", ustGrup: "Düzenli", sonKullanilan: 2 },
-  { id: "k-temettu", ad: "Temettü", tip: "gelir", ustGrup: "Yatırım", sonKullanilan: 3 },
-  { id: "k-faiz", ad: "Faiz", tip: "gelir", ustGrup: "Yatırım", sonKullanilan: null },
-  { id: "k-ek-is", ad: "Ek iş", tip: "gelir", ustGrup: "Düzensiz", sonKullanilan: null },
+  {
+    id: "k-maas",
+    ad: "Maaş",
+    tip: "gelir",
+    ustGrup: "Düzenli",
+    sonKullanilan: 1,
+    tekrarlayanOnerilir: true,
+  },
+  {
+    id: "k-kira-geliri",
+    ad: "Kira geliri",
+    tip: "gelir",
+    ustGrup: "Düzenli",
+    sonKullanilan: 2,
+    tekrarlayanOnerilir: true,
+  },
+  { id: "k-ek-is", ad: "Ek iş", tip: "gelir", ustGrup: "Düzensiz", sonKullanilan: 3 },
+  { id: "k-prim", ad: "Prim & ikramiye", tip: "gelir", ustGrup: "Düzensiz", sonKullanilan: null },
+  { id: "k-diger-gelir", ad: "Diğer", tip: "gelir", ustGrup: "Düzensiz", sonKullanilan: null },
 ];
+
+/**
+ * 🇹🇷 Kredi kartları — "Gider ekle" akışının ikinci ödeme kaynağı.
+ *
+ * Şemada `hesaplar` (tip `kredi_karti`) + `kredi_karti_detay` olarak duruyor;
+ * burada tek tip hâlinde birleşik, çünkü arayüz ikisini hiç ayrı görmüyor.
+ *
+ * ⚠️ `sonKullanma` kartın üzerindeki AA/YY. Ayın **son günü** olarak saklanıyor:
+ * "11/29" yazan kart 30 Kasım 2029 akşamına kadar geçerli. Ayın 1'i saklansaydı
+ * kart bir ay erken ölmüş görünürdü.
+ *
+ * ⚠️ `asgariOran` alanı YOK — limitten türetiliyor (BDDK: <50.000 ₺ → %20,
+ * ≥50.000 ₺ → %40). Sorulmayan bir şeyi saklamak ikinci bir doğruluk kaynağı
+ * üretirdi.
+ */
+export interface KrediKarti {
+  id: string;
+  /** Kullanıcının verdiği ad — "Bonus", "Maximum iş kartı" */
+  ad: string;
+  /** `config/bankalar.ts` anahtarı */
+  banka: string;
+  /** Kart limiti, kuruş */
+  limitKurus: Kurus;
+  /** Dönem içi borç, kuruş — pozitif sayı, borç olduğu bağlamdan belli */
+  guncelBorc: Kurus;
+  /** Ekstre kesim günü, 1–31 */
+  kesimGunu: number;
+  /** Son ödeme günü, 1–31 — genelde kesim + 10 */
+  sonOdemeGunu: number;
+  /** Kartın son kullanma tarihi — ISO, ilgili ayın son günü */
+  sonKullanma: string;
+}
+
+export const krediKartlari: readonly KrediKarti[] = [
+  {
+    id: "kk-bonus",
+    ad: "Bonus",
+    banka: "garanti",
+    limitKurus: 15000000n,
+    guncelBorc: 4212000n,
+    kesimGunu: 24,
+    sonOdemeGunu: 3,
+    sonKullanma: "2029-11-30",
+  },
+  {
+    id: "kk-maximum",
+    ad: "Maximum",
+    banka: "isbank",
+    limitKurus: 8000000n,
+    guncelBorc: 1180000n,
+    kesimGunu: 12,
+    sonOdemeGunu: 22,
+    sonKullanma: "2028-06-30",
+  },
+];
+
+/**
+ * Cüzdan hesapları — gelirin gireceği ve nakit giderin düşeceği yer.
+ *
+ * `hesaplar`dan **türetiliyor**, elle yazılmıyor: iki liste elle senkron
+ * tutulsaydı biri değişip diğeri unutulduğunda hangisinin doğru olduğu
+ * anlaşılmazdı. `grup` kolonundaki kararın aynısı.
+ */
+export const cuzdanlar: readonly Hesap[] = hesaplar.filter((h) => h.grup === "cuzdan");
 
 export interface TazelikSatiri {
   sinif: string;

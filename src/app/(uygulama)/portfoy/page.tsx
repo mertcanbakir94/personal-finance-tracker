@@ -1,0 +1,28 @@
+import { type PortfoyDurum, type PortfoyGorunum, PortfoyIcerik } from "./portfoy-icerik";
+
+export const metadata = { title: "Portföy" };
+
+/**
+ * `/portfoy` — pozisyon listesi + toplam K/Z (site-haritasi §1).
+ *
+ * 🔴 `gorunum` URL'DE tutuluyor (§5): yenilenince kaybolmuyor ve paylaşılan
+ * link karşı tarafta aynı görünümü açıyor. Bilinmeyen değer sessizce
+ * varsayılana düşüyor — `?gorunum=xyz` bir hata ekranı değil, pozisyon listesi
+ * göstermeli.
+ *
+ * ⚠️ `?durum=bos` ve `?durum=yukleniyor` Faz 1 (tasarım) aracı: her ekran dört
+ * durumla gözden geçiriliyor (§7). Faz 2'de kalkar — durum veriden gelir:
+ * pozisyon yoksa boş, sorgu sürerken `loading.tsx`.
+ */
+export default async function PortfoySayfasi({
+  searchParams,
+}: {
+  searchParams: Promise<{ gorunum?: string; durum?: string }>;
+}) {
+  const { gorunum, durum } = await searchParams;
+
+  const gecerliGorunum: PortfoyGorunum = gorunum === "lotlar" ? "lotlar" : "pozisyonlar";
+  const gecerliDurum: PortfoyDurum = durum === "bos" || durum === "yukleniyor" ? durum : "dolu";
+
+  return <PortfoyIcerik gorunum={gecerliGorunum} durum={gecerliDurum} />;
+}

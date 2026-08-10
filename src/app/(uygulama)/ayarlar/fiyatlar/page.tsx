@@ -2,26 +2,21 @@
 
 import { useState } from "react";
 import { Ikon } from "@/components/ikon";
+import { useAksiyon, useOrnekVeri } from "@/components/layout/kabuk";
 import { Sayfa } from "@/components/layout/sayfa";
+import { BosDurum } from "@/components/ui/bos-durum";
 import { Buton } from "@/components/ui/buton";
-import { Girdi } from "@/components/ui/girdi";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
+import { ParaGirdi } from "@/components/ui/para-girdi";
 import { Rozet } from "@/components/ui/rozet";
-import { tarih } from "@/lib/bicimle";
+import { TarihGirdi } from "@/components/ui/tarih-girdi";
+import { bugunIso, tarih } from "@/lib/bicimle";
 import { enstrumanlar } from "@/lib/ornek-ayarlar";
 import { fiyatBosluklari } from "@/lib/ornek-veri";
 import { sinif } from "@/lib/sinif";
 
 /** Toplu giriş tablosunda gösterilen en fazla ay — gerisi ayrıca açılır. */
 const AY_LIMITI = 12;
-
-/** Bugünün ISO tarihi — `<input type="date">` yalnızca bu biçimi kabul eder. */
-function bugun(): string {
-  const d = new Date();
-  const ay = `${d.getMonth() + 1}`.padStart(2, "0");
-  const gun = `${d.getDate()}`.padStart(2, "0");
-  return `${d.getFullYear()}-${ay}-${gun}`;
-}
 
 /*
  * Ay etiketi YIL taşımak zorunda. `tarih()` "1 Mar" veriyor; iki yıla yayılan
@@ -64,8 +59,45 @@ function aylar(baslangic: string, bitis: string): readonly string[] {
  * gelseydi hangi sembole hangi tarihi yazacağını bilemezdi.
  */
 export default function FiyatAyarlariSayfasi() {
+  const ac = useAksiyon();
+  /* Örnek veri yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. */
+  const ornekVeri = useOrnekVeri();
+  const gorunenEnstrumanlar = ornekVeri ? enstrumanlar : [];
+  const gorunenBosluklar = ornekVeri ? fiyatBosluklari : [];
+
   const [acikBosluk, setAcikBosluk] = useState<string | null>(null);
   const [secili, setSecili] = useState(enstrumanlar[0]?.sembol ?? "");
+  /* Para maskesi kontrollü çalışıyor, bu yüzden fiyat alanları artık
+     kontrolsüz değil. Aylık ızgara ay anahtarına göre saklanıyor ("2024-03"). */
+  const [aylikDeger, setAylikDeger] = useState<Record<string, string>>({});
+  const [fiyat, setFiyat] = useState("");
+  /* `tarih` adı `bicimle.ts`'in biçimlendiricisinde — state başka ad almak
+     zorunda, yoksa `{tarih(bosluk.baslangic)}` çağrısını gölgeler. */
+  const [seciliTarih, setSeciliTarih] = useState(bugunIso);
+
+  /*
+   * Hiç izlenen sembol yoksa ekranın iki bölümü de anlamsız: boşluk listesi
+   * boş kalır, "Tek fiyat gir" formunun ise hedefi olmaz — sembol çipi
+   * çizilmediği için kullanıcı fiyatı NEYE yazacağını seçemez. Yarım çalışan
+   * bir form göstermektense sebebi söylemek doğru (HIG).
+   */
+  if (gorunenEnstrumanlar.length === 0) {
+    return (
+      <Sayfa baslik="Fiyatlar" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
+        <BosDurum
+          ikon={<Ikon ad="coins" boy={44} />}
+          baslik="İzlenen sembol yok"
+          aciklama="Manuel fiyat girişi bir sembole yazılır. Bir yatırım eklediğinde sembolü buraya düşer ve eksik günleri buradan doldurabilirsin."
+          eylem={
+            <Buton boy="lg" onClick={() => ac("yatirim")}>
+              <Ikon ad="plus" />
+              Yatırım ekle
+            </Buton>
+          }
+        />
+      </Sayfa>
+    );
+  }
 
   return (
     <Sayfa baslik="Fiyatlar" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
@@ -74,12 +106,12 @@ export default function FiyatAyarlariSayfasi() {
           baslik="Eksik veri"
           dipnot="Sistemin dolduramadığı aralıklar. Kapatana kadar bu tarihlerdeki net servet düşük görünür — eksik varlık sıfır sayılmaz, hesaba hiç katılmaz."
         >
-          {fiyatBosluklari.length === 0 ? (
+          {gorunenBosluklar.length === 0 ? (
             <p className="px-5 text-subhead text-[var(--label-2)]">
               Eksik veri yok. Bütün geçmiş dolu.
             </p>
           ) : (
-            fiyatBosluklari.map((bosluk) => {
+            gorunenBosluklar.map((bosluk) => {
               const acik = acikBosluk === bosluk.sembol;
               const aylik = aylar(bosluk.baslangic, bosluk.bitis);
 
@@ -126,12 +158,11 @@ export default function FiyatAyarlariSayfasi() {
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {aylik.slice(0, AY_LIMITI).map((ay) => (
-                          <Girdi
+                          <ParaGirdi
                             key={ay}
                             etiket={ayEtiketi(ay)}
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            autoComplete="off"
+                            deger={aylikDeger[ay] ?? ""}
+                            degistir={(d) => setAylikDeger((o) => ({ ...o, [ay]: d }))}
                           />
                         ))}
                       </div>
@@ -159,7 +190,7 @@ export default function FiyatAyarlariSayfasi() {
             <fieldset>
               <legend className="mb-2 text-subhead font-[590]">Sembol</legend>
               <div className="flex flex-wrap gap-2">
-                {enstrumanlar
+                {gorunenEnstrumanlar
                   .filter((e) => e.takipte)
                   .map((e) => (
                     <button
@@ -182,15 +213,19 @@ export default function FiyatAyarlariSayfasi() {
               </div>
             </fieldset>
 
-            <div className="flex gap-3">
-              <Girdi etiket="Tarih" type="date" defaultValue={bugun()} className="flex-1" />
-              <Girdi
-                etiket="Fiyat"
-                inputMode="decimal"
-                placeholder="0,00"
+            {/* Dar ekranda ALT ALTA — kısıt PANEL değil, TETİKLEYİCİ. Panel
+                top-layer'da olduğu için sütun genişliğine bağlı değil, ama
+                375px'te yan yana iki alan tetikleyiciye 138px bırakıyor ve
+                "10 Ağu 2026" iki satıra kırılıyor (ölçüldü: metin 91px istiyor,
+                dolgu+ikon+boşluk 55px alınca 83px kalıyor). */}
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <TarihGirdi
+                etiket="Tarih"
+                deger={seciliTarih}
+                degistir={setSeciliTarih}
                 className="flex-1"
-                autoComplete="off"
               />
+              <ParaGirdi etiket="Fiyat" deger={fiyat} degistir={setFiyat} className="flex-1" />
             </div>
 
             <div>

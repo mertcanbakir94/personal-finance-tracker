@@ -1,31 +1,37 @@
 "use client";
 
+import { Fragment, type ReactNode } from "react";
 import { CiftCizgi } from "@/components/grafik/cift-cizgi";
 import { Donut } from "@/components/grafik/donut";
 import { GrafikKart } from "@/components/grafik/grafik-kart";
 import { Sparkline } from "@/components/grafik/sparkline";
 import { YiginBar } from "@/components/grafik/yigin-bar";
 import { Ikon } from "@/components/ikon";
-import { useAksiyon } from "@/components/layout/kabuk";
+import { useAksiyon, useOrnekVeri } from "@/components/layout/kabuk";
 import { NetServetKart } from "@/components/net-servet/net-servet-kart";
 import { PiyasaKart } from "@/components/piyasa/piyasa-kart";
 import { AracIpucu } from "@/components/ui/arac-ipucu";
 import { BosDurum } from "@/components/ui/bos-durum";
 import { Buton } from "@/components/ui/buton";
+import { Kart } from "@/components/ui/kart";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
+import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
+import { type OzetWidgetId, widgetTanimi } from "@/config/ozet-widgetlari";
+import { type HesapKaydi, kayittanHesap } from "@/features/hesaplar/tipler";
 import { delta, gorelizaman, tarih, tl, tlIsaretli, yuzde } from "@/lib/bicimle";
 import {
   ayristirma,
   ayristirmaSerileri,
   HESAP_TIPI_IKONU,
   hesaplar,
-  pozisyonlar,
   reelGetiri,
   tazelik,
   varlikDagilimi,
 } from "@/lib/ornek-veri";
+import { topla } from "@/lib/para";
 import type { PiyasaSonucu } from "@/lib/piyasa/tipler";
+import { pozisyonlar } from "@/lib/portfoy-veri";
 
 export type OzetDurum = "dolu" | "bos" | "yukleniyor";
 
@@ -40,6 +46,41 @@ function Iskelet({ yukseklik }: { yukseklik: number }) {
   );
 }
 
+/**
+ * Bir widget'ın veri yokken çizdiği hâl.
+ *
+ * 🔴 Kart KABUĞU duruyor, yalnızca gövdesi değişiyor. Kartı tümden gizlemek iki
+ * şeyi birden bozardı: kullanıcı o widget'ın var olduğunu hiç öğrenemez ve
+ * ızgara veri geldikçe yeniden dizilir. Başlık yerinde kalınca boşluğun neye
+ * ait olduğu da belli oluyor.
+ *
+ * 🔴 Metin kartın KENDİ boşluğunu anlatıyor (`config/ozet-widgetlari.ts ›
+ * bosBaslik/bosAciklama`), genel bir "veri yok" değil — HIG: içerik yoksa
+ * nedenini açıkla. Ton sakin ve nötr, buton pasifleştirilmiyor
+ * (`docs/components.html › Boş Durum`).
+ */
+function BosKart({
+  id,
+  eylem,
+  className,
+}: {
+  id: OzetWidgetId;
+  eylem?: ReactNode;
+  className?: string;
+}) {
+  const w = widgetTanimi(id);
+  return (
+    <GrafikKart baslik={w.ad} className={className}>
+      <BosDurum
+        ikon={<Ikon ad={w.ikon} boy={40} />}
+        baslik={w.bosBaslik}
+        aciklama={w.bosAciklama}
+        eylem={eylem}
+      />
+    </GrafikKart>
+  );
+}
+
 const ROZET_TONU = { taze: "pozitif", bayat: "uyari", eksik: "negatif" } as const;
 const ROZET_METNI = { taze: "Güncel", bayat: "Bayat", eksik: "Eksik" } as const;
 
@@ -50,21 +91,78 @@ const DELTA_RENK = {
 } as const;
 
 /**
- * Özet — V0'ın 7 widget'ı (feature-listesi §6).
+ * Özet — V0'ın widget'ları (feature-listesi §6).
  *
  * 🔴 A3 (günlük kontrol, 30 sn) bu ekranın üst bölgesinde yaşıyor: net servet,
  * delta ve veri tazeliği **kaydırmasız** görünmek zorunda. Kullanıcının tek
  * sorusu "zenginleşiyor muyum, bu rakam güncel mi?" — cevap ilk ekranda.
  *
+ * 🔴 SIRA ARTIK PROP. Widget'lar bu dosyada sabit sırayla yazılıydı; sıra
+ * `/ayarlar/ozet`ten geliyor ve sunucuda çerezden okunuyor (`sira` prop'u).
+ * Bu dosyanın işi "hangi kimlik hangi düğüm" eşlemesini kurmak; sırayı
+ * `config/ozet-widgetlari.ts` söylüyor. Varsayılan sıra hâlâ A3'e göre: hero →
+ * piyasa → dağılım → "gerçek mi kur mu" → reel getiri → listeler.
+ *
+ * 🔴 Her düğüm KENDİ `col-span` sınıfını taşıyor. Izgara payı kartın doğasına
+ * ait, sırasına değil: tazelik listesi nereye giderse gitsin 12 kolon kaplar.
+ *
  * 🔴 Kısmi hata > tam hata: bir fiyat çekilemediyse tüm ekran patlamaz, o satır
  * "—" gösterir ve rozet takar (site-haritasi §7).
  *
  * Masaüstünde 12 kolon grid, mobilde tek sütun dikey akış — aynı rota, farklı
- * yerleşim. Mobil sıra niyete göre: hero → dağılım → "gerçek mi kur mu" →
- * reel getiri → hesaplar → pozisyonlar → tazelik.
+ * yerleşim.
  */
-export function OzetIcerik({ durum, piyasa }: { durum: OzetDurum; piyasa: PiyasaSonucu }) {
+export function OzetIcerik({
+  durum,
+  piyasa,
+  sira,
+  hesapKayitlari,
+}: {
+  durum: OzetDurum;
+  piyasa: PiyasaSonucu;
+  sira: readonly OzetWidgetId[];
+  /** Kullanıcının Supabase'deki aktif hesapları — sunucuda okunuyor */
+  hesapKayitlari: readonly HesapKaydi[];
+}) {
   const ac = useAksiyon();
+  const ornekVeri = useOrnekVeri();
+
+  /*
+   * 🔴 ÖNCE GERÇEK, SONRA ÖRNEK. Hesaplar artık Supabase'e yazılıyor
+   * (`features/hesaplar`); kullanıcının kendi kaydı varsa ekran onu gösteriyor.
+   * İkisi karışmıyor: örnek veri kapısı gerçek hesap varken zaten kapalı
+   * (`lib/ornek-veri-kapisi.ts`) — karışsalardı net servet sentetik ve gerçek
+   * rakamların toplamı olurdu.
+   *
+   * 🔴 Örnek veri ayrıca yalnızca YÖNETİCİYE görünüyor. Alt kullanıcı
+   * uygulamayı açtığında kendisine ait olmayan sekiz hesap ve beş pozisyon
+   * görüyor, hangi rakamın kendi verisi olduğunu ayırt edemiyordu. Diğer
+   * herkeste kümeler boş ve her kart kendi boş durumunu çiziyor.
+   *
+   * Piyasa kartı bu kapının DIŞINDA: kotasyon kişisel veri değil, canlı
+   * kaynaktan gelen halka açık veri — herkese aynı şekilde geçerli.
+   */
+  const gercekHesaplar = hesapKayitlari.map(kayittanHesap);
+  const gorunenHesaplar = gercekHesaplar.length > 0 ? gercekHesaplar : ornekVeri ? hesaplar : [];
+
+  /* Net servete girmeyen hesaplar toplamdan ÇIKIYOR — `net_degere_dahil`
+     "takip et ama toplama katma" demek (`20260806090000_v0_sema.sql`). */
+  const netDegereGirenler = gercekHesaplar.filter((h) => h.netDegereDahil);
+
+  /* En taze snapshot günü. ISO `YYYY-MM-DD` sabit genişlikte, o yüzden
+     sözlüksel sıra kronolojik sırayla aynı — tarih ayrıştırmaya gerek yok. */
+  const sonGuncelleme = netDegereGirenler.reduce(
+    (enSon, h) => (h.sonSnapshot > enSon ? h.sonSnapshot : enSon),
+    netDegereGirenler[0]?.sonSnapshot ?? "",
+  );
+
+  /* Yatırım tarafı bu turda kaydetmiyor — pozisyonlar, dağılım ve tazelik hâlâ
+     yalnızca örnek veriden besleniyor. */
+  const gorunenPozisyonlar = ornekVeri ? pozisyonlar : [];
+  const gorunenTazelik = ornekVeri ? tazelik : [];
+  const gorunenDagilim = ornekVeri ? varlikDagilimi : [];
+  const gorunenAyristirma = ornekVeri ? ayristirma : [];
+  const gorunenReel = ornekVeri ? reelGetiri : [];
 
   if (durum === "bos") {
     return (
@@ -103,202 +201,300 @@ export function OzetIcerik({ durum, piyasa }: { durum: OzetDurum; piyasa: Piyasa
     );
   }
 
-  return (
-    <div className="flex flex-col gap-4 md:grid md:grid-cols-12 md:gap-6">
-      {/* ── 1 · Net Servet — hero, kaydırmasız bölge ── */}
-      {/*
-        🔴 TEK KOLON MODÜLÜ: her satır 6/6. Önce hero satırı 8/4, altındakiler
-        6/6 idi; dikey dikişler x=1035 ve x=845'e düşüyor, hiçbiri hizalanmıyordu
-        (ölçüldü). Dashboard ızgarasında sütun kenarı satırdan satıra kaymaz —
-        kayınca düzen keyfi görünür. Tam genişlik isteyen tek kart tazelik
-        listesi, o da 12.
+  /*
+   * 🔴 TEK KOLON MODÜLÜ: her satır 6/6. Önce hero satırı 8/4, altındakiler 6/6
+   * idi; dikey dikişler x=1035 ve x=845'e düşüyor, hiçbiri hizalanmıyordu
+   * (ölçüldü). Dashboard ızgarasında sütun kenarı satırdan satıra kaymaz —
+   * kayınca düzen keyfi görünür. Tam genişlik isteyen tek kart tazelik listesi,
+   * o da 12.
+   *
+   * Kırılım `md`de değil `lg`/`xl`de: sidebar 284px yiyor, 1029px'lik pencerede
+   * 6 kolonluk kart 330px'e düşüyor ve hesap adları "Ga…" diye kırpılıyordu.
+   * Yoğun liste kartları xl'e, grafikler lg'ye kadar tam genişlikte kalıyor.
+   */
+  const kartlar: Record<OzetWidgetId, ReactNode> = {
+    /* Net Servet — hero, kaydırmasız bölge */
+    "net-servet":
+      gorunenHesaplar.length === 0 ? (
+        <BosKart
+          id="net-servet"
+          className="md:col-span-12 lg:col-span-6"
+          /* Ekranın TEK dolgulu butonu burada: hesap eklemek her boşluğun
+             çözümü, sekiz kartta sekiz birincil buton olması gerekmiyor. */
+          eylem={
+            <Buton boy="lg" onClick={() => ac("cuzdan")}>
+              <Ikon ad="plus" />
+              İlk hesabını ekle
+            </Buton>
+          }
+        />
+      ) : gercekHesaplar.length > 0 ? (
+        /*
+         * 🔴 GERÇEK HESAP VARKEN `NetServetKart` KULLANILMIYOR. O kart dört
+         * periyotluk eğrisini `lib/net-servet-serisi.ts`teki sentetik seriden
+         * çiziyor ve rakamı `ornek-veri.ts › netServet`ten alıyor. Gerçek
+         * hesapların üstüne konsaydı kullanıcı kendi 87.420 ₺'si yerine
+         * kimseye ait olmayan bir milyonluk eğri görürdü.
+         *
+         * Onun yerine sorulmamış hiçbir şeyi uydurmayan bir kart: gerçek
+         * toplam, gerçek delta, eğri yok. Eğri en az iki snapshot ister; yeni
+         * açılan hesapta tek nokta var. İkincisi mutabakatla gelince
+         * `net-servet-serisi.ts` gerçek veriye bağlanacak (Faz 2).
+         */
+        <Kart className="flex flex-col md:col-span-12 lg:col-span-6">
+          <Metrik
+            etiket="Net servet"
+            deger={topla(...netDegereGirenler.map((h) => h.bakiye))}
+            fark={topla(...netDegereGirenler.map((h) => h.fark))}
+          />
 
-        Kırılım `md`de değil `lg`/`xl`de: sidebar 284px yiyor, 1029px'lik
-        pencerede 6 kolonluk kart 330px'e düşüyor ve hesap adları "Ga…" diye
-        kırpılıyordu. Yoğun liste kartları xl'e, grafikler lg'ye kadar tam
-        genişlikte kalıyor.
-      */}
-      <NetServetKart className="md:col-span-12 lg:col-span-6" />
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
+            <Ikon ad="clock" boy={12} />
+            {netDegereGirenler.length} hesap · son güncelleme {tarih(sonGuncelleme)}
+          </p>
 
-      {/*
-        ── Piyasa ──
-        Hero'nun hemen yanında, ilk satırda: A3 (günlük kontrol) kaydırmadan
-        görünmeyi şart koşuyor ve kuru/gram altını her gün açan kullanıcı için
-        bu kart tam olarak o akışın yemi. Aşağı alınsaydı günlük bakış her
-        seferinde fazladan bir kaydırma isterdi.
+          <p className="mt-3 text-footnote text-[var(--label-2)]">
+            Geçmiş eğri için hesap başına en az iki bakiye kaydı gerekiyor. İkincisini bir hesabın
+            satırından "Bakiye güncelle" ile yazabilirsin.
+          </p>
+        </Kart>
+      ) : (
+        <NetServetKart className="md:col-span-12 lg:col-span-6" />
+      ),
 
-        Satır böylece "benim durumum | piyasanın durumu" diye okunuyor.
-      */}
-      <PiyasaKart baslangic={piyasa} className="md:col-span-12 lg:col-span-6" />
+    /*
+     * Piyasa — varsayılan sırada hero'nun hemen yanında: A3 (günlük kontrol)
+     * kaydırmadan görünmeyi şart koşuyor ve kuru/gram altını her gün açan
+     * kullanıcı için bu kart tam olarak o akışın yemi. Satır böylece "benim
+     * durumum | piyasanın durumu" diye okunuyor.
+     */
+    piyasa: <PiyasaKart baslangic={piyasa} className="md:col-span-12 lg:col-span-6" />,
 
-      {/* ── 3 · Varlık Dağılımı ── */}
-      <GrafikKart
-        baslik="Varlık dağılımı"
-        className="md:col-span-12 lg:col-span-6"
-        fiyatTarihi="2026-08-07"
-      >
-        <Donut dilimler={varlikDagilimi} merkezEtiket="Toplam" />
-      </GrafikKart>
+    "varlik-dagilimi":
+      gorunenDagilim.length === 0 ? (
+        <BosKart id="varlik-dagilimi" className="md:col-span-12 lg:col-span-6" />
+      ) : (
+        <GrafikKart
+          baslik="Varlık dağılımı"
+          className="md:col-span-12 lg:col-span-6"
+          fiyatTarihi="2026-08-07"
+        >
+          <Donut dilimler={gorunenDagilim} merkezEtiket="Toplam" />
+        </GrafikKart>
+      ),
 
-      {/* ── 2 · Kur/Enflasyon Ayrıştırması ── */}
-      <GrafikKart
-        baslik="Bu artış gerçek mi, kur mu?"
-        className="md:col-span-12 lg:col-span-6"
-        fiyatTarihi="2026-08-07"
-      >
-        <YiginBar veri={ayristirma} seriler={ayristirmaSerileri} />
-        <p className="mt-3 text-footnote text-[var(--label-2)]">
-          Ağustos'taki <span className="num font-[590]">122.450 ₺</span> artışın{" "}
-          <span className="num font-[590]">91.000 ₺</span>'si kur etkisi,{" "}
-          <span className="num font-[590]">31.450 ₺</span>'si gerçek birikim. Enflasyon aynı dönemde{" "}
-          <span className="num font-[590]">32.000 ₺</span> aşındırdı — sıfır çizgisinin altındaki
-          bant.
-        </p>
-      </GrafikKart>
+    ayristirma:
+      gorunenAyristirma.length === 0 ? (
+        <BosKart id="ayristirma" className="md:col-span-12 lg:col-span-6" />
+      ) : (
+        <GrafikKart
+          baslik="Bu artış gerçek mi, kur mu?"
+          className="md:col-span-12 lg:col-span-6"
+          fiyatTarihi="2026-08-07"
+        >
+          <YiginBar veri={gorunenAyristirma} seriler={ayristirmaSerileri} />
+          <p className="mt-3 text-footnote text-[var(--label-2)]">
+            Ağustos'taki <span className="num font-[590]">122.450 ₺</span> artışın{" "}
+            <span className="num font-[590]">91.000 ₺</span>'si kur etkisi,{" "}
+            <span className="num font-[590]">31.450 ₺</span>'si gerçek birikim. Enflasyon aynı
+            dönemde <span className="num font-[590]">32.000 ₺</span> aşındırdı — sıfır çizgisinin
+            altındaki bant.
+          </p>
+        </GrafikKart>
+      ),
 
-      {/* ── 5 · Reel Getiri ── */}
-      <GrafikKart
-        baslik="Reel getiri"
-        className="md:col-span-12 lg:col-span-6"
-        fiyatTarihi="2026-08-03"
-      >
-        <CiftCizgi veri={reelGetiri} />
-        <p className="mt-3 text-footnote text-[var(--label-2)]">
-          Nominal %43,5 · TÜFE ile düzeltilmiş <span className="num font-[590]">%11,6</span>.
-          Bileşik formül: (1+nominal)/(1+enflasyon) − 1.
-        </p>
-      </GrafikKart>
+    "reel-getiri":
+      gorunenReel.length === 0 ? (
+        <BosKart id="reel-getiri" className="md:col-span-12 lg:col-span-6" />
+      ) : (
+        <GrafikKart
+          baslik="Reel getiri"
+          className="md:col-span-12 lg:col-span-6"
+          fiyatTarihi="2026-08-03"
+        >
+          <CiftCizgi veri={gorunenReel} />
+          <p className="mt-3 text-footnote text-[var(--label-2)]">
+            Nominal %43,5 · TÜFE ile düzeltilmiş <span className="num font-[590]">%11,6</span>.
+            Bileşik formül: (1+nominal)/(1+enflasyon) − 1.
+          </p>
+        </GrafikKart>
+      ),
 
-      {/* ── 4 · Hesap Listesi ── */}
-      {/*
-        Liste kartları `self-start`: 5 satırlık Pozisyonlar'ı 8 satırlık
-        Hesaplar'a kadar uzatmak altında kocaman bir ölü alan bırakırdı, listeyi
-        dikeyde ortalamak da yanlış olurdu. Grafik kartları uzuyor (fazlalığı
-        gövdelerinde ortalıyorlar), listeler hug ediyor.
-      */}
-      <ListeGrup
-        baslik="Hesaplar"
-        // Pano kartı: başlık içeride kalıyor, yanındaki `GrafikKart` ile aynı hizada
-        baslikYeri="kartta"
-        dipnot="Rakam gerçekle uyuşmuyorsa mutabakat yap — hesabın satırına dokun."
-        className="self-start md:col-span-12 xl:col-span-6"
-      >
-        {hesaplar.map((h) => {
-          const hd = delta(h.fark);
-          return (
-            <ListeSatir
-              key={h.id}
-              href={`/hesap/${h.id}`}
-              sol={
-                <span
-                  aria-hidden
-                  className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[var(--fill-3)] text-[var(--label-2)]"
-                >
-                  <Ikon ad={HESAP_TIPI_IKONU[h.tip]} boy={16} />
-                </span>
-              }
-              sag={
-                <span className="flex items-center gap-3">
-                  <Sparkline noktalar={h.seri} className="hidden sm:block" />
-                  <span className="text-right">
-                    <span className="num block text-body font-[590] text-[var(--label)]">
-                      {tl(h.bakiye)}
-                    </span>
-                    <span
-                      className="num block text-caption-1"
-                      style={{ color: DELTA_RENK[hd.yon] }}
-                    >
-                      <span aria-hidden>{hd.ok}</span> {tlIsaretli(h.fark)}
-                      <span className="sr-only"> {hd.sr}</span>
+    /*
+     * Liste kartları `self-start`: 5 satırlık Pozisyonlar'ı 8 satırlık
+     * Hesaplar'a kadar uzatmak altında kocaman bir ölü alan bırakırdı, listeyi
+     * dikeyde ortalamak da yanlış olurdu. Grafik kartları uzuyor (fazlalığı
+     * gövdelerinde ortalıyorlar), listeler hug ediyor.
+     */
+    hesaplar:
+      gorunenHesaplar.length === 0 ? (
+        <BosKart
+          id="hesaplar"
+          className="self-start md:col-span-12 xl:col-span-6"
+          eylem={
+            <Buton gorunum="renkli" onClick={() => ac("cuzdan")}>
+              <Ikon ad="plus" />
+              Hesap ekle
+            </Buton>
+          }
+        />
+      ) : (
+        <ListeGrup
+          baslik="Hesaplar"
+          // Pano kartı: başlık içeride kalıyor, yanındaki `GrafikKart` ile aynı hizada
+          baslikYeri="kartta"
+          dipnot="Rakam gerçekle uyuşmuyorsa mutabakat yap — hesabın satırına dokun."
+          className="self-start md:col-span-12 xl:col-span-6"
+        >
+          {gorunenHesaplar.map((h) => {
+            const hd = delta(h.fark);
+            return (
+              <ListeSatir
+                key={h.id}
+                href={`/hesap/${h.id}`}
+                sol={
+                  <span
+                    aria-hidden
+                    className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[var(--fill-3)] text-[var(--label-2)]"
+                  >
+                    <Ikon ad={HESAP_TIPI_IKONU[h.tip]} boy={16} />
+                  </span>
+                }
+                sag={
+                  <span className="flex items-center gap-3">
+                    <Sparkline noktalar={h.seri} className="hidden sm:block" />
+                    <span className="text-right">
+                      <span className="num block text-body font-[590] text-[var(--label)]">
+                        {tl(h.bakiye)}
+                      </span>
+                      <span
+                        className="num block text-caption-1"
+                        style={{ color: DELTA_RENK[hd.yon] }}
+                      >
+                        <span aria-hidden>{hd.ok}</span> {tlIsaretli(h.fark)}
+                        <span className="sr-only"> {hd.sr}</span>
+                      </span>
                     </span>
                   </span>
+                }
+              >
+                <span className="block truncate text-body">{h.ad}</span>
+                <span className="block truncate text-footnote text-[var(--label-2)]">
+                  {h.kurum} · {tarih(h.sonSnapshot)}
                 </span>
-              }
-            >
-              <span className="block truncate text-body">{h.ad}</span>
-              <span className="block truncate text-footnote text-[var(--label-2)]">
-                {h.kurum} · {tarih(h.sonSnapshot)}
-              </span>
-            </ListeSatir>
-          );
-        })}
-      </ListeGrup>
+              </ListeSatir>
+            );
+          })}
+        </ListeGrup>
+      ),
 
-      {/* ── 6 · Portföy Pozisyonları ──
-          HIG: "If you simply need to provide data… consider offering the data
-          in a list or table" — pozisyonlar grafik değil tablo. */}
-      <ListeGrup
-        baslik="Pozisyonlar"
-        baslikYeri="kartta"
-        dipnot="Fiyatı çekilemeyen satır boş bırakılır — 1:1 veya sıfır varsayılmaz."
-        className="self-start md:col-span-12 xl:col-span-6"
-      >
-        {pozisyonlar.map((p) => {
-          const pd = p.kz === null ? null : delta(p.kz);
-          return (
-            <ListeSatir
-              key={p.sembol}
-              href={`/portfoy/${p.sembol}`}
-              sag={
-                <span className="text-right">
-                  {p.deger === null ? (
-                    <span className="num block text-body font-[590] text-[var(--label-3)]">—</span>
-                  ) : (
-                    <span className="num block text-body font-[590] text-[var(--label)]">
-                      {tl(p.deger)}
-                    </span>
-                  )}
-                  {pd && p.kzOran !== null ? (
-                    <span
-                      className="num block text-caption-1"
-                      style={{ color: DELTA_RENK[pd.yon] }}
-                    >
-                      <span aria-hidden>{pd.ok}</span> {yuzde(p.kzOran)}
-                      <span className="sr-only"> {pd.sr}</span>
-                    </span>
-                  ) : (
-                    <span className="block text-caption-1 text-[var(--label-3)]">fiyat yok</span>
-                  )}
-                </span>
-              }
-            >
-              {/*
+    /* HIG: "If you simply need to provide data… consider offering the data in a
+       list or table" — pozisyonlar grafik değil tablo. */
+    pozisyonlar:
+      gorunenPozisyonlar.length === 0 ? (
+        <BosKart
+          id="pozisyonlar"
+          className="self-start md:col-span-12 xl:col-span-6"
+          eylem={
+            <Buton gorunum="renkli" onClick={() => ac("yatirim")}>
+              <Ikon ad="plus" />
+              Yatırım ekle
+            </Buton>
+          }
+        />
+      ) : (
+        <ListeGrup
+          baslik="Pozisyonlar"
+          baslikYeri="kartta"
+          dipnot="Fiyatı çekilemeyen satır boş bırakılır — 1:1 veya sıfır varsayılmaz."
+          className="self-start md:col-span-12 xl:col-span-6"
+        >
+          {gorunenPozisyonlar.map((p) => {
+            const pd = p.kz === null ? null : delta(p.kz);
+            return (
+              <ListeSatir
+                key={p.sembol}
+                href={`/portfoy/${p.sembol}`}
+                sag={
+                  <span className="text-right">
+                    {p.deger === null ? (
+                      <span className="num block text-body font-[590] text-[var(--label-3)]">
+                        —
+                      </span>
+                    ) : (
+                      <span className="num block text-body font-[590] text-[var(--label)]">
+                        {tl(p.deger)}
+                      </span>
+                    )}
+                    {pd && p.kzOran !== null ? (
+                      <span
+                        className="num block text-caption-1"
+                        style={{ color: DELTA_RENK[pd.yon] }}
+                      >
+                        <span aria-hidden>{pd.ok}</span> {yuzde(p.kzOran)}
+                        <span className="sr-only"> {pd.sr}</span>
+                      </span>
+                    ) : (
+                      <span className="block text-caption-1 text-[var(--label-3)]">fiyat yok</span>
+                    )}
+                  </span>
+                }
+              >
+                {/*
                 Uzun açıklama satırda etiket olarak durunca üç satıra sarıp
                 düzeni bozuyordu. Bilgi ikon olarak duruyor, metin üzerine
                 gelince açılıyor; eksik veri uyarı ikonuyla ayrışıyor.
               */}
-              <span className="flex items-center gap-1.5">
-                <span className="num text-body font-[590]">{p.sembol}</span>
-                {p.not && <AracIpucu metin={p.not} ton={p.deger === null ? "hata" : "uyari"} />}
-              </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="num text-body font-[590]">{p.sembol}</span>
+                  {p.not && <AracIpucu metin={p.not} ton={p.deger === null ? "hata" : "uyari"} />}
+                </span>
+                <span className="block truncate text-footnote text-[var(--label-2)]">
+                  {p.adet.toLocaleString("tr-TR")} {p.birim} · ort. {tl(p.ortMaliyet)}
+                </span>
+              </ListeSatir>
+            );
+          })}
+        </ListeGrup>
+      ),
+
+    tazelik:
+      gorunenTazelik.length === 0 ? (
+        <BosKart id="tazelik" className="md:col-span-12" />
+      ) : (
+        <ListeGrup
+          baslik="Veri tazeliği"
+          baslikYeri="kartta"
+          dipnot="Bayat rakama güvenip yanlış karar vermemek için her varlık sınıfının fiyat tarihi ayrı tutulur."
+          className="md:col-span-12"
+        >
+          {gorunenTazelik.map((t) => (
+            <ListeSatir
+              key={t.sinif}
+              sag={<Rozet ton={ROZET_TONU[t.durum]}>{ROZET_METNI[t.durum]}</Rozet>}
+            >
+              <span className="block truncate text-body">{t.sinif}</span>
               <span className="block truncate text-footnote text-[var(--label-2)]">
-                {p.adet.toLocaleString("tr-TR")} {p.birim} · ort. {tl(p.ortMaliyet)}
+                {t.sonGuncelleme ? `${gorelizaman(t.sonGuncelleme)} · ` : ""}
+                {t.aciklama}
               </span>
             </ListeSatir>
-          );
-        })}
-      </ListeGrup>
+          ))}
+        </ListeGrup>
+      ),
+  };
 
-      {/* ── 7 · Veri Tazeliği ── */}
-      <ListeGrup
-        baslik="Veri tazeliği"
-        baslikYeri="kartta"
-        dipnot="Bayat rakama güvenip yanlış karar vermemek için her varlık sınıfının fiyat tarihi ayrı tutulur."
-        className="md:col-span-12"
-      >
-        {tazelik.map((t) => (
-          <ListeSatir
-            key={t.sinif}
-            sag={<Rozet ton={ROZET_TONU[t.durum]}>{ROZET_METNI[t.durum]}</Rozet>}
-          >
-            <span className="block truncate text-body">{t.sinif}</span>
-            <span className="block truncate text-footnote text-[var(--label-2)]">
-              {t.sonGuncelleme ? `${gorelizaman(t.sonGuncelleme)} · ` : ""}
-              {t.aciklama}
-            </span>
-          </ListeSatir>
-        ))}
-      </ListeGrup>
+  return (
+    <div className="flex flex-col gap-4 md:grid md:grid-cols-12 md:gap-6">
+      {/*
+        `Fragment` DOM düğümü üretmiyor: ızgara doğrudan kartların kendisini
+        çocuk olarak görüyor. Sarmalayıcı bir `div` konsaydı `col-span`
+        sınıfları bir seviye içeride kalır ve hepsi 1 kolonluk hücrelere
+        düşerdi.
+      */}
+      {sira.map((id) => (
+        <Fragment key={id}>{kartlar[id]}</Fragment>
+      ))}
     </div>
   );
 }

@@ -10,7 +10,15 @@ import { sinif } from "@/lib/sinif";
  */
 const BAR_DOLGU = 24;
 
-/** Bandın bar'dan taşan, arka plana eriyen kuyruğu. */
+/**
+ * Bandın içerik alt kenarından taşan, arka plana eriyen kuyruğu.
+ *
+ * 44 → 28 (kullanıcı kararı, 10 Ağu 2026: "geçişi kısaltarak yumuşat").
+ * Solmanın gerçekleştiği mesafe bu. Kısalttığımız hâlde geçiş sertleşmiyor:
+ * maske dört duraklı kaldığı için aynı ease-out eğrisi daha kısa mesafeye
+ * sığıyor, üstelik zemin %84 opak olduğu için geçiş boyunca kat edilen kontrast
+ * da az (bkz. globals.css › scroll-edge-ust).
+ */
 const BANT_KUYRUK = 28;
 
 /**
@@ -122,12 +130,27 @@ export function UstBar({
     <>
       <div
         aria-hidden
-        /* Kuyruk hem yüksekliğe hem maskeye giriyor: maske duraklarını bar'ın
-           altındaki bu paya bağlamak, bar iki satıra çıktığında opak bölgenin
-           başlığı örtmeye devam etmesini garanti ediyor (bkz. globals.css). */
+        /* Kuyruk hem yüksekliğe hem maskeye giriyor: maske duraklarını bu paya
+           bağlamak, bar iki satıra çıktığında opak bölgenin başlığı örtmeye
+           devam etmesini garanti ediyor (bkz. globals.css).
+
+           🔴 Yükseklik bar'ın TAMAMI değil, İÇERİK ALT KENARI + kuyruk.
+           `- BAR_DOLGU` ile bar'ın alt dolgusu bandın opak bölgesinden çıkıyor;
+           böylece `100% - kuyruk` durağı tam içeriğin bittiği yere düşüyor.
+           Kullanıcı kararı (10 Ağu 2026): band "Ekle" butonu ve avatarın
+           hizasında bitsin.
+
+           Ölçüldü, iki düzende de doğru yere denk geliyor:
+             tek satır → bar 92,  içerik altı 68  = buton/avatarın alt kenarı
+             iki satır → bar 130, içerik altı 106 = başlığın alt kenarı
+           Yani hizalama başlığı solma bölgesine düşürmüyor; solma her iki
+           durumda da bar'ın alt dolgusunda, yani boş payda başlıyor.
+
+           `Math.max` koruması: ölçüm gelmeden `barYuksekligi` 0 oluyor ve
+           çıkarma negatif yükseklik üretirdi. */
         style={
           {
-            height: barYuksekligi + BANT_KUYRUK,
+            height: Math.max(0, barYuksekligi - BAR_DOLGU) + BANT_KUYRUK,
             "--bant-kuyruk": `${BANT_KUYRUK}px`,
           } as CSSProperties
         }

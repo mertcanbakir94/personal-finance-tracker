@@ -6,6 +6,7 @@
     "Tam sette 5059 ikon var; bundle'a YALNIZCA burada listelenenler girer."
   ],
   "ikonlar": {
+    "angle-left": "fi-sr-angle-left",
     "angle-right": "fi-sr-angle-right",
     "arrow-trend-down": "fi-sr-arrow-trend-down",
     "arrow-trend-up": "fi-sr-arrow-trend-up",
@@ -27,6 +28,7 @@
     "eye": "fi-sr-eye",
     "eye-crossed": "fi-sr-eye-crossed",
     "gem": "fi-sr-gem",
+    "grip": "fi-sr-menu-burger",
     "home": "fi-sr-home",
     "info": "fi-sr-info",
     "list": "fi-sr-list",

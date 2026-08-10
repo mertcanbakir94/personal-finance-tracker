@@ -1,0 +1,199 @@
+/**
+ * Portföy zaman serileri — toplam değer eğrisi ve pozisyon fiyat geçmişi.
+ *
+ * Üreteç ortak katmanda (`zaman-serisi.ts`): hash'lenmiş dalgalanma, sabit
+ * bitiş, çivilenmiş çapalar. Burada yalnızca **portföye özgü çapalar** var.
+ *
+ * 🔴 Fiyat çapaları LOTLARDAN geliyor. Kullanıcının girdiği her alış/satış
+ * fiyatı o günün gerçekten gözlenmiş bir fiyatı; eğri onların içinden geçiyor.
+ * Bağımsız uydurulmuş bir seri, lot listesindeki "6 Kas 2025 · 3.440,00 ₺"
+ * satırıyla grafikteki aynı günün değerini çelişkiye düşürürdü.
+ *
+ * 🔴 İlk alıştan öncesi DÜZ uzatılır (carry-forward), aşağı doğru uydurulmaz.
+ * Elde olmayan bir dönemin fiyatını çizmek, kullanıcının hiç yaşamadığı bir
+ * geçmişi rapor etmek olur.
+ *
+ * 🔴 Fiyatı çekilemeyen pozisyonun serisi YOK — `null` döner (AGENTS §3).
+ * Çağıran bunu boş duruma çevirir, sıfırdan bir eğri çizmez.
+ */
+
+import {
+  type Pozisyon,
+  pozisyonBul,
+  sembolunLotlari,
+  toplamYatirimDegeri,
+  toplamYatirimFarki,
+} from "./portfoy-veri";
+import {
+  ayFmt,
+  type Capa,
+  capaliDeger,
+  gunAyFmt,
+  gunFarki,
+  gunPenceresi,
+  type PeriyotVerisi,
+  periyot,
+  sapma,
+} from "./zaman-serisi";
+
+export type PortfoyPeriyot = "aylik" | "altiAylik" | "yillik";
+
+/** Pencere uzunlukları, gün. */
+const PENCERE: Record<PortfoyPeriyot, number> = { aylik: 30, altiAylik: 182, yillik: 365 };
+
+export const PORTFOY_PERIYOTLARI = [
+  { deger: "aylik" as const, etiket: "1 Ay" },
+  { deger: "altiAylik" as const, etiket: "6 Ay" },
+  { deger: "yillik" as const, etiket: "1 Yıl" },
+];
+
+/**
+ * X ekseni etiketi.
+ *
+ * 🔴 Yalnızca YILLIK pencerede ay adı; 1 ay ve 6 ayda gün-ay ("5 Tem").
+ *
+ * 6 ay da başta ay adıyla etiketlenmişti ve eksen `Şub · Mar · Mar · Nis…` diye
+ * çıkıyordu (ölçüldü): 182 günlük pencerede tick adımı 26 güne oturuyor, 5 Mart
+ * ile 31 Mart aynı "Mar" etiketine düşüyor. Tekrar eden etiket okuyucuya iki
+ * ayrı noktanın aynı zamanda olduğunu söylüyor. 365 günde ise tersi geçerli:
+ * gün numarası eksende bilgi taşımadan yer kaplıyor.
+ */
+const etiketle = (p: PortfoyPeriyot) =>
+  p === "yillik" ? (d: Date) => ayFmt.format(d) : (d: Date) => gunAyFmt.format(d);
+
+const ACIKLAMA: Record<PortfoyPeriyot, string> = {
+  aylik: "Son 30 gün",
+  altiAylik: "Son 6 ay",
+  yillik: "Son 12 ay",
+};
+
+/**
+ * Yatırım varlıkları net servetten daha oynak: altın, döviz ve hisse aynı anda
+ * hareket ediyor, aralarında dengeleyici bir vadesiz bakiye yok.
+ */
+const PORTFOY_DALGA = 0.004;
+/** Tek bir enstrümanın günlük oynaklığı — sepetin belirgin biçimde üstünde. */
+const FIYAT_DALGA = 0.012;
+
+/**
+ * Toplam yatırım değeri çapaları.
+ *
+ * · gün 0  = `toplamYatirimDegeri` — grafiğin bittiği yer başlıktaki rakamla
+ *   birebir aynı olmak zorunda.
+ * · gün 30 = gün 0 − `toplamYatirimFarki` — hesapların 30 günlük değişim
+ *   toplamı, dolayısıyla "1 Ay" penceresinin farkı ona eşit çıkıyor.
+ *
+ * Gerisi yıllık ~%38 ile geriye üretiliyor: net servetin %43'ünün altında,
+ * çünkü o toplamın içinde maaşla büyüyen cüzdan bakiyesi de var; yatırım tarafı
+ * yalnızca değerlemeyle büyüyor.
+ */
+function portfoyCapalari(): Capa[] {
+  const bugun = Number(toplamYatirimDegeri);
+  const otuzGunOnce = Number(toplamYatirimDegeri - toplamYatirimFarki);
+  const liste: Capa[] = [
+    { gun: 0, deger: bugun },
+    { gun: 30, deger: otuzGunOnce },
+  ];
+
+  const aylikOran = 1.38 ** (1 / 12);
+  let deger = otuzGunOnce;
+
+  // 365 günlük pencereyi rahatça kapsasın diye 14 ay geriye
+  for (let ay = 2; ay <= 14; ay++) {
+    deger = (deger / aylikOran) * (1 + sapma(ay * 6151) * 0.014);
+    liste.push({ gun: ay * 30, deger });
+  }
+
+  return liste;
+}
+
+const PORTFOY_CAPALARI = portfoyCapalari();
+
+const portfoyDegeri = (gun: number): number => capaliDeger(PORTFOY_CAPALARI, gun, PORTFOY_DALGA);
+
+export const portfoyPeriyotlari: Record<PortfoyPeriyot, PeriyotVerisi> = {
+  aylik: periyot(gunPenceresi(PENCERE.aylik, portfoyDegeri, etiketle("aylik")), ACIKLAMA.aylik),
+  altiAylik: periyot(
+    gunPenceresi(PENCERE.altiAylik, portfoyDegeri, etiketle("altiAylik")),
+    ACIKLAMA.altiAylik,
+  ),
+  yillik: periyot(gunPenceresi(PENCERE.yillik, portfoyDegeri, etiketle("yillik")), ACIKLAMA.yillik),
+};
+
+/**
+ * Bir sembolün fiyat çapaları: bugün son kapanış, geçmişte her alış/satış günü.
+ *
+ * Temettü çapa DEĞİL — temettünün birim fiyatı yok, tahsil edilen bir tutar var.
+ * Aynı güne düşen iki işlem varsa sonuncusu kalıyor: çapa listesi gün'e göre
+ * tekil ve artan olmak zorunda, yoksa aradaki geçişte sıfıra bölünür.
+ */
+function fiyatCapalari(pozisyon: Pozisyon): Capa[] | null {
+  if (pozisyon.sonFiyat === null) return null;
+
+  const gunler = new Map<number, number>([[0, Number(pozisyon.sonFiyat)]]);
+
+  for (const lot of sembolunLotlari(pozisyon.sembol)) {
+    if (lot.islem === "temettu" || lot.birimFiyat === null) continue;
+    const gun = gunFarki(lot.tarih);
+    if (gun <= 0) continue;
+    gunler.set(gun, Number(lot.birimFiyat));
+  }
+
+  return [...gunler.entries()].sort((a, b) => a[0] - b[0]).map(([gun, deger]) => ({ gun, deger }));
+}
+
+/** Sembolden değişmez bir tohum — dalgalanma her enstrümanda farklı kıvrılsın. */
+const sembolTohumu = (sembol: string): number =>
+  [...sembol].reduce((t, harf) => Math.imul(t, 31) + harf.charCodeAt(0), 7);
+
+/** Pozisyonun birim fiyat serisi — kuruş. Fiyatı yoksa `null`. */
+export function fiyatPeriyodu(sembol: string, periyotAdi: PortfoyPeriyot): PeriyotVerisi | null {
+  const pozisyon = pozisyonBul(sembol);
+  if (!pozisyon) return null;
+
+  const capalar = fiyatCapalari(pozisyon);
+  // Tek çapa düz çizgi demek; grafik yerine boş durum göstermek daha dürüst.
+  if (!capalar || capalar.length < 2) return null;
+
+  const tohum = sembolTohumu(pozisyon.sembol);
+  const deger = (gun: number) => capaliDeger(capalar, gun, FIYAT_DALGA, tohum);
+
+  return periyot(
+    gunPenceresi(PENCERE[periyotAdi], deger, etiketle(periyotAdi)),
+    ACIKLAMA[periyotAdi],
+  );
+}
+
+/** Üç pencerenin tamamı; fiyatı olmayan pozisyonda `null`. */
+export function fiyatPeriyotlari(sembol: string): Record<PortfoyPeriyot, PeriyotVerisi> | null {
+  const aylik = fiyatPeriyodu(sembol, "aylik");
+  const altiAylik = fiyatPeriyodu(sembol, "altiAylik");
+  const yillik = fiyatPeriyodu(sembol, "yillik");
+  if (!aylik || !altiAylik || !yillik) return null;
+  return { aylik, altiAylik, yillik };
+}
+
+/** Sparkline kaç nokta çizsin. 13 ≈ ayda bir örnek; 64px'lik çizime sığıyor. */
+const SPARK_NOKTA = 13;
+
+/**
+ * Liste satırındaki mini trend — TL (kuruş değil): `Sparkline` ham sayı ölçüyor,
+ * birim önemsiz ama kuruş vermek gereksiz büyük sayılarla çalışmak olurdu.
+ *
+ * Fiyatı olmayan pozisyonda boş dizi döner; `Sparkline` 2 noktadan azında zaten
+ * hiçbir şey çizmiyor.
+ */
+export function fiyatSparkline(sembol: string): number[] {
+  const veri = fiyatPeriyodu(sembol, "yillik");
+  if (!veri) return [];
+
+  const adim = Math.max(1, Math.floor((veri.seri.length - 1) / (SPARK_NOKTA - 1)));
+  const noktalar: number[] = [];
+  for (let i = 0; i < veri.seri.length; i += adim) noktalar.push((veri.seri[i]?.deger ?? 0) / 100);
+
+  /* Son nokta ayrıca ekleniyor: adım seriyi tam bölmediğinde bugünün fiyatı —
+     kullanıcının en çok baktığı değer — çizimin dışında kalıyordu. */
+  const son = veri.seri[veri.seri.length - 1]?.deger;
+  if (son !== undefined) noktalar.push(son / 100);
+  return noktalar;
+}

@@ -26,12 +26,30 @@ export interface Sekme {
    * Beyaz glifle ≥4,5:1 verecek değerler seçildi (ham --green 2,22:1'de kalır).
    */
   tile: string;
+  /**
+   * Yalnızca **mobil tab bar**'da sekme olur; sidebar bu satırı basmaz.
+   *
+   * Masaüstünde sekme limiti yok ve Ayarlar gezinmenin devamı değil ayrı bir
+   * katman olduğu için sidebar onu kendi bölümünde tutuyor
+   * (`layout/sidebar.tsx › AYAR_SATIRI`). Aynı satırı sekme listesine de
+   * eklemek onu sidebar'da iki kez bastırırdı.
+   */
+  yalnizTabBar?: true;
 }
 
 /**
  * Sekmeler — HIG: 5 veya daha az, etiket zorunlu, tek kelime tercih edilir.
- * ⚠️ **Ayarlar burada YOK.** Hiçbir zaman sekme olmaz; mobilde NavBar sağ
- * üstteki profil ikonunda, masaüstünde sidebar'ın ayrı bölümünde durur.
+ *
+ * 🔴 **Ayarlar 10 Ağu 2026'da sekme oldu** (kullanıcı kararı). Önceki karar
+ * "Ayarlar hiçbir zaman sekme olmaz, mobilde NavBar'daki profil ikonunda"
+ * şeklindeydi (site-haritasi §0/3, §2.1, §10/4); gerekçesi sekme sayısını 4'te
+ * sabit tutmak ve HIG'in overflow ("More") sekmesi yasağıydı. Ayarlar **son
+ * slota** eklendiği için sekme sayısı V2'de tam 5'e çıkıyor — iOS tab bar'ının
+ * üst sınırı 5, yani overflow sekmesi gerekmiyor, yasak ihlal edilmiyor.
+ *
+ * Sıra pazarlık konusu değil: Ayarlar **en sonda**. Hem iOS yerleşimi bu, hem
+ * rezerve slot modeliyle tutarlı — İşlemler (V1) ve Bütçe (V2) kendi yerlerine
+ * oturunca Ayarlar sağda kalmaya devam eder.
  */
 export const SEKMELER: readonly Sekme[] = [
   { href: "/", etiket: "Özet", ikon: "home", gelir: 0, tile: "var(--blue-aksiyon)" },
@@ -44,9 +62,30 @@ export const SEKMELER: readonly Sekme[] = [
     tile: "var(--orange-metin)",
   },
   { href: "/butce", etiket: "Bütçe", ikon: "wallet", gelir: 2, tile: "var(--green-metin)" },
+  /*
+   * İkon ve tile sidebar'daki `AYAR_SATIRI` ile birebir aynı: aynı hedef iki
+   * yüzeyde farklı görünürse kullanıcı iki ayrı şey olduğunu sanır.
+   */
+  {
+    href: "/ayarlar",
+    etiket: "Ayarlar",
+    ikon: "settings",
+    gelir: 0,
+    tile: "#636366",
+    yalnizTabBar: true,
+  },
 ];
 
-export const gorunenSekmeler: readonly Sekme[] = SEKMELER.filter((s) => s.gelir <= SURUM);
+/**
+ * Sidebar listesi — `yalnizTabBar` satırları hariç.
+ * Ayarlar sidebar'da gezinmenin altındaki ayrı bölümde duruyor.
+ */
+export const gorunenSekmeler: readonly Sekme[] = SEKMELER.filter(
+  (s) => s.gelir <= SURUM && !s.yalnizTabBar,
+);
+
+/** Mobil tab bar listesi — Ayarlar dâhil, sonda. */
+export const gorunenTabSekmeleri: readonly Sekme[] = SEKMELER.filter((s) => s.gelir <= SURUM);
 
 /**
  * Aktif sekmenin indeksi — bulunamazsa −1.
@@ -121,6 +160,20 @@ export const AYAR_BOLUMLERI: ReadonlyArray<{
   {
     baslik: "Uygulama",
     satirlar: [
+      {
+        href: "/ayarlar/ozet",
+        etiket: "Özet düzeni",
+        aciklama: "Widget kartlarının sırası",
+        /*
+         * İkon ve tile, Özet sekmesinin kendi değerleriyle birebir aynı
+         * (`SEKMELER[0]`): Özet'i yapılandıran satırın Özet'in rengini taşıması,
+         * kullanıcının hangi ekranı düzenlediğini okumadan anlamasını sağlıyor.
+         * Ayarlar satırının sekmeyle aynı ikonu taşımasındaki gerekçenin aynısı.
+         */
+        ikon: "home",
+        tile: "var(--blue-aksiyon)",
+        gelir: 0,
+      },
       {
         href: "/ayarlar/veri",
         etiket: "Veri",

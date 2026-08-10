@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ikon } from "@/components/ikon";
-import { aktifSekmeIndeksi, gorunenSekmeler } from "@/config/navigasyon";
+import { aktifSekmeIndeksi, gorunenTabSekmeleri } from "@/config/navigasyon";
+import { sinif } from "@/lib/sinif";
 
 /*
  * Tasarımda ikon çerçevesi 28, içindeki glif 18 — yani çerçevenin %64'ü.
@@ -22,6 +23,26 @@ const IKON_KUTUSU = 28;
 const KAP_BOSLUK = 8;
 
 /**
+ * Sekme başına yatay nefes payı, sekme sayısına göre iki kademe.
+ *
+ * 🔴 SABİT `min-w-[76px]` TAŞMAYA YOL AÇIYOR. 375px'te kapsüle kalan alan
+ * ölçüldü: `375 − 2×25 (nav dolgusu) − 8 (boşluk) − 54 (aksiyon butonu)
+ * − 8 (kapsül p-1) = 255px`. Sekme başına düşen:
+ *
+ *   3 sekme → 85px   4 sekme → 63px   5 sekme → 51px
+ *
+ * 76px'lik zemin ızgaranın daralmasını engelliyor, yani 4 sekmede kapsül
+ * taşıyor. Bu taşma Ayarlar sekmesinden önce de vardı, yalnızca V2'de
+ * görünecekti; Ayarlar eklenince V1'e kayıyordu. Zemin 44'e (HIG dokunma
+ * hedefi) inince 5 sekme de sığıyor: en uzun etiket "İşlemler" 10px/590'da
+ * ~44px, 51px'lik sekmeye kırpılmadan giriyor.
+ *
+ * İki kademe var çünkü az sekmede geniş dolgu kapsüle nefes aldırıyor;
+ * kalabalıkta aynı dolgu etiketleri kırpar.
+ */
+const SEKME_OLCUSU = gorunenTabSekmeleri.length <= 3 ? "min-w-[76px] px-5" : "min-w-11 px-1.5";
+
+/**
  * iOS 26/27 tab bar — kenardan kenara bar DEĞİL, yüzen kapsül.
  * HIG: "Floats above content at bottom of screen. Liquid Glass material."
  *
@@ -29,13 +50,16 @@ const KAP_BOSLUK = 8;
  * node 233:170): kapsül 62 yüksek · sekme 54 · ikon 28 · etiket 10/12 (590) ·
  * kenar boşluğu 25 · kapsül–buton arası 8 · aksiyon butonu dolu daire.
  *
- * 🔴 Kapsül **içeriği kadar** geniştir, 4 sekmelik genişlik varsaymaz.
- * V0'da yalnızca 2 sekme görünür (Özet · Portföy); İşlemler V1'de, Bütçe V2'de
- * kendi rezerve yerine oturur. Gelmemiş sekme gizlenir, pasifleştirilmez —
- * HIG pasif sekmeyi yasaklıyor. Kapsül + ayrık buton birlikte ortalanır, böylece
- * sekme sayısı değiştiğinde denge korunur.
+ * 🔴 Kapsül **içeriği kadar** geniştir, sabit sekme sayısı varsaymaz.
+ * V0'da 3 sekme görünür (Özet · Portföy · Ayarlar); İşlemler V1'de, Bütçe V2'de
+ * kendi rezerve yerine oturur ve toplam 5 olur. Gelmemiş sekme gizlenir,
+ * pasifleştirilmez — HIG pasif sekmeyi yasaklıyor. Kapsül + ayrık buton birlikte
+ * ortalanır, böylece sekme sayısı değiştiğinde denge korunur.
  *
- * Ayarlar burada YOK — hiçbir zaman sekme olmaz, NavBar'daki profil ikonunda.
+ * Ayarlar 10 Ağu 2026'da sekme oldu (kullanıcı kararı); son slotta duruyor,
+ * gerekçe `config/navigasyon.ts › SEKMELER`. Liste `gorunenTabSekmeleri`'nden
+ * geliyor — sidebar'ın kullandığı `gorunenSekmeler` Ayarlar'ı içermez, çünkü
+ * masaüstünde o satır gezinmenin altındaki ayrı bölümde yaşıyor.
  *
  * Seçili sekme rengi tek başına taşımaz; arkasında %12 mavi bir kapsül var ve
  * bu kapsül sekmeler arasında KAYAR (translateX). Renk körlüğünde konum da
@@ -49,7 +73,10 @@ const KAP_BOSLUK = 8;
  */
 export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
   const yol = usePathname();
-  const aktifIndeks = aktifSekmeIndeksi(yol);
+  /* Liste açıkça geçiliyor: `aktifSekmeIndeksi`'nin varsayılanı sidebar
+     listesi (`gorunenSekmeler`) ve orada Ayarlar yok — varsayılana bırakılsa
+     /ayarlar'da hiçbir sekme aktif görünmezdi. */
+  const aktifIndeks = aktifSekmeIndeksi(yol, gorunenTabSekmeleri);
 
   return (
     /*
@@ -82,23 +109,26 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
               // inset-1: kapsülün iç boşluğuyla hizalı → seçim 54 yüksekliğinde
               className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-[var(--tab-secim)] transition-transform duration-[var(--sure-normal)] ease-ios"
               style={{
-                width: `calc((100% - ${KAP_BOSLUK}px) / ${gorunenSekmeler.length})`,
+                width: `calc((100% - ${KAP_BOSLUK}px) / ${gorunenTabSekmeleri.length})`,
                 transform: `translateX(${aktifIndeks * 100}%)`,
               }}
             />
           )}
 
-          {gorunenSekmeler.map(({ href, etiket, ikon }, i) => {
+          {gorunenTabSekmeleri.map(({ href, etiket, ikon }, i) => {
             const aktif = i === aktifIndeks;
             return (
               <Link
                 key={href}
                 href={href}
                 aria-current={aktif ? "page" : undefined}
-                // min-w: kapsül içeriğe göre daralırken sekme 44'ün altına
-                // inmesin (HIG dokunma hedefi). px-5 iki sekmede kapsüle nefes
-                // aldırır; dört sekmede grid zaten daraltır.
-                className="relative z-10 flex min-w-[76px] flex-col items-center justify-center gap-px rounded-full px-5 pb-[7px] pt-1.5 text-[10px] leading-[12px] font-[590] transition-colors duration-[var(--sure-hizli)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]"
+                className={sinif(
+                  "relative z-10 flex flex-col items-center justify-center gap-px rounded-full pb-[7px] pt-1.5 text-[10px] leading-[12px] font-[590]",
+                  "transition-colors duration-[var(--sure-hizli)]",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
+                  // Genişlik ve dolgu sekme sayısına bağlı — gerekçe SEKME_OLCUSU'nde
+                  SEKME_OLCUSU,
+                )}
                 style={{ color: aktif ? "var(--blue-metin-tint)" : "var(--label-2)" }}
               >
                 <span

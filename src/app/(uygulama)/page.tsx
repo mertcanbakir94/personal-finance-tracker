@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
 import { Sayfa } from "@/components/layout/sayfa";
+import { SIRA_COOKIE, siraCoz } from "@/config/ozet-widgetlari";
+import { hesaplariGetir } from "@/features/hesaplar/sorgular";
 import { piyasaVerisi } from "@/lib/piyasa/kaynaklar";
 import { type OzetDurum, OzetIcerik } from "./ozet-icerik";
 
@@ -21,17 +24,32 @@ export default async function OzetSayfasi({
   const gecerli: OzetDurum = durum === "bos" || durum === "yukleniyor" ? durum : "dolu";
 
   /*
+   * 🔴 Widget sırası SUNUCUDA okunuyor (`/ayarlar/ozet` çerezi). İstemcide
+   * okunsaydı ekran önce varsayılan sırayla çizilir, mount'tan sonra kartlar
+   * yer değiştirirdi — ekranın tamamını kapsayan bir layout kayması. Çerez
+   * bozuk ya da eksikse `siraCoz()` onu geçerli ve tam bir dizilime çeviriyor.
+   */
+  const kavanoz = await cookies();
+  const sira = siraCoz(kavanoz.get(SIRA_COOKIE)?.value);
+
+  /*
    * 🔴 Piyasa verisi SUNUCUDA çekiliyor (AGENTS §5). İstemcide `useEffect` ile
    * çekilseydi kart her açılışta önce boş iskelet, sonra içerik olarak
    * çizilir ve düzen zıplardı. `piyasaVerisi` kısmi başarısızlığı kendi
    * içinde karşıladığı için burada try/catch yok — kaynak düşse bile boş
    * satırlarla dolu bir pano dönüyor, sayfa asla hata vermiyor.
    */
-  const piyasa = await piyasaVerisi();
+  /*
+   * Hesaplar ve piyasa birbirinden bağımsız iki kaynak — sıralı beklemenin
+   * sebebi yok. `hesaplariGetir()` hata durumunda fırlatıyor (boş liste
+   * dönseydi "hesabım kayboldu" diye okunurdu); `piyasaVerisi()` ise kısmi
+   * başarısızlığı kendi içinde karşılıyor, o yüzden burada try/catch yok.
+   */
+  const [piyasa, hesapKayitlari] = await Promise.all([piyasaVerisi(), hesaplariGetir()]);
 
   return (
     <Sayfa baslik="Özet">
-      <OzetIcerik durum={gecerli} piyasa={piyasa} />
+      <OzetIcerik durum={gecerli} piyasa={piyasa} sira={sira} hesapKayitlari={hesapKayitlari} />
     </Sayfa>
   );
 }

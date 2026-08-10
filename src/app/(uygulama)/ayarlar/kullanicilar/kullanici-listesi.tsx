@@ -90,7 +90,10 @@ export function KullaniciListesi({ kullanicilar }: { kullanicilar: YonetilenKull
         </Buton>
       </div>
 
-      <KullaniciEkleSheet acik={ekleAcik} kapat={() => setEkleAcik(false)} />
+      {/* Kapanınca monteden çıkar (gerekçe `layout/aksiyon-sheet.tsx`). Burada
+          ek bir sebep var: sheet bir kez gösterilen üretilmiş şifreyi tutuyor,
+          kapandıktan sonra bellekte kalmamalı. */}
+      {ekleAcik && <KullaniciEkleSheet acik kapat={() => setEkleAcik(false)} />}
       <KullaniciDuzenleSheet kullanici={duzenlenen} kapat={() => setDuzenlenen(null)} />
     </div>
   );

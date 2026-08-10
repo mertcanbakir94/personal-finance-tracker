@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Ikon } from "@/components/ikon";
+import { useOrnekVeri } from "@/components/layout/kabuk";
 import { Sayfa } from "@/components/layout/sayfa";
+import { BosDurum } from "@/components/ui/bos-durum";
 import { Buton } from "@/components/ui/buton";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Rozet } from "@/components/ui/rozet";
@@ -33,7 +35,11 @@ export default function GuvenlikAyarlariSayfasi() {
   const uyusmuyor = tekrar.length > 0 && tekrar !== yeni;
   const gecerli = yeni.length >= EN_AZ_KARAKTER && tekrar === yeni;
 
-  const digerleri = oturumlar.filter((o) => !o.buCihaz);
+  /* 🔴 Örnek oturumlar yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`.
+     Bu küme BAŞKA BİRİNİN cihaz ve konum bilgisi; alt kullanıcıya göstermek
+     kapının en açık sızıntısıydı. */
+  const gorunenOturumlar = useOrnekVeri() ? oturumlar : [];
+  const digerleri = gorunenOturumlar.filter((o) => !o.buCihaz);
 
   return (
     <Sayfa baslik="Güvenlik" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
@@ -68,7 +74,14 @@ export default function GuvenlikAyarlariSayfasi() {
           baslik="Açık oturumlar"
           dipnot="Tanımadığın bir cihaz görüyorsan önce onu kapat, sonra şifreni değiştir. Konum IP'den tahmin edilir — seyahatte ya da farklı bir bağlantıda beklenenden başka bir şehir görünebilir."
         >
-          {oturumlar.map((oturum) => (
+          {gorunenOturumlar.length === 0 && (
+            <BosDurum
+              ikon={<Ikon ad="shield-check" boy={40} />}
+              baslik="Kayıtlı oturum yok"
+              aciklama="Bu bölüm hesabında açık olan cihazları listeler. Şifreni değiştirdiğinde diğer cihazlardaki oturumlar kapanır."
+            />
+          )}
+          {gorunenOturumlar.map((oturum) => (
             <ListeSatir
               key={oturum.id}
               chevronlu={false}

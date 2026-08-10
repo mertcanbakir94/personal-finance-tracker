@@ -39,9 +39,11 @@ interface SidebarProps {
  * Sidebar'da sekme limiti yok ama liste yine `navigasyon.ts`'ten gelir —
  * mobil ve masaüstü aynı kaynaktan beslenmezse ikisi kaçınılmaz olarak ayrışır.
  *
- * ⚠️ Ayarlar bu listede DEĞİL: hiçbir zaman sekme olmadığı için tab bar'dan
- * çıkarıldı, burada da gezinmenin altında kendi bölümünde duruyor
- * (site-haritasi §2.2). Kullanıcılar satırı yalnızca yöneticide görünür.
+ * ⚠️ Ayarlar `gorunenSekmeler`de DEĞİL. Mobil tab bar'da 10 Ağu 2026'dan beri
+ * bir sekme (`navigasyon.ts › SEKMELER`, `yalnizTabBar` bayrağı) ama masaüstünde
+ * gezinmenin devamı değil ayrı bir katman: burada aşağıdaki kendi bölümünde
+ * duruyor (site-haritasi §2.2). İki listeyi ayıran şey o bayrak; tek kaynak yine
+ * `navigasyon.ts`. Kullanıcılar satırı yalnızca yöneticide görünür.
  */
 const AYAR_SATIRI: { href: string; etiket: string; ikon: IkonAdi; tile: string } = {
   href: "/ayarlar",

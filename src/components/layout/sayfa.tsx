@@ -9,12 +9,19 @@ import { Avatar } from "@/components/ui/avatar";
 import { Buton } from "@/components/ui/buton";
 
 /**
- * 🔴 Ayarlar hiçbir zaman sekme olmaz — mobilde NavBar'ın sağ üstündeki profil
- * ikonundan açılır (site-haritasi §2.1). Baş harf rozeti, avatar fotoğrafı
- * yok: e-posta hiç toplanmadığı için gravatar benzeri bir kaynak da yok.
+ * Kimlik rozeti — oturumdaki kullanıcıyı gösterir, dokununca Ayarlar'a gider.
+ * Baş harf rozeti; avatar fotoğrafı yok, e-posta hiç toplanmadığı için
+ * gravatar benzeri bir kaynak da yok.
  *
  * Masaüstünde gizli: orada aynı bilgi sidebar'ın üstündeki profil satırında
  * zaten duruyor, ikisi birden gösterilirse iki farklı "profil" varmış gibi olur.
+ *
+ * ⚠️ 10 Ağu 2026'dan beri Ayarlar **mobil tab bar'da da bir sekme**
+ * (`config/navigasyon.ts › SEKMELER`). Yani mobilde /ayarlar'a iki giriş var:
+ * bu rozet ve sekme. Rozet duruyor çünkü işi yalnızca gezinme değil — mobilde
+ * sidebar olmadığından oturumdaki kullanıcının kim olduğunu gösteren tek yer
+ * burası. Salt gezinme olsaydı "bir eylemin tek kanonik yeri olur" kuralı
+ * gereği kaldırılırdı; kaldırma kararı kullanıcıya bırakıldı.
  */
 function ProfilButonu() {
   const kullanici = useKullanici();

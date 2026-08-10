@@ -29,17 +29,35 @@ alter type hesap_tipi rename value 'fiziksel_altin' to 'degerli_maden';
 -- ayrı yazılabilir bir alan olsaydı ikisi er ya da geç birbirinden ayrışır ve
 -- "kredi kartı ama yatırım grubunda" gibi imkânsız satırlar üretilirdi.
 -- Türetilmiş olması bu durumu şemada imkânsız kılıyor.
+--
+-- ⛔ HER DAL AYRI AYRI CAST EDİLİYOR, sondaki `end::hesap_grubu` DEĞİL.
+--
+-- İlk yazım `case … end::hesap_grubu` şeklindeydi ve Postgres reddediyordu:
+--   ERROR: 42P17: generation expression is not immutable
+--
+-- Sebep: tırnaklı literaller `unknown` tipinde, CASE'in sonuç tipi `text`e
+-- düşüyor ve sondaki cast çalışma anında `text → enum` dönüşümü yapıyor. O
+-- dönüşüm `enum_in` üzerinden gidiyor, `enum_in` ise STABLE (enum'a sonradan
+-- değer eklenebildiği için) — generated kolon yalnızca IMMUTABLE ifade kabul
+-- ediyor.
+--
+-- Her dal tek tek cast edilince literal ayrıştırma anında sabite katlanıyor:
+-- ifade ağacında çalışma anı fonksiyon çağrısı kalmıyor, CASE'in sonuç tipi
+-- doğrudan `hesap_grubu` oluyor.
+--
+-- ⚠️ Bu migration bu hata yüzünden HİÇ UYGULANAMAMIŞTI (2026-08-11'de fark
+-- edildi: canlı şemada `grup` kolonu yok, enum hâlâ `fiziksel_altin` taşıyor).
 alter table hesaplar
   add column grup hesap_grubu
   generated always as (
     case tip
-      when 'vadesiz' then 'cuzdan'
-      when 'nakit' then 'cuzdan'
-      when 'kredi_karti' then 'gider'
-      when 'kmh' then 'gider'
-      when 'kredi' then 'gider'
-      else 'yatirim'
-    end::hesap_grubu
+      when 'vadesiz' then 'cuzdan'::hesap_grubu
+      when 'nakit' then 'cuzdan'::hesap_grubu
+      when 'kredi_karti' then 'gider'::hesap_grubu
+      when 'kmh' then 'gider'::hesap_grubu
+      when 'kredi' then 'gider'::hesap_grubu
+      else 'yatirim'::hesap_grubu
+    end
   ) stored;
 
 comment on column hesaplar.grup is

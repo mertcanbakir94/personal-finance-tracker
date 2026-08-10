@@ -100,53 +100,90 @@ export const GRUP_ADI: Record<HesapGrubu, string> = {
 export type IslemTipi = "gelir" | "gider";
 
 /**
- * "Ekle" modalının dört başlığı.
+ * "Ekle" listesinin beş satırı — **iki bölüm**.
+ * Tam gerekçe: `../../../03-urun/akislar/ekle-akislari.md` §1.1.
  *
- * Gelir ve gider **V0'a alındı** (kullanıcı kararı, 2026-08-08): ürün artık
- * yalnızca net servet fotoğrafı değil, akışı da kaydediyor. Sürüm kapısı
- * duruyor ama dördü de `0` — ileride bir kategori eklenirse (ör. "Bütçe")
- * kapı hazır.
+ * 🔴 Beş satır tek listede yarışmıyor. İkisi bir **hareket** kaydediyor (günlük
+ * ya da aylık tekrarlanan), üçü **kalıcı bir kayıt** açıyor (kurulumda bir kez,
+ * sonra nadiren). Sırasız tek listede kullanıcı her açılışta beş seçeneği baştan
+ * okuyordu; bölünmüş listede göz doğrudan ilgili bölüme gidiyor.
+ *
+ * `kredi_karti` bu turda eklendi: taksonomide tip, şemada `kredi_karti_detay`
+ * tablosu vardı ama kullanıcıya ulaşan bir yol yoktu — Gider'de "kartla ödedim"
+ * denemiyordu (kullanıcı kararı 2026-08-10).
  */
+export type EkleBolumu = "hareket" | "hesap";
+
+/**
+ * "Ekle" listesinin satır anahtarı. `HesapGrubu`dan bilerek ayrı:
+ * burada `gider` bir **işlem tipi** (harcama kaydı), kredi kartı ise kendi
+ * satırı — `gider` grubunun içinde gizlenmiş bir hesap tipi değil.
+ */
+export type EkleAnahtari = "gelir" | "gider" | "yatirim" | "cuzdan" | "kredi_karti";
+
 export interface EkleKategorisi {
-  anahtar: HesapGrubu | IslemTipi;
+  anahtar: EkleAnahtari;
   etiket: string;
   aciklama: string;
   ikon: IkonAdi;
   tile: string;
+  bolum: EkleBolumu;
   gelir: Surum;
 }
+
+export const EKLE_BOLUM_ADI: Record<EkleBolumu, string> = {
+  hareket: "Para hareketi",
+  hesap: "Varlık ve hesap",
+};
 
 export const EKLE_KATEGORILERI: readonly EkleKategorisi[] = [
   {
     anahtar: "gelir",
     etiket: "Gelir",
-    aciklama: "Maaş, kira, temettü — para girişi",
+    // 🔴 "temettü" bu satırdan çıkarıldı: temettü bir pozisyonun getirisi;
+    // gelir olarak da yazılsaydı aynı para iki kez sayılırdı.
+    aciklama: "Maaş, kira geliri, ek iş",
     ikon: "arrow-trend-up",
     tile: "var(--green-metin)",
+    bolum: "hareket",
     gelir: 0,
   },
   {
     anahtar: "gider",
     etiket: "Gider",
-    aciklama: "Harcama, kredi kartı, kredi",
-    ikon: "credit-card",
+    aciklama: "Nakit ya da kredi kartıyla harcama",
+    ikon: "arrow-trend-down",
     tile: "var(--red-metin)",
-    gelir: 0,
-  },
-  {
-    anahtar: "cuzdan",
-    etiket: "Cüzdan",
-    aciklama: "Boşta duran TL — vadesiz hesap, nakit",
-    ikon: "wallet",
-    tile: "var(--blue-aksiyon)",
+    bolum: "hareket",
     gelir: 0,
   },
   {
     anahtar: "yatirim",
     etiket: "Yatırım",
-    aciklama: "Değerli maden, döviz, hisse, fon, vadeli",
+    aciklama: "Döviz, altın, hisse, fon, vadeli mevduat",
     ikon: "chart-line-up",
     tile: "var(--indigo)",
+    bolum: "hesap",
+    gelir: 0,
+  },
+  {
+    anahtar: "cuzdan",
+    etiket: "Cüzdan",
+    // ₺ işareti bilerek burada: kullanıcı satıra dokunmadan dövizi nereye
+    // gireceğini öğreniyor.
+    aciklama: "Boşta duran ₺ — vadesiz hesap, nakit",
+    ikon: "wallet",
+    tile: "var(--blue-aksiyon)",
+    bolum: "hesap",
+    gelir: 0,
+  },
+  {
+    anahtar: "kredi_karti",
+    etiket: "Kredi kartı",
+    aciklama: "Banka, limit, kesim günü",
+    ikon: "credit-card",
+    tile: "var(--orange)",
+    bolum: "hesap",
     gelir: 0,
   },
 ];

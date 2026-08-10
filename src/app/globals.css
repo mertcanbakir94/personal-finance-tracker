@@ -115,18 +115,41 @@
      %94: sızıntı kesiliyor, şerit bir uçtan bir uca aynı tonda okunuyor.
      Cam hâlâ çalışıyor — maske aşağı doğru saydamlaştığı için içerik banda
      eriyerek giriyor, ama renk taşımıyor. */
-  background: color-mix(in srgb, var(--bg-grouped) 94%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
-  backdrop-filter: blur(20px) saturate(130%);
+  /* ⬇️ %94 → %84 (kullanıcı kararı, 10 Ağu 2026): bant fazla örtücüydü,
+     altındaki içerik "eriyor" değil "kesiliyor" gibi duruyordu.
+
+     🔴 Opaklığı düşürmenin bedeli yukarıdaki notta yazılı: %88'de grafiklerin
+     doygun renkleri banda sızıp parlak lekeler bırakıyordu. %84 o eşiğin
+     ALTINDA, yani sızıntı riski geri geliyor — bu yüzden opaklık tek başına
+     düşürülmedi, iki telafiyle birlikte düşürüldü:
+
+       blur     20 → 28px  : daha geniş çekirdek doygun rengi lekeye dönüşemeyecek
+                             kadar dağıtıyor. Camın kendisi güçleniyor, zayıflamıyor.
+       saturate 130 → 112% : kroma yükselten bileşen kısıldı. %112 hâlâ camın
+                             "altındaki rengi canlandırma" imzasını taşıyor
+                             (Apple'ın işareti) ama lekeyi beslemiyor.
+
+     Üçü birlikte çalışıyor: bant bir uçtan bir uca aynı tonda kalıyor, altındaki
+     kart kenarları artık daha erken seziliyor. Liquid glass üç bileşeniyle
+     ayakta: yarı saydam zemin + blur + saturate. */
+  background: color-mix(in srgb, var(--bg-grouped) 84%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(112%);
+  backdrop-filter: blur(28px) saturate(112%);
 
   /* Kaydırma boyunca her karede yeniden boyanan bir backdrop katmanı —
      tarayıcıya kendi katmanında tutmasını söylemek repaint'i ucuzlatıyor. */
   will-change: opacity;
   contain: paint;
 
-  /* Üç duraklı maske: düz iki duraklı gradyan lineer düşüyor ve gözde bir
-     "kenar" bırakıyordu. Ortadaki 0,55'lik durak eğriyi ease-out'a yaklaştırıp
-     geçişi yumuşatıyor.
+  /* Dört duraklı maske: düz iki duraklı gradyan lineer düşüyor ve gözde bir
+     "kenar" bırakıyordu. Ara duraklar eğriyi ease-out'a yaklaştırıp geçişi
+     yumuşatıyor.
+
+     ⬇️ Kuyruk 44 → 28px (kullanıcı kararı, 10 Ağu 2026: "geçişi kısaltarak
+     yumuşat"). Solma mesafesi kısaldı ama dört durak korundu: aynı eğri daha
+     kısa mesafeye sığdığı için birim uzunlukta daha yumuşak, üstelik zeminin
+     opaklığı %84 olduğundan geçiş boyunca kat edilen kontrast da az. Alfa
+     dizisi 1 → 0,70 → 0,28 → 0 ile üst uçtan biraz daha erken açılıyor.
 
      🔴 Duraklar YÜZDE DEĞİL, kuyruğa bağlı. Yüzdeyken (`38%`) opak bölge bar'ın
      boyuyla birlikte oynuyordu: bar 92px'ken opaklık 46px'e kadar sürüyordu,
@@ -134,9 +157,18 @@
      (72-106px) solma bölgesine düştü — altındaki liste satırı başlığın
      arkasından okunur hâle geldi (ölçüldü).
 
-     Kuyruğa bağlanınca opak bölge her zaman bar'ın TAMAMINI örtüyor, solma da
-     her zaman bar'ın altındaki kuyrukta oluyor; bar ne kadar uzarsa uzasın
-     davranış aynı. Eğrinin şekli korundu: solmanın %45'inde 0,55.
+     🔴 Opak bölge artık bar'ın TAMAMINI değil, bar'ın İÇERİK ALT KENARINI
+     örtüyor: `bant yüksekliği = bar - BAR_DOLGU + kuyruk`, dolayısıyla
+     `100% - kuyruk` durağı tam içerik alt kenarına düşüyor (ust-bar.tsx).
+     Kullanıcı kararı: bandın "Ekle" butonu ve avatarın hizasında bitmesi.
+
+     Bu, başlığı solma bölgesine DÜŞÜRMÜYOR — ölçüldü:
+       tek satır  → bar 92,  içerik altı 68  = buton/avatarın alt kenarı
+       iki satır  → bar 130, içerik altı 106 = başlığın alt kenarı
+     Yani aynı formül tek satırda butona, iki satırda başlığa hizalanıyor;
+     solma her iki durumda da bar'ın ALT DOLGUSUNDA başlıyor, içeriğin üstünde
+     değil. Alt dolguda çizilen bir şey olmadığı için orada saydamlaşmak
+     bedelsiz.
 
      `--bant-kuyruk`ı bileşen inline yazıyor (ust-bar.tsx, `BANT_KUYRUK`);
      buradaki değer CSS tek başına okunduğunda da anlamlı kalsın diye. */
@@ -144,13 +176,15 @@
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 calc(100% - var(--bant-kuyruk)),
-    rgb(0 0 0 / 0.55) calc(100% - var(--bant-kuyruk) * 0.45),
+    rgb(0 0 0 / 0.7) calc(100% - var(--bant-kuyruk) * 0.64),
+    rgb(0 0 0 / 0.28) calc(100% - var(--bant-kuyruk) * 0.28),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     #000 calc(100% - var(--bant-kuyruk)),
-    rgb(0 0 0 / 0.55) calc(100% - var(--bant-kuyruk) * 0.45),
+    rgb(0 0 0 / 0.7) calc(100% - var(--bant-kuyruk) * 0.64),
+    rgb(0 0 0 / 0.28) calc(100% - var(--bant-kuyruk) * 0.28),
     transparent 100%
   );
 }
@@ -189,6 +223,29 @@
 
 @utility sheet-giris {
   animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
+}
+
+/* Kademeli wizard adımı — bir önceki adım cevaplanınca aşağıda beliren kart.
+   Hareket süs değil, nedensellik anlatıyor: "az önceki seçimin BUNU açtı".
+   Animasyonsuz hâlde adım sheet'in içinde birdenbire belirdiği için kullanıcı
+   yeni bir şey çıktığını fark etmiyor, eski adıma bakmaya devam ediyordu.
+
+   Yalnızca `opacity` + `transform`: ikisi de compositor'da çalışır. Adımın
+   açılması zaten sheet yüksekliğini değiştiriyor; layout'a ikinci bir yük
+   binmemeli. prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
+@keyframes adim-belir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility adim-giris {
+  animation: adim-belir var(--sure-normal) var(--ease-ios);
 }
 
 /* ── Tema anahtarı ──

@@ -183,7 +183,9 @@ export function ProfilKarti() {
         )}
       </div>
 
-      <AvatarSecici acik={seciciAcik} kapat={() => setSeciciAcik(false)} ad={gorunenAd} />
+      {/* Kapanınca monteden çıkar (gerekçe `layout/aksiyon-sheet.tsx`) — seçici
+          her açılışta kayıtlı avatarı yeniden okur. */}
+      {seciciAcik && <AvatarSecici acik kapat={() => setSeciciAcik(false)} ad={gorunenAd} />}
     </ListeGrup>
   );
 }

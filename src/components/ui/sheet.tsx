@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef } from "react";
 import { Ikon } from "@/components/ikon";
+import { kaydirmayiKilitle } from "@/lib/kaydirma-kilidi";
 import { sinif } from "@/lib/sinif";
 
 interface SheetProps {
@@ -48,6 +49,19 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
 
     if (acik && !dialog.open) dialog.showModal();
     else if (!acik && dialog.open) dialog.close();
+  }, [acik]);
+
+  /*
+   * Arka plan kaymasın (kullanıcı kararı 10 Ağu 2026).
+   *
+   * 🔴 `showModal()` bunu KENDİ BAŞINA yapmıyor: arka planı inert yapıyor, odağı
+   * tuzağa alıyor, ama kök kaydırma serbest kalıyor — ölçüldü, sheet açıkken
+   * `window.scrollY` 747'den 1047'ye gitti. Kilit `lib/kaydirma-kilidi.ts`'te ve
+   * sayaçlı; sheet'in içindeki takvim/menü katmanları da aynı sayaca giriyor.
+   */
+  useEffect(() => {
+    if (!acik) return;
+    return kaydirmayiKilitle();
   }, [acik]);
 
   useEffect(() => {

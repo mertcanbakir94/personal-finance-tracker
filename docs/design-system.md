@@ -720,6 +720,7 @@ Build in Figma in this order:
 | 13 | NavBar | large title / inline · scroll edge effect |
 | 14 | Sheet | half / full · grabber 58×4 · radius 28 |
 | 15 | EmptyState | icon + title + description + CTA |
+| 16 | **SortableList** | reorder handle + ▲▼ buttons · 60px rows · 4pt drag threshold |
 
 ### 10.1 Screens
 
@@ -807,6 +808,7 @@ Code identifiers and file names are Turkish by project convention (see
 | StatTile | `metrik.tsx` | §7.2 pattern, ▲/▼ + sr-only via `delta()` |
 | ProgressBar | `ilerleme.tsx` | warning ≥80%, overrun >100%, pace line |
 | EmptyState | `bos-durum.tsx` | calm tone |
+| **SortableList** | `siralanabilir-liste.tsx` | drag + ▲▼ + arrow keys. HIG *"Offer alternative ways to accomplish drag-and-drop actions"* and WCAG 2.2 SC 2.5.7 both require a non-drag path; keyboard alone does **not** satisfy 2.5.7. Pointer Events, no library (0 KB) |
 | Input (password) | `sifre-girdi.tsx` | show/hide toggle, shares `GIRDI_SINIF` with `girdi.tsx` |
 | **NavBar** | `../layout/ust-bar.tsx` | large title ↔ inline collapse, scroll edge effect |
 | **Sheet** | `sheet.tsx` | native `<dialog>`, grabber 58×4, radius 28 → desktop modal |

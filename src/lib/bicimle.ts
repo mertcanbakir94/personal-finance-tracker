@@ -139,6 +139,25 @@ export const tarih = (d: Date | string): string =>
 export const tarihUzun = (d: Date | string): string =>
   tarihUzunFmt.format(typeof d === "string" ? new Date(d) : d);
 
+/**
+ * Bugünün ISO tarihi, `YYYY-MM-DD`.
+ *
+ * Projedeki tek tarih biçimi bu: `TarihGirdi`/`lib/takvim.ts` bunu alıp veriyor,
+ * `yatirim-ekle-sheet › gecmisTarih` iki tarihi doğrudan metin olarak
+ * karşılaştırıyor (`islemTarihi < bugunIso()`) — sabit genişlikli olduğu için
+ * leksikografik sıra kronolojik sırayla aynı.
+ *
+ * `toISOString()` bilerek kullanılmıyor: o UTC'ye çeviriyor ve Türkiye saatiyle
+ * gece yarısından hemen sonra girilen bir kayda **bir önceki günün** tarihini
+ * yazıyor. Yerel bileşenlerden kurmak bu sınıf hatayı tamamen kapatıyor.
+ */
+export function bugunIso(): string {
+  const d = new Date();
+  const ay = `${d.getMonth() + 1}`.padStart(2, "0");
+  const gun = `${d.getDate()}`.padStart(2, "0");
+  return `${d.getFullYear()}-${ay}-${gun}`;
+}
+
 /** "3 gün önce" — veri tazeliği göstergesi için */
 export function gorelizaman(d: Date | string): string {
   const t = typeof d === "string" ? new Date(d) : d;

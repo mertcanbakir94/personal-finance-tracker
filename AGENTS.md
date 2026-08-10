@@ -100,6 +100,7 @@ Ne kutlama ne suçlama. Mikro-copy kuralları: `../03-urun/gereksinimler/feature
 |---|---|
 | **Rota açacaksan** — yol adı, koruma seviyesi, sayfa mı sheet mi, URL parametresi | `../03-urun/akislar/site-haritasi.md` |
 | Kullanıcı ne yapıyor, hangi sırayla, kaç saniyede | `../03-urun/akislar/kullanici-akislari.md` |
+| **"Ekle" akışları** — beş sheet'in adım adım kurgusu, kademeli wizard kuralları, mikro-copy | `../03-urun/akislar/ekle-akislari.md` |
 | Giriş, roller, RLS, admin paneli | `../03-urun/akislar/giris-ve-kullanici-yonetimi.md` |
 
 ⚠️ **Kafana göre rota açma.** Site haritasında olmayan bir yol gerekiyorsa önce
