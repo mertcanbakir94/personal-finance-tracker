@@ -77,7 +77,17 @@ function fiyat(kalem: TruncgilKalem | null): number | null {
  * kabul edip +03:00 ekliyoruz; olduğu gibi `new Date()`'e vermek sunucunun
  * saat dilimine göre yorumlanır ve Vercel'de (UTC) üç saat geriye kayardı.
  */
-async function truncgil(taze: boolean): Promise<{
+/**
+ * Kaynağın BİLİNÇLİ reddi — HTTP 4xx/5xx.
+ *
+ * Ağ katmanı hatasından ayrı tutuluyor çünkü ikisine verilecek cevap farklı:
+ * soket koptuysa yeniden denemek işe yarar, sunucu 429 döndüyse yalnızca yük
+ * bindirir.
+ */
+class KaynakReddi extends Error {}
+
+/** Tek deneme. Retry kararı `truncgil()`de. */
+async function truncgilIstek(taze: boolean): Promise<{
   kalem: (kod: string) => TruncgilKalem | null;
   zaman: string | null;
 }> {
@@ -86,7 +96,7 @@ async function truncgil(taze: boolean): Promise<{
     headers: { accept: "application/json" },
     ...(taze ? { cache: "no-store" as const } : { next: { revalidate: ONBELLEK_SN } }),
   });
-  if (!yanit.ok) throw new Error(`${TRUNCGIL_URL} → HTTP ${yanit.status}`);
+  if (!yanit.ok) throw new KaynakReddi(`${TRUNCGIL_URL} → HTTP ${yanit.status}`);
 
   const ham = (await yanit.json()) as Record<string, unknown>;
   const hamZaman = typeof ham.Update_Date === "string" ? ham.Update_Date : null;
@@ -98,6 +108,48 @@ async function truncgil(taze: boolean): Promise<{
     },
     zaman: gecerliZaman(hamZaman === null ? null : `${hamZaman.replace(" ", "T")}+03:00`),
   };
+}
+
+/**
+ * 🔴 ÖLÜ KEEP-ALIVE SOKETİNE KARŞI TEK RETRY.
+ *
+ * Bildirilen hata: *"canlı piyasa verilerinde … sıfırlanma durumu var … her
+ * seferinde yenile yapmak gerekiyor."* Kullanıcı bunu tema değişimiyle
+ * ilişkilendirmişti; tema tamamen istemcide yaşıyor (`lib/tema.ts` —
+ * localStorage + `data-tema`) ve sunucuya hiç dokunmuyor. Gerçek tetikleyici
+ * **bekleme süresi**: başka bir ekranda oyalanıp Özet'e dönmek.
+ *
+ * Sunucu logundan yakalandı:
+ *
+ *   TypeError: fetch failed
+ *     [cause] SocketError: other side closed  (UND_ERR_SOCKET)
+ *     remoteAddress: 185.149.103.198 · bytesWritten: 204 · bytesRead: 0
+ *
+ * Node'un `undici` istemcisi keep-alive bağlantı havuzu tutuyor. Truncgil boşta
+ * bekleyen soketi kapatıyor ama havuz bunu bilmiyor; sonraki istek ölü sokete
+ * yazılıyor (204 bayt gitti, 0 bayt geldi) ve bağlantı kopuyor. `curl` ile
+ * yeniden üretilemedi çünkü o her seferinde yeni bağlantı açıyor — kaynağın
+ * kendisi sağlıklı (ölçüldü: 8/8 başarılı, 30–40 ms).
+ *
+ * Ölçülen etki: önbellek soğukken ilk çağrı **0/6** kalemle dönüyordu, hemen
+ * ardındakiler **6/6**. Yani hata tam da ağa çıkılan anda oluyor; önbellek
+ * doluyken görünmüyor, 300 sn dolup yeniden çıkılınca geri geliyor.
+ *
+ * İkinci deneme havuzdan yeni bağlantı alıyor ve geçiyor. `KaynakReddi`
+ * TEKRARLANMIYOR: sunucu bilinçli reddettiyse (429, 5xx) hemen yeniden sormak
+ * yalnızca yük bindirir. İkinci deneme de düşerse hata yukarı gidiyor ve
+ * `piyasaVerisi` bugünkü davranışına — "fiyat yok" satırları — düşüyor.
+ */
+async function truncgil(taze: boolean): Promise<{
+  kalem: (kod: string) => TruncgilKalem | null;
+  zaman: string | null;
+}> {
+  try {
+    return await truncgilIstek(taze);
+  } catch (hata) {
+    if (hata instanceof KaynakReddi) throw hata;
+    return await truncgilIstek(taze);
+  }
 }
 
 /** Doğrudan okunan beş satırın tanımı. Sıra ekrandaki sıradır. */
