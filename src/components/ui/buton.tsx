@@ -30,11 +30,28 @@ const GORUNUM: Record<ButonGorunum, string> = {
 };
 
 /*
- * iOS boyları her genişlikte geçerli (HIG dokunma hedefi min 44 — `sm`
- * yalnızca ikincil, yoğun bağlamlar için). Masaüstünde ayrı bir yoğunluk yok.
+ * iOS boyları her genişlikte geçerli. Masaüstünde ayrı bir yoğunluk yok.
+ *
+ * 🔴 `sm` GÖRSELDE 32, DOKUNMA HEDEFİNDE 44. Eskiden düz `h-8`di ve HIG'in
+ * 44×44 eşiğini ihlal ediyordu; `docs/design-system.md` §710 ("Button ·
+ * sm/md/lg · min 44px") ve §756 ("Touch target | min 44×44") ile de
+ * çelişiyordu. Ölçüldü — `elementFromPoint` ile gerçek isabet testi, 320px:
+ * "Bakiye güncelle" 158×32, "Güncelle" 111×32, "Hesap ekle" 127×32; yatayda
+ * geçiyor, dikeyde kalıyordu.
+ *
+ * Çözüm görseli büyütmek DEĞİL: `sm` zaten yoğun bağlamlar için var, 44'e
+ * çıkarmak `md` ile arasındaki farkı silerdi. Bunun yerine `after` sözde
+ * öğesi hedefi dikeyde 6+6 px genişletiyor (32 → 44). Desen projede zaten
+ * var ve doğrulandı: `ui/arac-ipucu.tsx` görsel 24×24 kutuyu
+ * `after:-inset-2.5` ile 44'e çıkarıyor, dört yönde de isabet testinden
+ * geçiyor.
+ *
+ * Yalnızca DİKEY genişletme (`-inset-y-1.5`): `sm` butonlar yatayda zaten
+ * 44'ün üstünde ve yanlara taşmak komşu kontrolün tıklamasını çalardı. 6px'lik
+ * dikey taşma kart dolgusuna denk geliyor, altındaki liste satırına değmiyor.
  */
 const BOY: Record<ButonBoy, string> = {
-  sm: "h-8 rounded-ios-sm px-3 text-subhead",
+  sm: "relative h-8 rounded-ios-sm px-3 text-subhead after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
   md: "h-11 rounded-ios-md px-4 text-body",
   lg: "h-[50px] rounded-ios-md px-5 text-body",
 };

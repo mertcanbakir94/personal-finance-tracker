@@ -214,7 +214,14 @@ export function PozisyonIcerik({ sembol }: { sembol: string }) {
             </Buton>
           }
           dipnot="Ağırlıklı ortalama maliyet bu satırlardan hesaplanır: alış maliyeti ve adedi artırır, satış ikisini de oransal düşürür, temettü maliyete dokunmaz. FIFO değil — vergi hesabı yapılmıyor."
-          className="self-start md:col-span-12 lg:col-span-6"
+          /*
+           * 🔴 `self-start` YALNIZCA `lg`den itibaren — ızgara orada bölünüyor.
+           * Altında kap düz `flex-col`, çapraz eksen YATAY: `self-start` orada
+           * genişliği içeriğe bağlayıp kartı min-content'ine shrink-wrap
+           * ediyor, sayfa da yatay taşıyor. Özet ve `/hesap/[id]`de ölçüldü
+           * (320px'te 74 ve 87px); tam gerekçe `ozet-icerik.tsx`te.
+           */
+          className="md:col-span-12 lg:col-span-6 lg:self-start"
         >
           {lotlar.map((lot) => (
             <ListeSatir
@@ -245,7 +252,9 @@ export function PozisyonIcerik({ sembol }: { sembol: string }) {
           ))}
         </ListeGrup>
 
-        <div className="flex flex-col gap-6 self-start md:col-span-12 lg:col-span-6">
+        {/* `self-start` yine yalnızca `lg`den itibaren — gerekçe yukarıdaki
+            lot defteri kartında. */}
+        <div className="flex flex-col gap-6 md:col-span-12 lg:col-span-6 lg:self-start">
           {/* ── Kurumsal aksiyonlar — yalnızca mümkün olduğu sınıflarda ── */}
           {kurumsalVar && (
             <ListeGrup

@@ -422,6 +422,61 @@ body:has(.giris-zemin) {
   }
 }
 
+/* ── Kaydırma göstergesi — kendi yuvasında, yalnızca kaydırırken görünür ─────
+   Kullanıcı kararı 11 Ağu 2026: *"Scroll barı slot yap ve 2 saniye sonra
+   otomatik kaybolsun."* Eskiden sheet'in sağında sürekli duran uzun gri bir
+   çubuk vardı ve içeriğin bir parçası gibi okunuyordu.
+
+   🔴 `scrollbar-gutter: stable` = "slot". Yuva, içerik kaydırılabilir olmasa da
+   ayrılı kalıyor; olmasaydı içerik uzayıp çubuk belirdiği anda kartlar yana
+   zıplardı. ⚠️ Yuva YALNIZCA klasik çubuklu platformlarda yer kaplıyor
+   (Windows, macOS "Always"); overlay çubukta genişliği sıfır — ölçüldü, bu
+   makinede `offsetWidth − clientWidth = 0`. Bu yüzden `ui/sheet.tsx`in yatay
+   dolgusu simetrik 12px, yuvadan pay beklemiyor.
+
+   Görünürlüğü `data-kaydiriliyor` özniteliği sürüyor; `ui/sheet.tsx` kaydırma
+   olayında ekliyor, 2 sn sonra siliyor. Sönme `background-color` geçişiyle —
+   `::-webkit-scrollbar-thumb` opacity'yi animasyonlamıyor ama rengi ediyor. */
+.kaydirma-gostergesi {
+  scrollbar-gutter: stable;
+  /* Firefox: iki değer de zorunlu (thumb, track) */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color var(--sure-normal) ease;
+}
+
+.kaydirma-gostergesi[data-kaydiriliyor] {
+  scrollbar-color: var(--label-3) transparent;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar {
+  width: 6px;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color var(--sure-normal) ease;
+}
+
+.kaydirma-gostergesi[data-kaydiriliyor]::-webkit-scrollbar-thumb {
+  background: var(--label-3);
+}
+
+/* Gösterge KAYBOLMAYA devam ediyor, yalnızca sönerken yumuşamıyor: hareketi
+   kısıtlayan kullanıcı için doğru davranış ani görünüp kaybolmak, göstergeyi
+   kalıcı hâle getirmek değil. */
+@media (prefers-reduced-motion: reduce) {
+  .kaydirma-gostergesi,
+  .kaydirma-gostergesi::-webkit-scrollbar-thumb {
+    transition: none;
+  }
+}
+
 @utility sr-only {
   position: absolute;
   width: 1px;

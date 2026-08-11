@@ -40,8 +40,45 @@ interface SheetProps {
  * yüzen yüzey dili tab bar'da da, sidebar'da da, burada da aynı.
  * Masaüstünde ortalanmış modal.
  */
+/**
+ * Kaydırma göstergesi durduktan kaç ms sonra sönsün (kullanıcı kararı: 2 sn).
+ * iOS'un kendi davranışı da bu: gösterge kaydırırken var, bırakınca kayboluyor.
+ */
+const GOSTERGE_MS = 2000;
+
 export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const govdeRef = useRef<HTMLDivElement>(null);
+  const gostergeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /*
+   * 🔴 KAYDIRMA ÇUBUĞU YALNIZCA KAYDIRIRKEN GÖRÜNÜR (kullanıcı kararı 11 Ağu
+   * 2026: *"Scroll barı slot yap ve 2 saniye sonra otomatik kaybolsun."*).
+   * Eskiden sürekli duruyordu: sheet'in sağ kenarına yapışık uzun gri bir
+   * çubuk, içeriğin parçası gibi okunuyordu.
+   *
+   * Öznitelik CSS'i sürüyor (`globals.css › .kaydirma-gostergesi`), React
+   * state'i değil: her kaydırma karesinde render tetiklemek bu kadar sık olan
+   * bir olayda gereksiz iş. Sheet kapanınca unmount oluyor
+   * (`layout/aksiyon-sheet.tsx`), yine de zamanlayıcı cleanup'ta siliniyor —
+   * sönmeden kapanan bir sheet arkada boşa çalışan bir timeout bırakmasın.
+   */
+  const kaydirildi = () => {
+    const govde = govdeRef.current;
+    if (!govde) return;
+    govde.dataset.kaydiriliyor = "";
+    if (gostergeRef.current) clearTimeout(gostergeRef.current);
+    gostergeRef.current = setTimeout(() => {
+      delete govde.dataset.kaydiriliyor;
+    }, GOSTERGE_MS);
+  };
+
+  useEffect(
+    () => () => {
+      if (gostergeRef.current) clearTimeout(gostergeRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -114,7 +151,19 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
           <span className="h-1 w-[58px] rounded-full bg-[var(--fill-2)]" />
         </div>
 
-        <div className="flex min-h-11 items-center gap-2 px-3 py-2">
+        {/*
+          🔴 BAŞLIK SOLDAN 28px — satır İKONLARIYLA aynı hizada (kullanıcı
+          kararı 11 Ağu 2026: *"Ana ve altbaşlıkları ikonların hizasına getir
+          düzen için."*). Hesap: gövde `pl-3` (12) + liste satırının `px-4`ü
+          (16) = 28. Aynı sayı diğer sheet'lerde de tutuyor — `form/adim.tsx`
+          kartı `p-4` taşıyor, yani onun rozeti de 28'de başlıyor. Eskiden
+          başlık 12'de, bölüm başlıkları 16'da, ikonlar 28'deydi: üç ayrı sol
+          kenar.
+
+          Sağ dolgu 12'de KALDI (`pr-3`): Kapat butonu kartların sağ kenarıyla
+          hizalı duruyor, onu da 28'e itmek o hizayı bozardı.
+        */}
+        <div className="flex min-h-11 items-center gap-2 py-2 pl-7 pr-3">
           <h2 className="min-w-0 flex-1 truncate text-headline text-[var(--label-vib)]">
             {baslik}
           </h2>
@@ -122,15 +171,39 @@ export function Sheet({ acik, kapat, baslik, boy = "tam", children }: SheetProps
             type="button"
             onClick={kapat}
             aria-label="Kapat"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-guclu)] hover:text-[var(--label)]"
+            /* Görsel daire 32 ama dokunma hedefi `after` ile 44×44: sheet'i
+               kapatmanın tek görünür yolu bu buton ve 32×32 HIG eşiğinin
+               altındaydı (ölçüldü — `elementFromPoint` isabet testinde hem
+               dikey hem yatay başarısız). Desen `ui/arac-ipucu.tsx` ve
+               `ui/buton.tsx › BOY.sm` ile aynı. Burada dört yöne birden
+               genişletiliyor: butonun sağında ve altında başka kontrol yok,
+               solundaki başlık da tıklanabilir değil. */
+            className="relative grid size-8 shrink-0 place-items-center rounded-full bg-[var(--fill-3)] text-[var(--label-2)] transition-colors duration-[var(--sure-hizli)] after:absolute after:-inset-1.5 after:content-[''] hover:bg-[var(--hover-guclu)] hover:text-[var(--label)]"
           >
             <Ikon ad="cross" boy={14} />
           </button>
         </div>
       </div>
 
-      {/* İç kenar boşluğu 12px — kullanıcı kararı: sayfa marjı 24, modal 12 */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">{children}</div>
+      {/*
+        İç kenar boşluğu 12px — kullanıcı kararı: modal 12. Dolgu SİMETRİK.
+
+        ⚠️ Sağ dolguyu 6'ya indirip kalan 6'yı kaydırma yuvasından beklemek
+        DENENDİ ve yanlıştı: bu platformda çubuk **overlay** (ölçüldü —
+        `offsetWidth - clientWidth = 0`), yani yuva hiç yer kaplamıyor ve sağ
+        kenar 6px'e düşüyordu. `scrollbar-gutter: stable` yine duruyor
+        (`globals.css`) ama işi başka: klasik çubuklu platformlarda (Windows,
+        macOS "Always") içerik uzayıp çubuk belirdiğinde kartların yana
+        zıplamasını engelliyor. Orada içeriğin sağı 18'e düşüyor, ama o 6px'i
+        çubuğun kendisi dolduruyor.
+      */}
+      <div
+        ref={govdeRef}
+        onScroll={kaydirildi}
+        className="kaydirma-gostergesi min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3"
+      >
+        {children}
+      </div>
     </dialog>
   );
 }

@@ -53,8 +53,17 @@ export function SecimListesi<T extends string>({
        için legend `sr-only`.
 
        ⚠️ Düzen sınıfları fieldset'e değil iç `<div>`e veriliyor: Safari'de
-       fieldset flex/grid kabı olarak sorunlu (`ui/segmentli-kontrol.tsx:42`). */
-    <fieldset>
+       fieldset flex/grid kabı olarak sorunlu (`ui/segmentli-kontrol.tsx:42`).
+
+       🔴 `min-w-0` ŞART — `<fieldset>`in tarayıcı VARSAYILANI
+       `min-inline-size: min-content`, yani normal bir bloğun aksine içeriğinin
+       altına inmeyi reddediyor. Satırın min-content'i büyük: etiket `truncate`
+       (nowrap), sağdaki tutar `shrink-0`. Ölçüldü — 320px'te "Nakit ekle"
+       sheet'inde kap 238px iken fieldset 287px'te takılıyor ve sheet'in
+       `overflow-hidden`ı farkı SESSİZCE kırpıyordu: hesap adının sonu ve tutar
+       ekranın dışında kalıyordu. `min-w-0` ile fieldset kabına oturuyor,
+       kırpma işini `truncate` devralıyor. */
+    <fieldset className="min-w-0">
       <legend className="sr-only">{etiket}</legend>
       {/* Adım zaten bir kart; ikinci bir kart yüzeyi koymak katman hissini
           bozuyordu. Bu yüzden liste zemini `--fill-3`, `--bg-card` değil. */}
@@ -110,7 +119,10 @@ export function SecimListesi<T extends string>({
 /** Çip grubu — kısa etiketli, açıklamasız, 2–8 seçenek. */
 export function CipGrup<T extends string>({ secenekler, deger, degistir, etiket }: SecimProps<T>) {
   return (
-    <fieldset>
+    /* `min-w-0` gerekçesi `SecimListesi`teki ile aynı: fieldset varsayılan
+       olarak min-content'in altına inmiyor. Burada risk daha küçük (çipler
+       sarmalanıyor) ama uzun tek bir etiket aynı sessiz kırpmayı üretir. */
+    <fieldset className="min-w-0">
       <legend className="sr-only">{etiket}</legend>
       <div className="flex flex-wrap gap-2">
         {secenekler.map((s) => {

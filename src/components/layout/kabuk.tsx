@@ -126,11 +126,18 @@ export function Kabuk({ kullanici, hesapKayitlari, cikisYap, children }: KabukPr
             */}
             <main className="transition-[margin] duration-[var(--sure-normal)] ease-ios md:ml-[calc(var(--yan-genislik)+24px)]">
               {/*
-                Mobil yatay marj 24px (kullanıcı kararı). Masaüstünde içerik
-                sınırsız genişlemez: 1500px'lik ekranda kartlar geriliyor ve
-                içleri boşluğa dönüşüyordu — okuma genişliği 1180'de kapanıyor.
+                Mobil yatay marj **16px** (kullanıcı kararı 11 Ağu 2026: *"genel
+                margini 28px … 16px'e düşür"*; ölçtüğü 28 ölçekli bir
+                görüntüden, koddaki gerçek değer 24'tü). 24 dar ekranda fazla
+                yer yiyordu: 320px'te kart içi 232px'e düşüyor ve hesap adına
+                yalnızca 44px kalıyordu. 16'da her yandan 8px geri geliyor.
+
+                Masaüstünde `md:px-8` KORUNDU: talep mobil içindi ve geniş
+                ekranda kenar boşluğu okuma konforunun parçası. İçerik yine
+                sınırsız genişlemiyor — 1500px'lik ekranda kartlar geriliyor ve
+                içleri boşluğa dönüşüyordu, okuma genişliği 1180'de kapanıyor.
               */}
-              <div className="mx-auto max-w-3xl px-6 pb-32 md:max-w-[1180px] md:px-8 md:pb-12">
+              <div className="mx-auto max-w-3xl px-4 pb-32 md:max-w-[1180px] md:px-8 md:pb-12">
                 {children}
               </div>
             </main>

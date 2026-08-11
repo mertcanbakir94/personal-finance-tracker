@@ -22,20 +22,60 @@ const IKON_KUTUSU = 28;
  */
 const KAP_BOSLUK = 8;
 
+/*
+ * 🔴 NAV'IN KONUMU İLE ARKASINDAKİ GRADYAN AYNI SAYILARDAN TÜRÜYOR.
+ *
+ * Bildirilen hata (11 Ağu 2026): *"Aşağı almışsın ama arka planındaki
+ * bulanıklık eski boyutta kalmış. O yüzden 'güvenlik' yazan yer parlama yapmış
+ * ve bulanıklaşmaya başlamış, henüz nav barın altına gelmemişken."*
+ *
+ * Sebep bağın olmamasıydı: `scroll-edge` yüksekliği `h-28` (112px) diye SABİT
+ * yazılıydı. Alt boşluk 25 → 8'e inince kapsül 17px aşağı kaydı ama gradyan
+ * yerinde kaldı; kapsülün üstüne taşan pay 25'ten 42px'e çıktı ve bulanıklık
+ * içeriğin içine girdi.
+ *
+ * Artık ikisi de bu sabitlerden hesaplanıyor — nav bir daha taşınırsa gradyan
+ * kendiliğinden takip eder.
+ */
+
+/** Kapsülün altı ile sistem çubuğu arasındaki mesafe (kullanıcı kararı). */
+const ALT_BOSLUK = 8;
+
+/** Kapsül yüksekliği — Figma referansı (node 233:170). */
+const KAPSUL_YUKSEKLIGI = 62;
+
 /**
- * Sekme başına yatay nefes payı, sekme sayısına göre iki kademe.
+ * Gradyanın kapsülün ÜSTÜNE taştığı pay. İçerik kapsülün altına kayarken
+ * geçişin yumuşak olması için gerekli; sıfırlanırsa bulanıklık kapsülün
+ * kenarında sert bir çizgiyle biter. 25 orijinal tasarımın değeri: `h-28`
+ * (112) eksi o günkü kapsül üstü (25 + 62 = 87).
+ */
+const GRADYAN_PAYI = 25;
+
+/**
+ * Gradyanın toplam yüksekliği. `env()` terimi burada da şart: güvenli alan
+ * büyüyünce kapsül yukarı çıkıyor ve gradyanın onu yakalaması gerekiyor.
+ */
+const GRADYAN_YUKSEKLIGI = `calc(${ALT_BOSLUK + KAPSUL_YUKSEKLIGI + GRADYAN_PAYI}px + env(safe-area-inset-bottom))`;
+
+/**
+ * Sekme başına ALT SINIR — genişliği artık bu değil, `auto-cols-fr` belirliyor.
  *
- * 🔴 SABİT `min-w-[76px]` TAŞMAYA YOL AÇIYOR. 375px'te kapsüle kalan alan
- * ölçüldü: `375 − 2×25 (nav dolgusu) − 8 (boşluk) − 54 (aksiyon butonu)
- * − 8 (kapsül p-1) = 255px`. Sekme başına düşen:
+ * Kapsül 11 Ağu 2026'dan beri yatayda doluyor (`flex-1`), yani sütunlar
+ * kalan alanı eşit paylaşıyor. 375px'te kapsüle kalan:
+ * `375 − 2×24 (nav dolgusu) − 8 (boşluk) − 54 (aksiyon butonu) − 8 (p-1) = 257px`.
+ * Sekme başına düşen:
  *
- *   3 sekme → 85px   4 sekme → 63px   5 sekme → 51px
+ *   3 sekme → 85px   4 sekme → 64px   5 sekme → 51px
  *
- * 76px'lik zemin ızgaranın daralmasını engelliyor, yani 4 sekmede kapsül
- * taşıyor. Bu taşma Ayarlar sekmesinden önce de vardı, yalnızca V2'de
- * görünecekti; Ayarlar eklenince V1'e kayıyordu. Zemin 44'e (HIG dokunma
- * hedefi) inince 5 sekme de sığıyor: en uzun etiket "İşlemler" 10px/590'da
- * ~44px, 51px'lik sekmeye kırpılmadan giriyor.
+ * 🔴 `min-w-11` (44px) HIG dokunma hedefi zemini. Eskiden 4+ sekmede
+ * `min-w-[76px]` vardı ve kapsül taşıyordu; 44'e inince taşma bitti.
+ *
+ * ⚠️ Zemin, kapsül gerildikten sonra bile bağlayıcı: sütunların toplam min
+ * genişliği kapsülü aşarsa yine taşar. Bugün güvenli — 320px'te kapsüle 210px
+ * kalıyor, 4 sekme 4×44 + 8 = 184. Ama **320px + 5 sekme** (Bütçe V2'de
+ * gelince) 228px ister ve taşar; o tur geldiğinde ya zemin düşer ya etiketler
+ * kısalır. 375px ve üstünde 5 sekme sorunsuz.
  *
  * İki kademe var çünkü az sekmede geniş dolgu kapsüle nefes aldırıyor;
  * kalabalıkta aynı dolgu etiketleri kırpar.
@@ -48,13 +88,22 @@ const SEKME_OLCUSU = gorunenTabSekmeleri.length <= 3 ? "min-w-[76px] px-5" : "mi
  *
  * Ölçüler Figma referansından birinci el (dosya 9TShd3O9Ef9jnGJVOzSQY5,
  * node 233:170): kapsül 62 yüksek · sekme 54 · ikon 28 · etiket 10/12 (590) ·
- * kenar boşluğu 25 · kapsül–buton arası 8 · aksiyon butonu dolu daire.
+ * kapsül–buton arası 8 · aksiyon butonu dolu daire. Kenar boşluğu referansta
+ * 25'ti, 11 Ağu 2026'da **24**'e çekildi (kullanıcı kararı).
  *
- * 🔴 Kapsül **içeriği kadar** geniştir, sabit sekme sayısı varsaymaz.
- * V0'da 3 sekme görünür (Özet · Portföy · Ayarlar); İşlemler V1'de, Bütçe V2'de
- * kendi rezerve yerine oturur ve toplam 5 olur. Gelmemiş sekme gizlenir,
- * pasifleştirilmez — HIG pasif sekmeyi yasaklıyor. Kapsül + ayrık buton birlikte
- * ortalanır, böylece sekme sayısı değiştiğinde denge korunur.
+ * 🔴 KAPSÜL YATAYDA DOLAR — 11 Ağu 2026'da tersine çevrildi (kullanıcı kararı:
+ * *"Nav bar fazla sıkışık duruyor. Yatayda filled yap ve 24px margin bırak."*).
+ * Önceki kural "kapsül içeriği kadar geniştir, sabit sekme sayısı varsaymaz"dı
+ * ve grup ortalanıyordu; sonuç, 4 sekmede 47px'lik sıkışık sekmeler ve
+ * kenarlarda 58px ölü boşluktu (ölçüldü). Artık kapsül `flex-1` ile kalan
+ * genişliği alıyor, sütunlar `auto-cols-fr` ile eşit bölüşüyor: marj tam 24px,
+ * sekme ~64px.
+ *
+ * Sekme sayısından bağımsızlık KORUNDU, yalnızca yönü değişti: eskiden kapsül
+ * içeriğe göre daralıyordu, şimdi sütunlar kapsüle göre genişliyor. V0'da 4
+ * sekme görünür (Özet · Portföy · Cüzdan · Ayarlar); Bütçe V2'de kendi rezerve
+ * yerine oturup toplam 5 olur. Gelmemiş sekme gizlenir, pasifleştirilmez —
+ * HIG pasif sekmeyi yasaklıyor.
  *
  * Ayarlar 10 Ağu 2026'da sekme oldu (kullanıcı kararı); son slotta duruyor,
  * gerekçe `config/navigasyon.ts › SEKMELER`. Liste `gorunenTabSekmeleri`'nden
@@ -95,14 +144,57 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
      */
     <div className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[100dvh] md:hidden">
       {/* scroll edge effect — içerik kapsülün altına kayınca */}
-      <div className="scroll-edge pointer-events-none absolute inset-x-0 bottom-0 h-28" />
+      <div
+        className="scroll-edge pointer-events-none absolute inset-x-0 bottom-0"
+        style={{ height: GRADYAN_YUKSEKLIGI }}
+      />
 
       <nav
         aria-label="Ana gezinme"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 px-[25px]"
-        style={{ paddingBottom: "calc(25px + env(safe-area-inset-bottom))" }}
+        /*
+         * YATAY 24px (kullanıcı kararı 11 Ağu 2026: *"nav bar ınki … 24px'e
+         * düşür"*). Kapsül `flex-1` ile kalan alanı doldurduğu için bu değer
+         * + butonunun sağındaki görsel boşluğun TAMAMI (ölçüldü).
+         *
+         * 🔴 ALT BOŞLUK 8px — YATAYLA KASITLI OLARAK ASİMETRİK.
+         *
+         * Kullanıcı kararı: *"Nav bar ı biraz daha aşağı taşı. Çünkü Safari nin
+         * veya Chrome un toolbar ı oluyor orada. Sistem toolbar la 8px boşluk
+         * kalacak şekilde ayarla."* İki kenar aynı şeye komşu değil: yanlar
+         * ekranın kenarına bakıyor, alt ise **sistem çubuğuna**. 24px orada
+         * boşluk değil, tarayıcı toolbar'ının hemen üstünde bir yığılma
+         * üretiyordu.
+         *
+         * `env(safe-area-inset-bottom)` terimi duruyor ve iki hâli birden
+         * çözüyor: Safari'nin alt toolbar'ı AÇIKKEN inset 0 döner, yani
+         * toolbar'la aramızda tam 8px kalır; kullanıcı kaydırıp toolbar'ı
+         * toplayınca inset 34'e çıkar ve bu kez home indicator'dan 8px yukarıda
+         * dururuz. Sabit bir sayı yazsaydık iki durumdan biri mutlaka yanlış
+         * olurdu.
+         *
+         * ⚠️ Toolbar'ın kapladığı alan `env()`ten OKUNMUYOR — onu saran kabın
+         * `100dvh` yüksekliği izliyor (gerekçe aşağıdaki `div`de). İkisi
+         * birlikte çalışıyor: `dvh` görünen alanın nerede bittiğini, `env()`
+         * o alanın içindeki dokunulmaz şeridi söylüyor.
+         */
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 px-6"
+        style={{ paddingBottom: `calc(${ALT_BOSLUK}px + env(safe-area-inset-bottom))` }}
       >
-        <div className="glass-nav pointer-events-auto relative grid h-[62px] min-w-0 shrink auto-cols-fr grid-flow-col rounded-full p-1">
+        {/*
+          🔴 KAPSÜL YATAYDA DOLDURUR (`flex-1`) — içeriği kadar daralmaz.
+          Kullanıcı kararı 11 Ağu 2026: *"Nav bar fazla sıkışık duruyor.
+          Yatayda filled yap ve 24px margin bırak."*
+
+          Önceki davranış `shrink`ti: kapsül içeriği kadar kalıyor, grup
+          `justify-center` ile ortalanıyor ve kenarlarda ölü boşluk birikiyordu.
+          375px'te ölçüldü — kapsül 197px, sekme başına 47px, + butonunun
+          sağında 58px boşluk. `flex-1` ile kapsül 265px, sekme ~64px ve marj
+          tam olarak istenen 24px.
+
+          Seçim göstergesinin genişliği yüzdelik (`calc((100% − 8px) / n)`),
+          o yüzden bu değişiklikten etkilenmiyor.
+        */}
+        <div className="glass-nav pointer-events-auto relative grid h-[62px] min-w-0 flex-1 auto-cols-fr grid-flow-col rounded-full p-1">
           {aktifIndeks >= 0 && (
             <span
               aria-hidden

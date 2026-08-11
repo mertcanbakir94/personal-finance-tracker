@@ -106,7 +106,15 @@ export function HesapIcerik({ kayit }: { kayit: HesapKaydi }) {
             </Buton>
           }
           dipnot="Her güncelleme bakiyeyi EZMEZ, tarihli yeni bir satır yazar. Geçmiş net servet eğrisinin geriye doğru doğru kalmasının tek yolu bu."
-          className="self-start md:col-span-12 lg:col-span-6"
+          /*
+           * 🔴 `self-start` YALNIZCA `lg`den itibaren — ızgara orada ikiye
+           * bölünüyor. `lg` altında kap düz `flex-col`, yani çapraz eksen
+           * YATAY: `self-start` orada dikey germeyi değil GENİŞLİĞİ kapatıyor
+           * ve kart min-content'ine shrink-wrap ediyor. Ölçüldü: 320px'te
+           * sayfa 87px yatay taşıyordu. Tam gerekçe `ozet-icerik.tsx` ve
+           * `components/piyasa/piyasa-kart.tsx`te.
+           */
+          className="md:col-span-12 lg:col-span-6 lg:self-start"
         >
           {snapshotlar.map((s) => {
             const sd = s.fark === null ? null : delta(s.fark);
@@ -140,7 +148,9 @@ export function HesapIcerik({ kayit }: { kayit: HesapKaydi }) {
         </ListeGrup>
 
         {/* ── Künye ve ilgili ekranlar ── */}
-        <div className="flex flex-col gap-6 self-start md:col-span-12 lg:col-span-6">
+        {/* `self-start` yine yalnızca `lg`den itibaren — gerekçe yukarıdaki
+            "Snapshot geçmişi" kartında. */}
+        <div className="flex flex-col gap-6 md:col-span-12 lg:col-span-6 lg:self-start">
           <ListeGrup baslik="Hesap bilgileri" baslikYeri="kartta">
             <ListeSatir
               chevronlu={false}
