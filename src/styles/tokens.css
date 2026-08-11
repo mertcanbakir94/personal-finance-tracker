@@ -269,21 +269,23 @@
 
    ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maske kullanıyor ve aynı
    hatayı taşıyor olabilir; bu turda kapsam dışı bırakıldı. */
-/* ⛔ `@utility scroll-edge` KALDIRILDI (11 Ağu 2026) — teknik
-   `components/layout/tab-bar.tsx`e taşındı.
+/* ⛔ `@utility scroll-edge` KALDIRILDI (11 Ağu 2026) — ve yerine bir şey
+   gelmedi. Tab bar'ın arkasındaki kaydırma kenarı efektinden tamamen
+   vazgeçildi (kullanıcı kararı: *"Eski haline geri getir ve bluru kaldır."*).
 
-   Önce maskeli tek katmandı; iOS Safari'de `mask-image` ile `backdrop-filter`
-   aynı elemanda olunca blur sessizce düşüyordu (gerekçe yukarıda). Maskesiz üç
-   katmana çevrildi ve blur çalışmaya başladı ama bu kez katmanlar ÜST ÜSTE
-   biniyordu: her biri altındakinin çıktısını yeniden bulanıklaştırdığı için en
-   alt bölgede 2 + 6 + 14 birikip efektif yarıçap 20px'i aşıyordu. Bildirilen
-   sonuç: *"Bu seferde solid renk oldu. Ve blur yukarı çıktı."* — en üstteki
-   katman tam yükseklikte olduğu için tepede bile 2px blur vardı.
+   Üç kurgu denendi, üçü de iOS Safari'de tatmin etmedi:
 
-   Doğru kurgu ÖRTÜŞMEYEN şeritler: gradyan alanı eşit yüksekliklere bölünüyor,
-   her şerit kendi blur değerini tek başına uyguluyor, birikim olmuyor. Bu tek
-   bir CSS utility'siyle ifade edilemiyor — `::before`/`::after` en fazla iki
-   katman verir ve ikisi de üst üste biner. O yüzden şeritler JSX'te üretiliyor.
+   1. Maskeli tek katman — `mask-image` ile `backdrop-filter` aynı elemanda
+      olunca iOS'ta blur sessizce düşüyordu.
+   2. Maskesiz ama ÜST ÜSTE binen üç katman — `backdrop-filter` zincirlendiği
+      için en altta 2 + 6 + 14 birikip efektif yarıçap 20px'i aştı ("solid renk
+      oldu"), üst katman tam yükseklikte olduğu için tepede bile blur vardı.
+   3. Örtüşmeyen sekiz şerit, 0 → 12px geçişli — Chrome'da ölçümler istenen
+      değerleri verdi ama cihazda sorun sürdü.
 
-   ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maskeli tek katman ve aynı
-   iOS hatasını taşıyor olabilir; kapsam dışı bırakıldı. */
+   Gerekçenin tamamı ve dördüncü denemeye girilmeme kararı
+   `components/layout/tab-bar.tsx` başındaki nottadır.
+
+   ⚠️ `globals.css › scroll-edge-ust` (üst bar) HÂLÂ maskeli tek katman, yani
+   1. maddedeki hatayı taşıyor olabilir — üst bar için şikâyet gelmediğinden
+   kapsam dışı bırakıldı. */
