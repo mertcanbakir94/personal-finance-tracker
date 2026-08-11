@@ -100,17 +100,20 @@ export const GRUP_ADI: Record<HesapGrubu, string> = {
 export type IslemTipi = "gelir" | "gider";
 
 /**
- * "Ekle" listesinin beş satırı — **iki bölüm**.
+ * "Ekle" listesinin altı satırı — **iki bölüm**.
  * Tam gerekçe: `../../../03-urun/akislar/ekle-akislari.md` §1.1.
  *
- * 🔴 Beş satır tek listede yarışmıyor. İkisi bir **hareket** kaydediyor (günlük
- * ya da aylık tekrarlanan), üçü **kalıcı bir kayıt** açıyor (kurulumda bir kez,
- * sonra nadiren). Sırasız tek listede kullanıcı her açılışta beş seçeneği baştan
- * okuyordu; bölünmüş listede göz doğrudan ilgili bölüme gidiyor.
+ * 🔴 Satırlar tek listede yarışmıyor. İkisi bir **hareket** kaydediyor (günlük
+ * ya da aylık tekrarlanan), dördü **varlık ve hesap** tarafında duruyor
+ * (kurulumda ya da ayda bir). Sırasız tek listede kullanıcı her açılışta
+ * hepsini baştan okuyordu; bölünmüş listede göz doğrudan ilgili bölüme gidiyor.
  *
- * `kredi_karti` bu turda eklendi: taksonomide tip, şemada `kredi_karti_detay`
- * tablosu vardı ama kullanıcıya ulaşan bir yol yoktu — Gider'de "kartla ödedim"
- * denemiyordu (kullanıcı kararı 2026-08-10).
+ * `kredi_karti` 10 Ağu 2026'da eklendi: taksonomide tip, şemada
+ * `kredi_karti_detay` tablosu vardı ama kullanıcıya ulaşan bir yol yoktu —
+ * Gider'de "kartla ödedim" denemiyordu (kullanıcı kararı).
+ *
+ * `nakit` 11 Ağu 2026'da eklendi ve liste beşten altıya çıktı (kullanıcı
+ * kararı). Aynı turda `cuzdan` satırı `hesap` oldu.
  */
 export type EkleBolumu = "hareket" | "hesap";
 
@@ -118,8 +121,17 @@ export type EkleBolumu = "hareket" | "hesap";
  * "Ekle" listesinin satır anahtarı. `HesapGrubu`dan bilerek ayrı:
  * burada `gider` bir **işlem tipi** (harcama kaydı), kredi kartı ise kendi
  * satırı — `gider` grubunun içinde gizlenmiş bir hesap tipi değil.
+ *
+ * 🔴 `cuzdan` → `hesap` (11 Ağu 2026, kullanıcı kararı). Anahtar etiketle
+ * birlikte değişti çünkü "cüzdan" kelimesinin anlamı değişti: artık bir hesabın
+ * TÜRÜ değil, **hesaplardaki toplam nakit** demek (`/cuzdan` sayfası). Satırın
+ * açtığı akış bir banka hesabı tanımlıyor; adı da onu söylüyor.
+ *
+ * 🔴 `nakit` YENİ ve hesap AÇMIYOR: var olan bir hesabın güncel nakit tutarını
+ * yazıyor (bugüne bakiye snapshot'ı). Listede yine "Varlık ve hesap"
+ * bölümünde, Yatırım'ın hemen altında — kullanıcı kararı.
  */
-export type EkleAnahtari = "gelir" | "gider" | "yatirim" | "cuzdan" | "kredi_karti";
+export type EkleAnahtari = "gelir" | "gider" | "yatirim" | "nakit" | "hesap" | "kredi_karti";
 
 export interface EkleKategorisi {
   anahtar: EkleAnahtari;
@@ -167,12 +179,38 @@ export const EKLE_KATEGORILERI: readonly EkleKategorisi[] = [
     gelir: 0,
   },
   {
-    anahtar: "cuzdan",
-    etiket: "Cüzdan",
-    // ₺ işareti bilerek burada: kullanıcı satıra dokunmadan dövizi nereye
-    // gireceğini öğreniyor.
-    aciklama: "Boşta duran ₺ — vadesiz hesap, nakit",
+    /*
+     * 🔴 Yatırım'ın HEMEN ALTINDA duruyor — kullanıcı kararı 11 Ağu 2026:
+     * *"Genel 'Ekle' aksiyonunda nakit olarak ayrı bir seçenek çıkacak.
+     * Yatırım ın hemen altına alınabilir şimdilik."*
+     *
+     * Satır bir hesap açmıyor, var olan bir hesabın güncel nakit tutarını
+     * yazıyor. Yine de "Varlık ve hesap" bölümünde: kullanıcının kafasında
+     * nakit bir para hareketi değil, hesabın o anki hâli.
+     */
+    anahtar: "nakit",
+    etiket: "Nakit",
+    aciklama: "Bir hesaptaki güncel ₺ tutarını gir",
     ikon: "wallet",
+    tile: "var(--green-metin)",
+    bolum: "hesap",
+    gelir: 0,
+  },
+  {
+    /*
+     * Eski adı "Cüzdan"dı; 11 Ağu 2026'da "Hesaplar" oldu (kullanıcı kararı).
+     * Gerekçe: "Cüzdan" artık bir hesap türünün değil, **hesaplardaki toplam
+     * nakdin** adı (`/cuzdan` sayfası). Aynı kelimenin hem sayfayı hem tek bir
+     * hesabı adlandırması modeli bulandırıyordu.
+     *
+     * ₺ işareti bilerek açıklamada: kullanıcı satıra dokunmadan dövizi nereye
+     * gireceğini öğreniyor. Akış artık nakit türü sormuyor, doğrudan bankayla
+     * başlıyor (`form/hesap-ekle-sheet.tsx`).
+     */
+    anahtar: "hesap",
+    etiket: "Hesaplar",
+    aciklama: "Banka hesabı tanımla — yalnızca ₺",
+    ikon: "bank",
     tile: "var(--blue-aksiyon)",
     bolum: "hesap",
     gelir: 0,

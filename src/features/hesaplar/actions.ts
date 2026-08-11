@@ -7,15 +7,15 @@ import { supabaseSunucu } from "@/lib/supabase/server";
 import {
   asgariOran,
   type BakiyeGirdisi,
-  type CuzdanGirdisi,
   EN_UZUN_AD,
   EN_UZUN_NOT,
   type EylemSonucu,
+  type HesapGirdisi,
   type KartGirdisi,
 } from "./tipler";
 
 /**
- * Hesap YAZMA — cüzdan ve kredi kartı.
+ * Hesap YAZMA — banka hesabı, kredi kartı ve bakiye mutabakatı.
  *
  * 🔴 SERVICE-ROLE YOK. `features/kullanicilar/actions.ts`in aksine burada
  * kullanıcının KENDİ oturumu kullanılıyor: `hesaplar`, `bakiye_snapshotlari` ve
@@ -58,12 +58,12 @@ function kurusCoz(metin: string): bigint | null {
   return BigInt(metin);
 }
 
-/** `YYYY-MM-DD` ve gerçekten var olan bir gün mü (`2026-02-31` elenir). */
-function tarihGecerli(iso: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
-  const t = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso;
-}
+/*
+ * `tarihGecerli()` KALDIRILDI (11 Ağu 2026): tek çağıranı hesap ekleme
+ * akışıydı ve o akış artık tarih sormuyor. Üç yazma fonksiyonunun üçü de
+ * tarihi sunucuda `new Date()` ile üretiyor, yani doğrulanacak bir kullanıcı
+ * girdisi kalmadı. Geri gelirse (ör. geçmiş tarihli mutabakat) yeniden yazılır.
+ */
 
 /**
  * Kuruş → `numeric` metni: `8742000n` → `"87420.00"`.
@@ -118,68 +118,76 @@ function metinleriDenetle(
 }
 
 /**
- * Cüzdan açar: `hesaplar` satırı + açılış tarihine bir `bakiye_snapshotlari`
+ * Banka hesabı açar: `hesaplar` satırı + bugüne bir `bakiye_snapshotlari`
  * kaydı.
  *
  * İkinci yazma başarısız olursa hesap satırı GERİ ALINIYOR. Yarım kalmış bir
- * hesap — satırı var ama hiç snapshot'ı yok — listede açılış bakiyesiyle
- * görünür ama mutabakat akışı onu düzeltemezdi: o akış var olan bir seriyi
- * güncelliyor.
+ * hesap — satırı var ama hiç snapshot'ı yok — listede tutarıyla görünür ama
+ * mutabakat akışı onu düzeltemezdi: o akış var olan bir seriyi güncelliyor.
  *
- * Para birimi sorulmuyor, her zaman ₺ (`cuzdan-ekle-sheet.tsx` başlığındaki
- * gerekçe: döviz ve altın cüzdan değil, yatırım).
+ * Para birimi sorulmuyor, her zaman ₺ (`hesap-ekle-sheet.tsx` başlığındaki
+ * gerekçe: döviz ve altın hesap değil, yatırım).
+ *
+ * 🔴 TARİH SORULMUYOR, BUGÜN YAZILIYOR (11 Ağu 2026, kullanıcı kararı:
+ * *"O hesabı ne zaman açtığını birçok kişi bilmez. O yüzden gereksiz."*).
+ * Girilen tutar da artık açılış bakiyesi değil, **hesaptaki güncel nakit** —
+ * dolayısıyla ait olduğu gün bugün. Eski hâlde kullanıcı geçmiş bir tarih
+ * seçip bugünkü bakiyesini oraya yazabiliyordu; net servet eğrisi o güne kadar
+ * hiç yaşanmamış bir platoyla geriye çiziliyordu.
+ *
+ * 🔴 TİP HER ZAMAN `vadesiz`, `fiziksel_mi` sabit `false`. Nakit türü ekleme
+ * akışından çıktı (aynı karar). Şemadaki `nakit` enum değeri korunuyor: varsa
+ * eski satırlar okunmaya devam ediyor, yalnızca yeni kayıt üretilmiyor.
  */
-export async function cuzdanOlustur(girdi: CuzdanGirdisi): Promise<EylemSonucu> {
+export async function hesapOlustur(girdi: HesapGirdisi): Promise<EylemSonucu> {
   const profil = await oturumProfili();
   if (!profil) return { hata: YETKISIZ };
 
-  if (girdi.tur !== "vadesiz" && girdi.tur !== "nakit") return { hata: "Cüzdan türünü seç." };
-  if (!bankaAnahtariGecerli(girdi.kurumAnahtari)) {
-    return { hata: girdi.tur === "vadesiz" ? "Bankayı seç." : "Nerede durduğunu seç." };
-  }
+  if (!bankaAnahtariGecerli(girdi.kurumAnahtari)) return { hata: "Bankayı seç." };
 
   const metinler = metinleriDenetle(girdi.ad, girdi.not);
   if ("hata" in metinler) return metinler;
 
-  const bakiye = kurusCoz(girdi.acilisBakiyesiKurus);
-  if (bakiye === null) return { hata: "Açılış bakiyesi geçerli bir tutar değil." };
-  if (!tarihGecerli(girdi.acilisTarihi)) return { hata: "Açılış tarihi geçerli değil." };
+  const nakit = kurusCoz(girdi.nakitKurus);
+  if (nakit === null) return { hata: "Girdiğin tutar geçerli değil." };
 
   const supabase = await supabaseSunucu();
+  /* Tutar "şu an ne kadar var" olduğu için serinin ilk noktası bugüne düşer. */
+  const bugun = new Date().toISOString().slice(0, 10);
 
   const { data: hesap, error } = await supabase
     .from("hesaplar")
     .insert({
       user_id: profil.id,
       ad: metinler.ad,
-      tip: girdi.tur,
+      tip: "vadesiz",
       kurum_anahtari: girdi.kurumAnahtari,
       not_metni: metinler.not,
       para_birimi: "TRY",
-      acilis_bakiyesi: Number(bakiye),
-      acilis_tarihi: girdi.acilisTarihi,
+      acilis_bakiyesi: Number(nakit),
+      acilis_tarihi: bugun,
       net_degere_dahil: true,
-      /* Nakit = elde duran para; şemadaki `fiziksel_mi` tam olarak bunu
-         işaretliyor ve "bankada mı, elimde mi" ayrımı buradan okunacak. */
-      fiziksel_mi: girdi.tur === "nakit",
+      /* Banka hesabı — elde duran para değil. `fiziksel_mi` "bankada mı,
+         elimde mi" ayrımını taşıyor; bu akış artık yalnızca bankayı açıyor. */
+      fiziksel_mi: false,
     })
     .select("id")
     .single();
 
-  if (error || !hesap) return { hata: "Cüzdan kaydedilemedi. Tekrar dene." };
+  if (error || !hesap) return { hata: "Hesap kaydedilemedi. Tekrar dene." };
 
   const { error: snapshotHatasi } = await supabase.from("bakiye_snapshotlari").insert({
     user_id: profil.id,
     hesap_id: hesap.id,
-    tarih: girdi.acilisTarihi,
-    miktar: liraMetni(bakiye),
+    tarih: bugun,
+    miktar: liraMetni(nakit),
     birim: "TRY",
-    tl_karsiligi: Number(bakiye),
+    tl_karsiligi: Number(nakit),
   });
 
   if (snapshotHatasi) {
     await supabase.from("hesaplar").delete().eq("id", hesap.id);
-    return { hata: "Açılış bakiyesi kaydedilemedi. Tekrar dene." };
+    return { hata: "Hesaptaki nakit kaydedilemedi. Tekrar dene." };
   }
 
   tazele();

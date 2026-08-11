@@ -43,8 +43,11 @@ const KAYNAK_TIPLERI: readonly SecimSecenegi<KaynakTipi>[] = [
 ];
 
 const KAYNAK_SONUCU: Record<KaynakTipi, string> = {
-  nakit: "Cüzdan bakiyesinden düşülür.",
-  kredi_karti: "Ekstreye eklenir, cüzdan bakiyen değişmez.",
+  /* "Cüzdan" → "hesap" (11 Ağu 2026): cüzdan artık tek bir hesabın değil,
+     hesapların TOPLAM nakdinin adı. Eski cümle "toplamdan mı düşüyor" diye
+     okunurdu; oysa düşen, seçilen hesabın bakiyesi. */
+  nakit: "Seçtiğin hesabın bakiyesinden düşülür.",
+  kredi_karti: "Ekstreye eklenir, hesap bakiyen değişmez.",
 };
 
 const GIDER_TURLERI: readonly SecimSecenegi<string>[] = kategoriler
@@ -222,11 +225,11 @@ export function GiderEkleSheet({
                      eksik olanı ekleme yolunu göster. */
                   <div className="flex flex-col items-start gap-2">
                     <p className="text-footnote text-[var(--label-2)]">
-                      Cüzdan tanımlı değil. Nakit ödemenin nereden düşeceğini bilmek için önce bir
-                      cüzdan ekle.
+                      Hesap tanımlı değil. Nakit ödemenin nereden düşeceğini bilmek için önce bir
+                      hesap ekle.
                     </p>
                     <Buton gorunum="renkli" boy="sm" onClick={cuzdanEkle}>
-                      Cüzdan ekle
+                      Hesap ekle
                     </Buton>
                   </div>
                 ) : (
@@ -234,7 +237,7 @@ export function GiderEkleSheet({
                     secenekler={cuzdanSecenekleri}
                     deger={kaynakId}
                     degistir={kaynakSec}
-                    etiket="Cüzdan"
+                    etiket="Hesap"
                   />
                 ))}
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { BakiyeGuncelleSheet } from "@/components/form/bakiye-guncelle-sheet";
-import { CuzdanEkleSheet } from "@/components/form/cuzdan-ekle-sheet";
 import { GelirEkleSheet } from "@/components/form/gelir-ekle-sheet";
 import { GiderEkleSheet } from "@/components/form/gider-ekle-sheet";
+import { HesapEkleSheet } from "@/components/form/hesap-ekle-sheet";
 import { KrediKartiEkleSheet } from "@/components/form/kredi-karti-ekle-sheet";
+import { NakitEkleSheet } from "@/components/form/nakit-ekle-sheet";
 import { YatirimEkleSheet } from "@/components/form/yatirim-ekle-sheet";
 import { Ikon } from "@/components/ikon";
 import { Sheet } from "@/components/ui/sheet";
@@ -17,9 +18,10 @@ import {
 } from "@/config/taksonomi";
 
 /**
- * `secim` beş kategorili listeyi gösterir; diğerleri doğrudan ilgili akışı açar.
- * Doğrudan hedef, boş Özet'in "İlk cüzdanını ekle" CTA'sı gibi niyeti belli
- * girişler için — orada kategori listesi fazladan bir engel.
+ * `secim` altı kategorili listeyi gösterir; diğerleri doğrudan ilgili akışı
+ * açar. Doğrudan hedef, boş Özet'in "İlk hesabını ekle" ya da Ayarlar →
+ * Hesaplar'ın "Ekle" butonu gibi niyeti belli girişler için — orada kategori
+ * listesi fazladan bir engel.
  *
  * 🔴 `bakiye` bilerek `EkleAnahtari`nin DIŞINDA: seçim listesinde satırı yok.
  * Bakiye düzeltmek ekleme değil **mutabakat** — var olan bir kaydı gerçekle
@@ -38,17 +40,22 @@ const BOLUM_SIRASI: readonly EkleBolumu[] = ["hareket", "hesap"];
  * Ayrık **+** butonunun açtığı seçim sheet'i.
  * Tam kurgu: `../../../../03-urun/akislar/ekle-akislari.md` §1.1.
  *
- * 🔴 BEŞ SATIR, İKİ BÖLÜM. Satırlar tek listede yarışmıyor:
+ * 🔴 ALTI SATIR, İKİ BÖLÜM. Satırlar tek listede yarışmıyor:
  *
- *   Para hareketi    → Gelir · Gider                     günlük/aylık, sık
- *   Varlık ve hesap  → Yatırım · Cüzdan · Kredi kartı     kurulumda, sonra nadiren
+ *   Para hareketi    → Gelir · Gider                              günlük/aylık, sık
+ *   Varlık ve hesap  → Yatırım · Nakit · Hesaplar · Kredi kartı    kurulumda ya da ayda bir
  *
  * Sırasız tek listede kullanıcı her açılışta hepsini baştan okuyordu; bölünmüş
  * listede göz doğrudan ilgili bölüme gidiyor.
  *
- * "Kredi kartı" bu turda eklendi (kullanıcı kararı 2026-08-10): taksonomide tip,
+ * "Kredi kartı" 10 Ağu 2026'da eklendi (kullanıcı kararı): taksonomide tip,
  * şemada tablo vardı ama kullanıcıya ulaşan bir yol yoktu — dolayısıyla Gider'de
  * "kartla ödedim" de denemiyordu.
+ *
+ * 11 Ağu 2026 (kullanıcı kararı): **"Cüzdan" satırı "Hesaplar" oldu** — cüzdan
+ * artık hesaplardaki toplam nakdin adı, bir hesap türünün değil — ve
+ * **"Nakit" ayrı bir satır** olarak Yatırım'ın hemen altına girdi. Nakit satırı
+ * hesap açmıyor: var olan bir hesabın güncel tutarını yazıyor.
  */
 export function AksiyonSheet({
   hedef,
@@ -69,8 +76,16 @@ export function AksiyonSheet({
 
             return (
               <section key={bolum}>
-                {/* Section header BÜYÜK HARF DEĞİL — iOS 26'da ALL CAPS kaldırıldı */}
-                <h3 className="mb-1.5 px-1 text-footnote text-[var(--label-2)]">
+                {/* Section header BÜYÜK HARF DEĞİL — iOS 26'da ALL CAPS kaldırıldı.
+
+                    🔴 Soldan 28px: satır İKONLARIYLA ve sheet başlığıyla aynı
+                    hizada (kullanıcı kararı 11 Ağu 2026: *"Ana ve altbaşlıkları
+                    ikonların hizasına getir düzen için."*). Hesap: gövde `pl-3`
+                    (12) + buradaki `px-4` (16) = 28; satırın ikonu da kart 12 +
+                    buton `px-4` 16 ile aynı yerde. Eskiden `px-1`di, yani 16 —
+                    sheet başlığı 12'de, bölüm başlığı 16'da, ikon 28'de: üç
+                    ayrı sol kenar. */}
+                <h3 className="mb-1.5 px-4 text-footnote text-[var(--label-2)]">
                   {EKLE_BOLUM_ADI[bolum]}
                 </h3>
                 <ul className="overflow-hidden rounded-ios-lg bg-[var(--bg-card)]">
@@ -141,7 +156,7 @@ export function AksiyonSheet({
           cüzdan ekleme akışına göndermek zorunda — yoksa 2. adım "cüzdan
           tanımlı değil" yazan bir çıkmaz sokak oluyor. */}
       {hedef === "gelir" && (
-        <GelirEkleSheet acik kapat={kapat} cuzdanEkle={() => degistir("cuzdan")} />
+        <GelirEkleSheet acik kapat={kapat} cuzdanEkle={() => degistir("hesap")} />
       )}
 
       {/* Akış: cüzdandan ya da karttan çıkış yazar. İki ödeme kaynağının ikisi
@@ -151,15 +166,22 @@ export function AksiyonSheet({
           acik
           kapat={kapat}
           kartEkle={() => degistir("kredi_karti")}
-          cuzdanEkle={() => degistir("cuzdan")}
+          cuzdanEkle={() => degistir("hesap")}
         />
       )}
 
       {/* Varlık: ana ürün → alt ürün → detaylar */}
       {hedef === "yatirim" && <YatirimEkleSheet acik kapat={kapat} />}
 
-      {/* Hesap: yalnızca ₺ */}
-      {hedef === "cuzdan" && <CuzdanEkleSheet acik kapat={kapat} />}
+      {/* Hesap AÇMAZ — var olan bir hesabın güncel nakdini yazar. Hiç hesap
+          yoksa çıkmaz sokak bırakmamak için hesap ekleme akışına götürüyor;
+          gelir/gider dallarındaki desenin aynısı. */}
+      {hedef === "nakit" && (
+        <NakitEkleSheet acik kapat={kapat} hesapEkle={() => degistir("hesap")} />
+      )}
+
+      {/* Hesap: banka seçimiyle başlar, yalnızca ₺ */}
+      {hedef === "hesap" && <HesapEkleSheet acik kapat={kapat} />}
 
       {/* Hesap: borç tarafı, giderin ikinci ödeme kaynağı */}
       {hedef === "kredi_karti" && <KrediKartiEkleSheet acik kapat={kapat} />}

@@ -78,16 +78,29 @@ export function kayittanHesap(kayit: HesapKaydi): Hesap {
   };
 }
 
-/** Cüzdan ekleme akışının topladığı alanlar (`cuzdan-ekle-sheet.tsx`). */
-export interface CuzdanGirdisi {
-  tur: "vadesiz" | "nakit";
-  /** `BANKALAR` ya da `NAKIT_YERLERI` anahtarı */
+/**
+ * Hesap ekleme akışının topladığı alanlar (`hesap-ekle-sheet.tsx`).
+ *
+ * 🔴 Eski adı `CuzdanGirdisi`ydi; 11 Ağu 2026'da kullanıcı kararıyla iki alanı
+ * kalktı, biri anlam değiştirdi:
+ *
+ * - `tur` (`vadesiz | nakit`) — akış artık nakit türü sormuyor, doğrudan banka
+ *   seçimiyle başlıyor; hesap her zaman `vadesiz`. `nakit` hesap tipi ŞEMADA
+ *   duruyor (eski kayıtlar okunmaya devam etsin diye), yalnızca ekleme yolu
+ *   kapandı.
+ * - `acilisTarihi` — *"O hesabı ne zaman açtığını birçok kişi bilmez."*
+ *   Sorulmayan tarih uydurulmuyor: sunucu bugünü yazıyor
+ *   (`actions.ts › hesapOlustur`).
+ * - `acilisBakiyesiKurus` → `nakitKurus`: artık "hesabı açtığında ne kadardı"
+ *   değil, **"şu anda o hesapta ne kadar nakit var"**. Tarih sorulmadığı için
+ *   kaydın tek tutarlı okunuşu bu.
+ */
+export interface HesapGirdisi {
+  /** `BANKALAR` anahtarı */
   kurumAnahtari: string;
   ad: string;
-  /** Kuruş, string. Boş bırakıldıysa `"0"`. */
-  acilisBakiyesiKurus: string;
-  /** ISO `YYYY-MM-DD` */
-  acilisTarihi: string;
+  /** Hesaptaki güncel nakit — kuruş, string. Boş bırakıldıysa `"0"`. */
+  nakitKurus: string;
   not: string;
 }
 

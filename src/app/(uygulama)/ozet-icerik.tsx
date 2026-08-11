@@ -171,9 +171,9 @@ export function OzetIcerik({
         baslik="Henüz hesap eklemedin"
         aciklama="İlk hesabını ekle, net servetini görmeye başla."
         eylem={
-          // Kritik yolda ilk eklenen şey neredeyse her zaman bir cüzdan
+          // Kritik yolda ilk eklenen şey neredeyse her zaman bir banka
           // hesabı — kategori listesini atlayıp doğrudan oraya gidiyor.
-          <Buton boy="lg" onClick={() => ac("cuzdan")}>
+          <Buton boy="lg" onClick={() => ac("hesap")}>
             <Ikon ad="plus" />
             İlk hesabını ekle
           </Buton>
@@ -222,7 +222,7 @@ export function OzetIcerik({
           /* Ekranın TEK dolgulu butonu burada: hesap eklemek her boşluğun
              çözümü, sekiz kartta sekiz birincil buton olması gerekmiyor. */
           eylem={
-            <Buton boy="lg" onClick={() => ac("cuzdan")}>
+            <Buton boy="lg" onClick={() => ac("hesap")}>
               <Ikon ad="plus" />
               İlk hesabını ekle
             </Buton>
@@ -325,14 +325,26 @@ export function OzetIcerik({
      * Hesaplar'a kadar uzatmak altında kocaman bir ölü alan bırakırdı, listeyi
      * dikeyde ortalamak da yanlış olurdu. Grafik kartları uzuyor (fazlalığı
      * gövdelerinde ortalıyorlar), listeler hug ediyor.
+     *
+     * 🔴 AMA YALNIZCA `md`DEN İTİBAREN. Mobilde kap `md:grid` değil düz
+     * `flex-col`, yani çapraz eksen **yatay**: orada `self-start` dikey germeyi
+     * değil GENİŞLİĞİ kapatıyor ve kart min-content'ine shrink-wrap ediyor.
+     * Satırın min-content'i `truncate` (`white-space: nowrap`) yüzünden metnin
+     * tam genişliği — ölçüldü: kart 369px, kabı 272px, sayfa 320px'te 74px,
+     * 375px'te 18px yatay taşıyordu. Taşma sheet'lere de sıçrıyordu: `fixed`
+     * öğenin kapsayıcı bloğu genişleyince "Ekle" sheet'i 320px'lik ekranda
+     * 323px oluyordu (düzeltmeden sonra 296px).
+     *
+     * Aynı hata `components/piyasa/piyasa-kart.tsx`te de vardı ve orada
+     * `md:self-start` ile çözülmüştü; buradaki dört kart atlanmış.
      */
     hesaplar:
       gorunenHesaplar.length === 0 ? (
         <BosKart
           id="hesaplar"
-          className="self-start md:col-span-12 xl:col-span-6"
+          className="md:self-start md:col-span-12 xl:col-span-6"
           eylem={
-            <Buton gorunum="renkli" onClick={() => ac("cuzdan")}>
+            <Buton gorunum="renkli" onClick={() => ac("hesap")}>
               <Ikon ad="plus" />
               Hesap ekle
             </Buton>
@@ -344,7 +356,7 @@ export function OzetIcerik({
           // Pano kartı: başlık içeride kalıyor, yanındaki `GrafikKart` ile aynı hizada
           baslikYeri="kartta"
           dipnot="Rakam gerçekle uyuşmuyorsa mutabakat yap — hesabın satırına dokun."
-          className="self-start md:col-span-12 xl:col-span-6"
+          className="md:self-start md:col-span-12 xl:col-span-6"
         >
           {gorunenHesaplar.map((h) => {
             const hd = delta(h.fark);
@@ -394,7 +406,7 @@ export function OzetIcerik({
       gorunenPozisyonlar.length === 0 ? (
         <BosKart
           id="pozisyonlar"
-          className="self-start md:col-span-12 xl:col-span-6"
+          className="md:self-start md:col-span-12 xl:col-span-6"
           eylem={
             <Buton gorunum="renkli" onClick={() => ac("yatirim")}>
               <Ikon ad="plus" />
@@ -407,7 +419,7 @@ export function OzetIcerik({
           baslik="Pozisyonlar"
           baslikYeri="kartta"
           dipnot="Fiyatı çekilemeyen satır boş bırakılır — 1:1 veya sıfır varsayılmaz."
-          className="self-start md:col-span-12 xl:col-span-6"
+          className="md:self-start md:col-span-12 xl:col-span-6"
         >
           {gorunenPozisyonlar.map((p) => {
             const pd = p.kz === null ? null : delta(p.kz);

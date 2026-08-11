@@ -263,9 +263,14 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
                       autoComplete="off"
                     />
                   </div>
-                  {/* HER GENİŞLİKTE ALT ALTA — gerekçe `cuzdan-ekle-sheet`teki
-                      satırla aynı: yan yana alan sheet'te 225px, takvim paneli
-                      alanla birebir olduğu için hücre 28,7px'e düşüyor. */}
+                  {/* HER GENİŞLİKTE ALT ALTA: yan yana alan sheet'te 225px,
+                      takvim paneli alanla birebir olduğu için ızgara hücresi
+                      28,7px'e düşüyor (ölçüldü) — 44px eşiğinin çok altı. Alt
+                      alta inince alan ~472px, hücre 45,7px.
+
+                      Ölçüm eskiden `cuzdan-ekle-sheet`te de yazılıydı; o dosya
+                      11 Ağu 2026'da tarih alanını kaybedip `hesap-ekle-sheet`e
+                      dönüştü, gerekçenin tek kopyası burada kaldı. */}
                   <div className="flex flex-col gap-3">
                     <TarihGirdi
                       etiket="Vade başlangıcı"

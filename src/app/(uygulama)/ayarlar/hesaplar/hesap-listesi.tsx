@@ -20,7 +20,10 @@ import { HESAP_TIPI_ADI, HESAP_TIPI_IKONU, hesaplar } from "@/lib/ornek-veri";
 const SIRA: readonly HesapGrubu[] = ["cuzdan", "yatirim", "gider"];
 
 const DIPNOT: Record<HesapGrubu, string> = {
-  cuzdan: "Boşta duran TL — vadesiz hesap ve nakit.",
+  /* "Cüzdan" grup adı şemadan geliyor ve değişmedi; kullanıcıya görünen anlamı
+     ise artık bu hesapların TOPLAM nakdi (`/cuzdan` sayfası). Dipnot ikisini
+     birbirine bağlıyor, yoksa aynı kelimeyi iki farklı şey sanır. */
+  cuzdan: "Boşta duran ₺ — banka hesapların. Toplamı Cüzdan sekmesinde.",
   yatirim: "Değer saklayan varlıklar. Fiyatları enstrüman ayarlarından gelir.",
   gider: "Borçlanma araçları. Net servete negatif girerler.",
 };
@@ -69,9 +72,17 @@ export function HesapListesi({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
       geri={{ href: "/ayarlar", etiket: "Ayarlar" }}
       ekleButonu={false}
       aksiyon={
-        <Buton boy="sm" onClick={() => ac()}>
+        /*
+         * 🔴 `ac()` DEĞİL `ac("hesap")` (11 Ağu 2026, bildirilen davranış:
+         * *"Hesaplar sayfasından 'hesap ekle' CTA ya tıklayınca tüm ekle
+         * aksiyonları çıkıyor ama direkt … ilk aşaması açılması lazım."*).
+         * Argümansız çağrı altı satırlık seçim listesini açıyordu; bu ekranda
+         * eklenecek şey belli, ara adım niyeti netleştirmiyor yalnızca bir
+         * dokunuş ekliyordu. Portföy'ün `ac("yatirim")` yapmasıyla aynı gerekçe.
+         */
+        <Buton boy="sm" onClick={() => ac("hesap")}>
           <Ikon ad="plus" />
-          Ekle
+          Hesap ekle
         </Buton>
       }
     >
@@ -81,9 +92,11 @@ export function HesapListesi({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
             <BosDurum
               ikon={<Ikon ad="bank" boy={40} />}
               baslik="Henüz hesap yok"
-              aciklama="Cüzdan, yatırım ya da kredi kartı ekle; bakiyeler ve aylık değişimleri burada listelenir."
+              aciklama="Banka hesabı, yatırım ya da kredi kartı ekle; bakiyeler ve aylık değişimleri burada listelenir."
               eylem={
-                <Buton onClick={() => ac()}>
+                /* Başlıktaki butonla aynı hedef — iki CTA'nın aynı ekranda
+                   farklı yere gitmesi tutarsız olurdu. */
+                <Buton onClick={() => ac("hesap")}>
                   <Ikon ad="plus" />
                   Hesap ekle
                 </Buton>

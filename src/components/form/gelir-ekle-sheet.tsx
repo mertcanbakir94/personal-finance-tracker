@@ -16,8 +16,14 @@ import { bugunIso, tl } from "@/lib/bicimle";
 import { cuzdanlar, kategoriler } from "@/lib/ornek-veri";
 
 /**
- * Gelir ekle — üç adım: **tür → hangi cüzdan → detaylar**.
+ * Gelir ekle — üç adım: **tür → hangi hesap → detaylar**.
  * Tam spesifikasyon: `../../../../03-urun/akislar/ekle-akislari.md` §4.1.
+ *
+ * ⚠️ Adım 2'nin başlığı 11 Ağu 2026'da "Hangi cüzdana girdi"den "Hangi hesaba
+ * girdi"ye döndü. Sebep kelimenin anlam değiştirmesi: "cüzdan" artık tek bir
+ * hesap değil, hesapların TOPLAM nakdi (`/cuzdan` sayfası). Eski başlık
+ * kullanıcıya "toplamı mı seçiyorum" dedirtirdi. Süzgeç `grup === "cuzdan"`
+ * olarak kalıyor — şema enum'ı değişmedi, yalnızca kullanıcıya verilen ad.
  *
  * 🔴 LİSTEDE TEMETTÜ VE FAİZ YOK. İkisi de bir pozisyonun getirisi; gelir
  * olarak da yazılsalardı aynı para iki kez sayılırdı — bir kez akışta, bir kez
@@ -128,7 +134,7 @@ export function GelirEkleSheet({
         {kategoriId && (
           <Adim
             no={2}
-            baslik="Hangi cüzdana girdi"
+            baslik="Hangi hesaba girdi"
             ozet={cuzdan?.ad}
             acik={aktif === 2}
             ac={() => setAktif(2)}
@@ -142,10 +148,10 @@ export function GelirEkleSheet({
                  tamamlanamıyordu. */
               <div className="flex flex-col items-start gap-2">
                 <p className="text-footnote text-[var(--label-2)]">
-                  Cüzdan tanımlı değil. Gelirin nereye gireceğini bilmek için önce bir cüzdan ekle.
+                  Hesap tanımlı değil. Gelirin nereye gireceğini bilmek için önce bir hesap ekle.
                 </p>
                 <Buton gorunum="renkli" boy="sm" onClick={cuzdanEkle}>
-                  Cüzdan ekle
+                  Hesap ekle
                 </Buton>
               </div>
             ) : (
@@ -156,7 +162,7 @@ export function GelirEkleSheet({
                   setCuzdanId(id);
                   setAktif(3);
                 }}
-                etiket="Cüzdan"
+                etiket="Hesap"
               />
             )}
           </Adim>

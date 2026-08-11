@@ -11,7 +11,10 @@ import type { IkonAdi } from "@/components/ikon";
  */
 export type Surum = 0 | 1 | 2;
 
-/** Yayınlanmış sürüm. V0'da görünen: 2 sekme + profil ikonu + ayrık aksiyon butonu. */
+/**
+ * Yayınlanmış sürüm. V0'da görünen: **4 sekme** (Özet · Portföy · Cüzdan ·
+ * Ayarlar) + profil rozeti + ayrık aksiyon butonu.
+ */
 export const SURUM: Surum = 0;
 
 export interface Sekme {
@@ -43,25 +46,47 @@ export interface Sekme {
  * 🔴 **Ayarlar 10 Ağu 2026'da sekme oldu** (kullanıcı kararı). Önceki karar
  * "Ayarlar hiçbir zaman sekme olmaz, mobilde NavBar'daki profil ikonunda"
  * şeklindeydi (site-haritasi §0/3, §2.1, §10/4); gerekçesi sekme sayısını 4'te
- * sabit tutmak ve HIG'in overflow ("More") sekmesi yasağıydı. Ayarlar **son
- * slota** eklendiği için sekme sayısı V2'de tam 5'e çıkıyor — iOS tab bar'ının
- * üst sınırı 5, yani overflow sekmesi gerekmiyor, yasak ihlal edilmiyor.
+ * sabit tutmak ve HIG'in overflow ("More") sekmesi yasağıydı.
+ *
+ * 🔴 **11 Ağu 2026: Cüzdan eklendi, İşlemler çıkarıldı** (kullanıcı kararı).
+ * Cüzdan Portföy'ün ardına girince toplam altıya çıkıyordu; İşlemler sekmesi
+ * kalkınca dört slot dolu, Bütçe'nin V2 rezervi sayılınca tavan tam **5**.
+ *
+ * Bugün görünen dört sekme: **Özet · Portföy · Cüzdan · Ayarlar** — kullanıcının
+ * yazdığı sıranın aynısı. Beşinci slot Bütçe için rezerve, V2'de kendi yerine
+ * oturur ve hiçbir sekme yer değiştirmez.
  *
  * Sıra pazarlık konusu değil: Ayarlar **en sonda**. Hem iOS yerleşimi bu, hem
- * rezerve slot modeliyle tutarlı — İşlemler (V1) ve Bütçe (V2) kendi yerlerine
- * oturunca Ayarlar sağda kalmaya devam eder.
+ * rezerve slot modeliyle tutarlı — Bütçe (V2) kendi yerine oturunca Ayarlar
+ * sağda kalmaya devam eder.
  */
 export const SEKMELER: readonly Sekme[] = [
   { href: "/", etiket: "Özet", ikon: "home", gelir: 0, tile: "var(--blue-aksiyon)" },
   { href: "/portfoy", etiket: "Portföy", ikon: "chart-pie", gelir: 0, tile: "var(--indigo)" },
-  {
-    href: "/islemler",
-    etiket: "İşlemler",
-    ikon: "exchange",
-    gelir: 1,
-    tile: "var(--orange-metin)",
-  },
-  { href: "/butce", etiket: "Bütçe", ikon: "wallet", gelir: 2, tile: "var(--green-metin)" },
+  /*
+   * 🔴 **Cüzdan 11 Ağu 2026'da sekme oldu** (kullanıcı kararı) ve Portföy'ün
+   * HEMEN ARDINDA duruyor. Gerekçe komşuluk: Portföy değer saklayan varlıkları
+   * gösteriyor, Cüzdan harcanabilir ₺'yi — ikisi net servetin iki yarısı ve
+   * kullanıcı aralarında gidip geliyor. Araya başka bir sekme girseydi bu
+   * okuma bozulurdu.
+   *
+   * `wallet` ikonu bu satıra geçti, Bütçe (V2) `piggy-bank`e taşındı: aynı
+   * ikonun iki sekmede durması V2'de ikisi birden görünürken ayırt edilemez
+   * hâle gelirdi.
+   */
+  { href: "/cuzdan", etiket: "Cüzdan", ikon: "wallet", gelir: 0, tile: "var(--green-metin)" },
+  /*
+   * 🔴 **İşlemler sekmesi 11 Ağu 2026'da kaldırıldı** (kullanıcı kararı).
+   * Cüzdan eklenince V2'de toplam 6 sekme oluyordu; iOS tab bar'ının üst
+   * sınırı 5 ve HIG overflow ("More") sekmesini yasaklıyor. Kullanıcının
+   * kararı: *"Özet-Portföy-Cüzdan-Ayarlar şeklinde olacak, birde en sağda
+   * ekle butonu var zaten, işlemlere gerek yok."*
+   *
+   * `/islemler` ROTASI iptal edilmedi — kaldırılan yalnızca sekmesi. V1'de
+   * işlem listesine giriş Özet'ten ya da Cüzdan'dan verilir; buraya geri
+   * koymak sekme sayısını tekrar 6'ya çıkarır.
+   */
+  { href: "/butce", etiket: "Bütçe", ikon: "piggy-bank", gelir: 2, tile: "var(--orange-metin)" },
   /*
    * İkon ve tile sidebar'daki `AYAR_SATIRI` ile birebir aynı: aynı hedef iki
    * yüzeyde farklı görünürse kullanıcı iki ayrı şey olduğunu sanır.
