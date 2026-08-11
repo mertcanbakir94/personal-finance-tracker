@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Ikon } from "@/components/ikon";
 import { aktifSekmeIndeksi, gorunenTabSekmeleri } from "@/config/navigasyon";
 import { sinif } from "@/lib/sinif";
@@ -134,29 +134,67 @@ const SEKME_OLCUSU = gorunenTabSekmeleri.length <= 3 ? "min-w-[76px] px-5" : "mi
  * yüksekliğini bildiriyor ve araç çubuğu her hareket ettiğinde `resize` ile
  * haber veriyor.
  *
- * ⚠️ SSR'da ve `visualViewport` desteklenmiyorsa `null` dönüyor; çağıran
- * `100dvh`'ye düşüyor. İlk boyama bugünkü davranışla birebir aynı, ölçüm ilk
- * effect'te devreye giriyor.
+ * ⚠️ SSR'da ve `visualViewport` desteklenmiyorsa değişken hiç yazılmıyor; kap
+ * `var()`in yedeğine, yani `100dvh`ye düşüyor. İlk boyama önceki davranışla
+ * birebir aynı, ölçüm ilk effect'te devreye giriyor.
  *
  * ⚠️ `offsetTop` bilerek yok sayılıyor. Klavye açılınca visual viewport hem
  * küçülüyor hem kayabiliyor; kap `fixed top-0` olduğu için yalnızca yükseklik
  * anlamlı. Klavye zaten sheet içinde açılıyor ve sheet tab bar'ı örtüyor.
+ *
+ * 🔴 DEĞER REACT STATE'İNDE DEĞİL, CSS DEĞİŞKENİNDE (11 Ağu 2026, bildirilen
+ * hata: *"Scroll yaparken nav bar da kasma (düşük fps) problemi var."*).
+ *
+ * Önceki kurgu `useState`ti ve ölçümü her `resize`da state'e yazıyordu. iOS
+ * Safari'de araç çubuğu kaydırma boyunca genişleyip daraldığı için o olay
+ * scroll'un tam ortasında art arda tetikleniyor — ve her tetiklemede TabBar'ın
+ * TAMAMI yeniden render oluyordu: 4 `Link`, 5 `Ikon` (her biri kendi path
+ * dizisini map'liyor), kayan seçim göstergesi ve her satırda yeniden kurulan
+ * inline style objeleri. Yani kaydırmanın en kritik anında ana thread'de React
+ * reconciliation çalışıyordu.
+ *
+ * CSS değişkenine yazınca React ağacı HİÇ render edilmiyor: değeri doğrudan
+ * `documentElement`in style'ına koyuyoruz, kap onu `var()` ile okuyor.
+ * Kaydırma başına React işi sıfır.
+ *
+ * rAF ile ayrıca birleştiriliyor: aynı karede birden çok `resize` gelirse tek
+ * yazıya iniyor. `kare === 0` koruması yeni bir rAF kuyruğa almayı engelliyor,
+ * yoksa her olay ayrı bir geri çağırma bırakırdı.
  */
-function useGorunenYukseklik(): number | null {
-  const [yukseklik, setYukseklik] = useState<number | null>(null);
-
+function useGorunenYukseklik(): void {
   useEffect(() => {
     const gorunen = window.visualViewport;
     if (!gorunen) return;
 
-    const guncelle = () => setYukseklik(gorunen.height);
-    guncelle();
-    gorunen.addEventListener("resize", guncelle);
-    return () => gorunen.removeEventListener("resize", guncelle);
-  }, []);
+    const kok = document.documentElement;
+    let kare = 0;
 
-  return yukseklik;
+    const yaz = () => {
+      kare = 0;
+      kok.style.setProperty("--gorunen-yukseklik", `${gorunen.height}px`);
+    };
+    const guncelle = () => {
+      if (kare === 0) kare = requestAnimationFrame(yaz);
+    };
+
+    yaz();
+    gorunen.addEventListener("resize", guncelle);
+    return () => {
+      if (kare !== 0) cancelAnimationFrame(kare);
+      gorunen.removeEventListener("resize", guncelle);
+      // Bileşen inince değişken kalmasın — masaüstüne geçişte (md:) kap zaten
+      // gizli ama artık güncellenmeyen bir değeri geride bırakmak yanıltıcı.
+      kok.style.removeProperty("--gorunen-yukseklik");
+    };
+  }, []);
 }
+
+/**
+ * Kap yüksekliği — obje modül seviyesinde sabit, her render'da yeniden
+ * kurulmuyor. `var()`in yedeği `100dvh`: `visualViewport` yoksa ya da effect
+ * henüz çalışmadıysa eski davranış geçerli.
+ */
+const KAP_STILI = { height: "var(--gorunen-yukseklik, 100dvh)" } as const;
 
 export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
   const yol = usePathname();
@@ -164,7 +202,8 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
      listesi (`gorunenSekmeler`) ve orada Ayarlar yok — varsayılana bırakılsa
      /ayarlar'da hiçbir sekme aktif görünmezdi. */
   const aktifIndeks = aktifSekmeIndeksi(yol, gorunenTabSekmeleri);
-  const gorunenYukseklik = useGorunenYukseklik();
+  // Değer döndürmüyor — ölçümü CSS değişkenine yazıyor, gerekçe hook'un başlığında.
+  useGorunenYukseklik();
 
   return (
     /*
@@ -181,10 +220,7 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
      * gerekçe hook'un başlığında. Kabın alt kenarı gerçek alt kenar olunca nav
      * doğru yere oturuyor; buraya `absolute` yaslı.
      */
-    <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-40 md:hidden"
-      style={{ height: gorunenYukseklik === null ? "100dvh" : `${gorunenYukseklik}px` }}
-    >
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 md:hidden" style={KAP_STILI}>
       <nav
         aria-label="Ana gezinme"
         /*
