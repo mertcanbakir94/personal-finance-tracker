@@ -269,29 +269,21 @@
 
    ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maske kullanıyor ve aynı
    hatayı taşıyor olabilir; bu turda kapsam dışı bırakıldı. */
-@utility scroll-edge {
-  position: relative;
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+/* ⛔ `@utility scroll-edge` KALDIRILDI (11 Ağu 2026) — teknik
+   `components/layout/tab-bar.tsx`e taşındı.
 
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    pointer-events: none;
-  }
+   Önce maskeli tek katmandı; iOS Safari'de `mask-image` ile `backdrop-filter`
+   aynı elemanda olunca blur sessizce düşüyordu (gerekçe yukarıda). Maskesiz üç
+   katmana çevrildi ve blur çalışmaya başladı ama bu kez katmanlar ÜST ÜSTE
+   biniyordu: her biri altındakinin çıktısını yeniden bulanıklaştırdığı için en
+   alt bölgede 2 + 6 + 14 birikip efektif yarıçap 20px'i aşıyordu. Bildirilen
+   sonuç: *"Bu seferde solid renk oldu. Ve blur yukarı çıktı."* — en üstteki
+   katman tam yükseklikte olduğu için tepede bile 2px blur vardı.
 
-  &::before {
-    height: 60%;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
+   Doğru kurgu ÖRTÜŞMEYEN şeritler: gradyan alanı eşit yüksekliklere bölünüyor,
+   her şerit kendi blur değerini tek başına uyguluyor, birikim olmuyor. Bu tek
+   bir CSS utility'siyle ifade edilemiyor — `::before`/`::after` en fazla iki
+   katman verir ve ikisi de üst üste biner. O yüzden şeritler JSX'te üretiliyor.
 
-  &::after {
-    height: 30%;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-  }
-}
+   ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maskeli tek katman ve aynı
+   iOS hatasını taşıyor olabilir; kapsam dışı bırakıldı. */

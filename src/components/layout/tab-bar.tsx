@@ -60,6 +60,40 @@ const GRADYAN_PAYI = 25;
 const GRADYAN_YUKSEKLIGI = `calc(${ALT_BOSLUK + KAPSUL_YUKSEKLIGI + GRADYAN_PAYI}px + env(safe-area-inset-bottom))`;
 
 /**
+ * 🔴 KAYDIRMA KENARI: DİKEYDE GEÇİŞLİ BLUR — üstte 0, altta 12px.
+ * Kullanıcı kararı 11 Ağu 2026, bu değerlerle.
+ *
+ * İki önceki deneme neden tutmadı:
+ *
+ * 1. **Maskeli tek katman.** `mask-image` + `backdrop-filter` aynı elemanda;
+ *    iOS Safari'de blur sessizce düşüyordu, nav'ın altındaki içerik net
+ *    okunuyordu.
+ * 2. **Maskesiz ama ÜST ÜSTE binen üç katman.** Blur çalıştı ama her katman
+ *    altındakinin çıktısını yeniden bulanıklaştırdı: en alt bölgede 2 + 6 + 14
+ *    birikip efektif yarıçap 20px'i aştı. Bildirilen sonuç *"solid renk oldu"*.
+ *    Üstteki katman da tam yükseklikte olduğu için tepede bile 2px blur vardı —
+ *    *"blur yukarı çıktı"* şikâyeti buydu.
+ *
+ * Şimdi şeritler ÖRTÜŞMÜYOR: alan `flex-col` ile sekiz eşit parçaya bölünüyor,
+ * her şerit kendi değerini TEK BAŞINA uyguluyor. Birikim yok, bir noktadaki
+ * bulanıklık tam olarak o şeridin değeri.
+ *
+ * Sekiz şerit: adım 12/7 ≈ 1,7px. Blur yarıçapı şerit yüksekliğinden büyük
+ * olduğu için komşu şeritlerin etkisi doğal olarak birbirine karışıyor ve
+ * sınırlar bant olarak okunmuyor. Daha az şerit bantlar, daha fazlası boşuna
+ * compositing katmanı açar.
+ *
+ * İlk şerit (0px) filtresiz bırakılıyor: `backdrop-filter: blur(0)` görsel
+ * olarak no-op ama yine de bir compositing katmanı kurardı.
+ */
+const BLUR_EN_FAZLA = 12;
+const BLUR_SERIT_SAYISI = 8;
+const BLUR_SERITLERI = Array.from(
+  { length: BLUR_SERIT_SAYISI },
+  (_, sira) => (sira / (BLUR_SERIT_SAYISI - 1)) * BLUR_EN_FAZLA,
+);
+
+/**
  * Sekme başına ALT SINIR — genişliği artık bu değil, `auto-cols-fr` belirliyor.
  *
  * Kapsül 11 Ağu 2026'dan beri yatayda doluyor (`flex-1`), yani sütunlar
@@ -192,9 +226,25 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
     >
       {/* scroll edge effect — içerik kapsülün altına kayınca */}
       <div
-        className="scroll-edge pointer-events-none absolute inset-x-0 bottom-0"
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col"
         style={{ height: GRADYAN_YUKSEKLIGI }}
-      />
+      >
+        {BLUR_SERITLERI.map((bulaniklik) => (
+          <div
+            key={bulaniklik}
+            className="flex-1"
+            style={
+              bulaniklik === 0
+                ? undefined
+                : {
+                    backdropFilter: `blur(${bulaniklik}px)`,
+                    WebkitBackdropFilter: `blur(${bulaniklik}px)`,
+                  }
+            }
+          />
+        ))}
+      </div>
 
       <nav
         aria-label="Ana gezinme"
