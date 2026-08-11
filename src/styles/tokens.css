@@ -245,10 +245,53 @@
   backdrop-filter: blur(40px) saturate(180%);
 }
 
-/* Scroll edge effect (Apple Figma: Blur Radius 10) */
+/* Scroll edge effect (Apple Figma: Blur Radius 10)
+   — KADEMELİ katmanlar, maske YOK.
+
+   🔴 `mask-image` KALDIRILDI (11 Ağu 2026). Bildirilen hata: iOS Safari'de tab
+   bar'ın arkasındaki bulanıklık hiç uygulanmıyor, nav'ın altındaki içerik net
+   okunuyordu. Masaüstü Chrome'da çalıştığı için responsive taramada
+   yakalanmamıştı.
+
+   Sebep: `backdrop-filter` ile `mask-image` AYNI elemanda. Maske elemanı kendi
+   karışım/gruplama katmanına alıyor; iOS'ta `backdrop-filter` o noktadan sonra
+   arkasındaki sayfayı değil kendi grubunu örnekliyor ve blur sessizce düşüyor.
+
+   Yerine yumuşak geçiş ÜÇ MASKESİZ KATMANLA kuruluyor: eleman + ::before +
+   ::after, hepsi alta yaslı; yükseklik azalırken blur artıyor. Sonuç yukarıdan
+   aşağıya kademelenen bir bulanıklık — maskenin verdiği sürekli gradyan kadar
+   pürüzsüz değil, ama her yerde ÇALIŞIYOR. Katmanlar arası blur farkı küçük
+   tutuldu (2 → 6 → 14) ki sınırlar bant olarak okunmasın.
+
+   Yükseklikler YÜZDE: kabın piksel yüksekliği `tab-bar.tsx`ten geliyor ve nav'ın
+   konumuna bağlı (GRADYAN_YUKSEKLIGI). Sabit px yazmak, daha yeni birbirine
+   bağladığımız iki değeri tekrar ayrıştırırdı.
+
+   ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maske kullanıyor ve aynı
+   hatayı taşıyor olabilir; bu turda kapsam dışı bırakıldı. */
 @utility scroll-edge {
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  position: relative;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    pointer-events: none;
+  }
+
+  &::before {
+    height: 60%;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  &::after {
+    height: 30%;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 }
