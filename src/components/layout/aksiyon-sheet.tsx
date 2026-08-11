@@ -68,7 +68,22 @@ export function AksiyonSheet({
 
   return (
     <>
-      <Sheet acik={hedef === "secim"} kapat={kapat} baslik="Ekle" boy="yarim">
+      {/*
+        🔴 `boy="yarim"` KALDIRILDI (11 Ağu 2026). Bildirilen hata: *"Ekle
+        modalında böyle kesilme istemiyorum. Scroll olmasın. Hug yap burayı."*
+
+        Liste beşten altı satıra çıkınca (Nakit eklendi) `yarim`in 62svh tavanı
+        yetmez oldu. Ölçüldü (393×852): sheet'in içeriği kadar yüksekliği
+        **520px**, 62svh ise 528px — sekiz piksel pay. Safari'nin alt araç
+        çubukları `svh`yi düşürünce tavan 520'nin altına iniyor ve liste hem
+        üstten hem alttan kırpılıyor. 86svh aynı ekranda 733px, yani 213px pay.
+
+        `Sheet` zaten içeriği kadar yüksek — `boy` bir TAVAN, sabit yükseklik
+        değil. Tavanı yükseltmek "hug" davranışını geri getiriyor: sheet 520px'te
+        durup kaydırmasız kalıyor. Tavan tamamen kaldırılmadı çünkü çok kısa
+        ekranlarda sheet ekranı taşardı; orada kaydırma doğru davranış.
+      */}
+      <Sheet acik={hedef === "secim"} kapat={kapat} baslik="Ekle">
         <div className="flex flex-col gap-4">
           {BOLUM_SIRASI.map((bolum) => {
             const satirlar = gorunenler.filter((k) => k.bolum === bolum);
