@@ -14,15 +14,7 @@ export const metadata = { title: "Giriş" };
  * Siyah bantların gerçek kaynağı buydu: sayfanın çizebildiği alan zaten
  * doluydu (zemin `fixed inset-0`), siyah kalan yerler Safari'nin KENDİ chrome
  * bölgeleriydi — status bar ve alt çubuk çevresi. Safari o alanları
- * `theme-color` ile boyuyor; kök layout'ta bu değer o tarihte dark için
- * `#000000`di.
- *
- * ⚠️ Kök artık `theme-color` YAYIMLAMIYOR (11 Ağu 2026 — uygulama sayfalarında
- * solid bant istenmiyordu, bkz. `app/layout.tsx`). Buradaki tanım o yüzden
- * artık bir "ezme" değil, TEK kaynak: silinirse giriş sayfası da yarı saydam
- * chrome'a döner ve tam ekran görselin kenarları Safari'nin materyali altında
- * bulanıklaşır. Bu sayfada istenen bunun tersi — chrome görselle tek parça
- * okunmalı, o yüzden burada kalıyor.
+ * `theme-color` ile boyuyor ve kök layout'ta bu değer dark için `#000000`.
  *
  * Değerler görselin EN UÇ piksel satırından örneklendi (ortalama değil —
  * ortalama, bandın görselle birleştiği yerde gözle görülür bir kesinti

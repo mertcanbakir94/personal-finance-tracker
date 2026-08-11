@@ -24,36 +24,62 @@ const IKON_KUTUSU = 28;
 const KAP_BOSLUK = 8;
 
 /*
- * ⛔ KAYDIRMA KENARI GRADYANI TAMAMEN KALDIRILDI (11 Ağu 2026, kullanıcı
- * kararı: *"Hala aynı sorun var. Eski haline geri getir ve bluru kaldır."*).
+ * 🔴 KAYDIRMA KENARI GRADYANI GERİ GETİRİLDİ (11 Ağu 2026, kullanıcı kararı:
+ * *"Dün yaptığın son versiyonda solid arkaplan gelmiyordu. Sadece o kısım için
+ * geriye dönüş yap."*). Katman `2b27a44`'teki haliyle aynı — bkz.
+ * `tokens.css › @utility scroll-edge`.
  *
- * Nav'ın arkasında artık hiçbir blur/gradyan katmanı yok; içerik kapsülün
- * altından olduğu gibi geçiyor. Kapsülün kendi `glass-nav` materyali duruyor —
- * kaldırılan yalnızca onun ARKASINDAKİ kenar efekti.
+ * Kapsam kullanıcı tarafından seçildi: geri dönen YALNIZCA arka plan katmanı.
+ * Nav'ın ölçüleri bugünkü kalıyor — alt boşluk 8px, yatay 24px, kapsül `flex-1`
+ * ile yatayda dolu. Yani bu dosya bir bütün olarak dünkü hâline DÖNMEDİ; dünden
+ * geri alınan tek şey aşağıdaki `scroll-edge` div'i ve onu boyutlandıran iki
+ * sabit.
  *
- * Üç deneme yapıldı, üçü de iOS Safari'de tatmin etmedi:
+ * ⚠️ BİLİNEN VE KABUL EDİLEN: bu katman `mask-image` ile `backdrop-filter`ı aynı
+ * elemanda kullanıyor, iOS Safari'de bu ikisi birlikte çalışmıyor ve blur
+ * sessizce düşüyor. Yani katmanın iOS'ta görsel bir etkisi büyük ihtimalle YOK.
+ * Yine de geri kondu çünkü kullanıcı sorunun olmadığı referans sürüm olarak bunu
+ * gösterdi; "iOS'ta etkisiz" tespiti ölçümle değil, `cce166a`daki teşhisle
+ * biliniyor ve o teşhis cihazda doğrulanmadı.
  *
- * 1. **Maskeli tek katman** (`mask-image` + `backdrop-filter` aynı elemanda).
- *    iOS'ta blur sessizce düşüyordu; nav'ın altındaki içerik net okunuyordu.
+ * ⛔ ÜÇ DENEME BAŞARISIZ — tekrar denenecekse okunmalı:
+ *
+ * 1. **Maskeli tek katman** (şu anki hâli). iOS'ta blur düşüyor.
  * 2. **Maskesiz, ÜST ÜSTE binen üç katman.** Blur çalıştı ama `backdrop-filter`
  *    zincirleniyor: her katman altındakinin çıktısını yeniden bulanıklaştırdı,
  *    en altta 2 + 6 + 14 birikip efektif yarıçap 20px'i aştı — *"solid renk
- *    oldu"*. Üst katman tam yükseklikte olduğu için tepede bile 2px vardı.
+ *    oldu"*.
  * 3. **Örtüşmeyen sekiz şerit**, 0 → 12px geçişli. Chrome'da ölçümler istenen
- *    değerleri verdi (şerit başına 11,9px, birikim yok) ama cihazda sorun
- *    sürdü.
+ *    değerleri verdi (şerit başına 11,9px, birikim yok) ama cihazda sorun sürdü.
  *
- * Dördüncü denemeye girilmedi: kullanıcı efektten vazgeçti. Geri getirilecekse
- * bilinmesi gereken şey, kalan bilinmeyenin iOS'un `backdrop-filter`ı kaydırma
- * sırasında nasıl rasterize ettiği — ölçmeden dokunulmamalı.
- *
- * `KAPSUL_YUKSEKLIGI` (62) ve `GRADYAN_PAYI` (25) sabitleri de kalktı; yalnızca
- * gradyanın yüksekliğini hesaplamak için vardılar. Kapsülün 62px'i sınıf olarak
- * (`h-[62px]`) yerinde duruyor.
+ * Kalan bilinmeyen: iOS'un `backdrop-filter`ı kaydırma sırasında nasıl
+ * rasterize ettiği. Ölçmeden dokunulmamalı.
  */
+
+/** Kapsülün kendi yüksekliği — gradyanın nereye kadar uzayacağını belirliyor. */
+const KAPSUL_YUKSEKLIGI = 62;
+
+/** Gradyanın kapsülün ÜSTÜNDE bıraktığı pay; geçişin yumuşadığı mesafe. */
+const GRADYAN_PAYI = 25;
 
 /** Kapsülün altı ile sistem çubuğu arasındaki mesafe (kullanıcı kararı). */
 const ALT_BOSLUK = 8;
+
+/*
+ * 🔴 NAV'IN KONUMU İLE ARKASINDAKİ GRADYAN AYNI SAYILARDAN TÜRÜYOR.
+ *
+ * Bildirilen hata (11 Ağu 2026): *"Aşağı almışsın ama arka planındaki bulanıklık
+ * eski boyutta kalmış. O yüzden 'güvenlik' yazan yer parlama yapmış."* Sebep
+ * bağın olmamasıydı: yükseklik `h-28` (112px) diye SABİT yazılıydı ve alt boşluk
+ * 25 → 8'e inince kapsül aşağı kaydı, gradyan yerinde kaldı; kapsülün üstüne
+ * taşan pay 25 → 42px'e çıktı.
+ *
+ * Artık ikisi de aynı sabitlerden hesaplanıyor: nav bir daha taşınırsa gradyan
+ * kendiliğinden takip eder. `env(safe-area-inset-bottom)` terimi gradyanın
+ * dokunulmaz şeridin ALTINA da uzanmasını sağlıyor — yoksa kapsül aşağı inince
+ * gradyanın alt kenarı görünür bir çizgi bırakırdı.
+ */
+const GRADYAN_YUKSEKLIGI = `calc(${ALT_BOSLUK + KAPSUL_YUKSEKLIGI + GRADYAN_PAYI}px + env(safe-area-inset-bottom))`;
 
 /**
  * Sekme başına ALT SINIR — genişliği artık bu değil, `auto-cols-fr` belirliyor.
@@ -185,6 +211,14 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
       className="pointer-events-none fixed inset-x-0 top-0 z-40 md:hidden"
       style={{ height: gorunenYukseklik === null ? "100dvh" : `${gorunenYukseklik}px` }}
     >
+      {/* Kaydırma kenarı: içerik nav'ın altından geçerken yumuşasın diye.
+          Yüksekliği kapsülün konumundan türüyor (gerekçe `GRADYAN_YUKSEKLIGI`de),
+          maskesi `tokens.css › @utility scroll-edge`te. */}
+      <div
+        className="scroll-edge pointer-events-none absolute inset-x-0 bottom-0"
+        style={{ height: GRADYAN_YUKSEKLIGI }}
+      />
+
       <nav
         aria-label="Ana gezinme"
         /*

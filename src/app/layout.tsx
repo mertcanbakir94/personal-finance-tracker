@@ -33,26 +33,31 @@ export const viewport: Viewport = {
    */
   interactiveWidget: "resizes-content",
   /*
-   * 🔴 `themeColor` BİLEREK YOK (11 Ağu 2026, kullanıcı kararı: *"safarinin
-   * toolbar ın solid arkaplanı duruyor. Solid arkaplanını kaldır."*).
+   * 🔴 GERİ GETİRİLDİ (11 Ağu 2026, kullanıcı kararı: *"Dün yaptığın son
+   * versiyonda solid arkaplan gelmiyordu. Sadece o kısım için geriye dönüş
+   * yap."*). Değerler `2b27a44`'teki hâliyle birebir aynı.
    *
-   * iOS Safari'de bu meta'nın varlığı bir tercih değil, bir ANAHTAR:
-   *   tanımlıysa → alt araç çubuğunu ve status bar'ı o renkle DÜZ boyar
-   *   tanımsızsa → varsayılan yarı saydam materyale döner, arkasındaki sayfa
-   *                içeriği çubuğun altından okunur
+   * Kısa bir süre KALDIRILMIŞTI: iOS Safari'de bu meta'nın varlığı bir tercih
+   * değil, bir anahtar — tanımlıysa alt araç çubuğunu ve status bar'ı o renkle
+   * düz boyar, tanımsızsa varsayılan materyale döner. Meta kalkınca ilk açılışta
+   * çubuk şeffaflaştı ama kaydırınca Safari onu yine opaklaştırdı, yani sorun
+   * çözülmedi. Kullanıcı sorunun hiç görülmediği sürüm olarak dünkü hâli
+   * gösterdi ve oraya dönüldü.
    *
-   * Değer dark'ta `#000000`di; nav bar'ın altındaki alan bu yüzden solid siyah
-   * bir bant olarak kalıyordu. Rengi sayfa zeminine eşitlemek çözüm değil —
-   * bant yine solid olur, yalnızca tonu değişir. Tek yol meta'yı hiç
-   * yayımlamamak.
+   * ⚠️ AÇIK KUSUR — dark'ta buradaki `#000000` sayfa zemininden (`--bg-grouped`
+   * = `#1c1c1e`) farklı, yani Safari'nin bandı teoride sayfayla tam
+   * kaynaşmıyor. Değeri `#1c1c1e` yapmak bandı gizleyebilir ama BU TURDA
+   * DENENMEDİ: kullanıcı birebir geri dönüş istedi, değer değiştirmek geri
+   * dönüş olmazdı. Ayrıca ölçüm yok — dün aynı `#000000` ile şikâyet yoktu,
+   * dolayısıyla sorunun kaynağının bu fark olduğu DOĞRULANMADI.
    *
-   * ⚠️ Bu iki uca birden dokunur: status bar da artık sabit renkte değil.
-   * ⚠️ Android Chrome'da adres çubuğu tarayıcının kendi varsayılanına döner.
-   *
-   * `giris/page.tsx` KENDİ `themeColor`ını tanımlamaya devam ediyor ve etkilenmez:
-   * orada tam ekran bir görsel var, chrome'un görselle aynı renkte olması
-   * İSTENİYOR — o sayfanın sorunu bandın varlığı değil, rengiydi.
+   * `giris/page.tsx` kendi `themeColor`ını tanımlamaya devam ediyor ve buradaki
+   * değeri ezer.
    */
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
