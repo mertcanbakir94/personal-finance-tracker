@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Ikon } from "@/components/ikon";
 import { aktifSekmeIndeksi, gorunenTabSekmeleri } from "@/config/navigasyon";
 import { sinif } from "@/lib/sinif";
@@ -120,29 +121,75 @@ const SEKME_OLCUSU = gorunenTabSekmeleri.length <= 3 ? "min-w-[76px] px-5" : "mi
  * Minimize-on-scroll bilinçli olarak YAPILMADI — finansal tablo tararken
  * navigasyonun kaybolması maliyetli. Karar günlüğüne bakınız.
  */
+/**
+ * Görünen alanın yüksekliği — `100dvh` DEĞİL, tarayıcının ÖLÇTÜĞÜ değer.
+ *
+ * 🔴 Bildirilen hata (11 Ağu 2026, iOS Safari): *"En altta blur kesiliyor."*
+ * Kapsülün çevresi bulanıklaşıyor ama gradyanın alt kenarı ekranın gerçek
+ * altına ulaşmıyor; araç çubuğunun hemen üstünde net bir şerit kalıyor.
+ *
+ * Sebep gradyanda değil KAPTA: gradyan da nav da kabın altına yaslı, kap ise
+ * `100dvh` ile boyutlanıyordu. `dvh` bir YAKLAŞIM — iOS Safari'de araç çubuğu
+ * genişleyip daralırken güncellemesi gecikiyor ve kabın altı görünen alanın
+ * altıyla örtüşmüyor. Aynı kök, daha önce konuşulan "nav olması gerekenden
+ * yukarıda duruyor" belirtisini de üretiyor: iki şikâyet, tek sebep.
+ *
+ * `visualViewport.height` yaklaşım değil ÖLÇÜM: tarayıcı görünen alanın o anki
+ * yüksekliğini bildiriyor ve araç çubuğu her hareket ettiğinde `resize` ile
+ * haber veriyor.
+ *
+ * ⚠️ SSR'da ve `visualViewport` desteklenmiyorsa `null` dönüyor; çağıran
+ * `100dvh`'ye düşüyor. İlk boyama bugünkü davranışla birebir aynı, ölçüm ilk
+ * effect'te devreye giriyor.
+ *
+ * ⚠️ `offsetTop` bilerek yok sayılıyor. Klavye açılınca visual viewport hem
+ * küçülüyor hem kayabiliyor; kap `fixed top-0` olduğu için yalnızca yükseklik
+ * anlamlı. Klavye zaten sheet içinde açılıyor ve sheet tab bar'ı örtüyor.
+ */
+function useGorunenYukseklik(): number | null {
+  const [yukseklik, setYukseklik] = useState<number | null>(null);
+
+  useEffect(() => {
+    const gorunen = window.visualViewport;
+    if (!gorunen) return;
+
+    const guncelle = () => setYukseklik(gorunen.height);
+    guncelle();
+    gorunen.addEventListener("resize", guncelle);
+    return () => gorunen.removeEventListener("resize", guncelle);
+  }, []);
+
+  return yukseklik;
+}
+
 export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
   const yol = usePathname();
   /* Liste açıkça geçiliyor: `aktifSekmeIndeksi`'nin varsayılanı sidebar
      listesi (`gorunenSekmeler`) ve orada Ayarlar yok — varsayılana bırakılsa
      /ayarlar'da hiçbir sekme aktif görünmezdi. */
   const aktifIndeks = aktifSekmeIndeksi(yol, gorunenTabSekmeleri);
+  const gorunenYukseklik = useGorunenYukseklik();
 
   return (
     /*
-     * 🔴 Alta yaslı her şey ÜSTTEN sabitlenmiş, `100dvh` yüksekliğinde bir
-     * sarmalayıcının içinde duruyor — doğrudan `fixed bottom-0` DEĞİL.
+     * 🔴 Alta yaslı her şey ÜSTTEN sabitlenmiş bir sarmalayıcının içinde
+     * duruyor — doğrudan `fixed bottom-0` DEĞİL.
      *
      * `position: fixed; bottom: 0` LAYOUT viewport'a yaslanır. Mobil tarayıcıda
      * adres çubuğu açıkken layout viewport görünen alandan uzun oluyor
      * (ölçüldü: layout 953, görünen 812) ve tab bar görünenin 141px ALTINDA
-     * kalıyor. Kullanıcı kaydırıp tarayıcı çubuğunu toplayana kadar bar ortada
-     * yok, toplanırken de yerine sıçrayarak geliyor — bildirilen "kayboldu,
-     * biraz daha scroll edince geldi ama bozuk" davranışı tam olarak bu.
+     * kalıyor. Kullanıcı kaydırıp çubuğu toplayana kadar bar ortada yok,
+     * toplanırken de yerine sıçrayarak geliyor.
      *
-     * `dvh` GÖRÜNEN yüksekliği izliyor: üstten sabitlenmiş 100dvh'lik kabın alt
-     * kenarı her zaman gerçek alt kenar, çocuklar oraya `absolute` yaslanıyor.
+     * Yükseklik `useGorunenYukseklik()`ten geliyor, `100dvh` yalnızca yedek —
+     * gerekçe hook'un başlığında. Kabın alt kenarı gerçek alt kenar olunca hem
+     * nav hem arkasındaki gradyan doğru yere oturuyor; ikisi de buraya
+     * `absolute` yaslı.
      */
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[100dvh] md:hidden">
+    <div
+      className="pointer-events-none fixed inset-x-0 top-0 z-40 md:hidden"
+      style={{ height: gorunenYukseklik === null ? "100dvh" : `${gorunenYukseklik}px` }}
+    >
       {/* scroll edge effect — içerik kapsülün altına kayınca */}
       <div
         className="scroll-edge pointer-events-none absolute inset-x-0 bottom-0"
