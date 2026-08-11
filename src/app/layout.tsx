@@ -32,10 +32,27 @@ export const viewport: Viewport = {
    * görsel viewport'u küçültür, alanı görünür kılmak Safari'nin işidir.
    */
   interactiveWidget: "resizes-content",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-  ],
+  /*
+   * 🔴 `themeColor` BİLEREK YOK (11 Ağu 2026, kullanıcı kararı: *"safarinin
+   * toolbar ın solid arkaplanı duruyor. Solid arkaplanını kaldır."*).
+   *
+   * iOS Safari'de bu meta'nın varlığı bir tercih değil, bir ANAHTAR:
+   *   tanımlıysa → alt araç çubuğunu ve status bar'ı o renkle DÜZ boyar
+   *   tanımsızsa → varsayılan yarı saydam materyale döner, arkasındaki sayfa
+   *                içeriği çubuğun altından okunur
+   *
+   * Değer dark'ta `#000000`di; nav bar'ın altındaki alan bu yüzden solid siyah
+   * bir bant olarak kalıyordu. Rengi sayfa zeminine eşitlemek çözüm değil —
+   * bant yine solid olur, yalnızca tonu değişir. Tek yol meta'yı hiç
+   * yayımlamamak.
+   *
+   * ⚠️ Bu iki uca birden dokunur: status bar da artık sabit renkte değil.
+   * ⚠️ Android Chrome'da adres çubuğu tarayıcının kendi varsayılanına döner.
+   *
+   * `giris/page.tsx` KENDİ `themeColor`ını tanımlamaya devam ediyor ve etkilenmez:
+   * orada tam ekran bir görsel var, chrome'un görselle aynı renkte olması
+   * İSTENİYOR — o sayfanın sorunu bandın varlığı değil, rengiydi.
+   */
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
