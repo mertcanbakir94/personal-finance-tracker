@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { Sayfa } from "@/components/layout/sayfa";
 import { SIRA_COOKIE, siraCoz } from "@/config/ozet-widgetlari";
-import { hesaplariGetir } from "@/features/hesaplar/sorgular";
+import { hesaplariGetir, netServetSerisi } from "@/features/hesaplar/sorgular";
+import { fiyatTazeligi, portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
 import { piyasaVerisi } from "@/lib/piyasa/kaynaklar";
 import { type OzetDurum, OzetIcerik } from "./ozet-icerik";
 
@@ -45,11 +46,23 @@ export default async function OzetSayfasi({
    * dönseydi "hesabım kayboldu" diye okunurdu); `piyasaVerisi()` ise kısmi
    * başarısızlığı kendi içinde karşılıyor, o yüzden burada try/catch yok.
    */
-  const [piyasa, hesapKayitlari] = await Promise.all([piyasaVerisi(), hesaplariGetir()]);
+  /* Pozisyonlar da aynı sepette: Özet'in "Pozisyonlar" kartı bugüne kadar
+     yalnızca örnek veriyle doluyordu, gerçek kullanıcıda hep boş kalıyordu. */
+  const [piyasa, hesapKayitlari, portfoy, tazelikKayitlari, netServetNoktalari] = await Promise.all(
+    [piyasaVerisi(), hesaplariGetir(), portfoyVerisiniGetir(), fiyatTazeligi(), netServetSerisi()],
+  );
 
   return (
     <Sayfa baslik="Özet">
-      <OzetIcerik durum={gecerli} piyasa={piyasa} sira={sira} hesapKayitlari={hesapKayitlari} />
+      <OzetIcerik
+        durum={gecerli}
+        piyasa={piyasa}
+        sira={sira}
+        hesapKayitlari={hesapKayitlari}
+        pozisyonKayitlari={portfoy.pozisyonlar}
+        tazelikKayitlari={tazelikKayitlari}
+        netServetNoktalari={netServetNoktalari}
+      />
     </Sayfa>
   );
 }

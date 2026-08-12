@@ -7,6 +7,7 @@ import { CipGrup, SecimListesi, type SecimSecenegi } from "@/components/form/sec
 import { SembolArama } from "@/components/form/sembol-arama";
 import { YatirimHesapSecici } from "@/components/form/yatirim-hesap-secici";
 import { Ikon } from "@/components/ikon";
+import { useBildirim } from "@/components/layout/bildirimler";
 import { Alan } from "@/components/ui/alan";
 import { Buton } from "@/components/ui/buton";
 import { Girdi } from "@/components/ui/girdi";
@@ -27,7 +28,7 @@ import {
 import type { KatalogSinifi } from "@/features/enstrumanlar/katalog-ara";
 import { yatirimKaydet } from "@/features/yatirimlar/actions";
 import { bugunIso } from "@/lib/bicimle";
-import { KUR_ONDALIK, paraKurusa } from "@/lib/para-girisi";
+import { FON_ONDALIK, KUR_ONDALIK, paraMikroya } from "@/lib/para-girisi";
 
 /**
  * Yatırım ekle — üç adım: **ne aldın → alt ürün → detaylar**.
@@ -81,12 +82,37 @@ const KATALOG_SINIFI: Partial<Record<AnaUrun, KatalogSinifi>> = {
   fon: "tefas_fon",
 };
 
-export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => void }) {
+/**
+ * Enstrümanı ÇAĞIRAN belirlediğinde — `/portfoy/THYAO`daki "Lot ekle".
+ *
+ * 🔴 Kullanıcı zaten THYAO sayfasındayken "Ne aldın? → Hisse → THYAO ara"
+ * dizisini tekrar yürütmek, bildiği bir şeyi üç dokunuşta yeniden söyletmekti;
+ * üstelik yanlış sembolü seçip başka pozisyona lot yazma ihtimali de vardı.
+ */
+export interface SabitEnstruman {
+  ana: AnaUrun;
+  sembol: string;
+  /** Katalog adı — kilitli adımın özet satırında görünüyor. */
+  ad: string;
+}
+
+export function YatirimEkleSheet({
+  acik,
+  kapat,
+  sabit,
+}: {
+  acik: boolean;
+  kapat: () => void;
+  /** Verilirse 1. ve 2. adım cevaplı+kilitli açılır, sihirbaz 3. adımdan başlar. */
+  sabit?: SabitEnstruman;
+}) {
   const router = useRouter();
-  const [aktif, setAktif] = useState(1);
-  const [ana, setAna] = useState<AnaUrun | null>(null);
-  const [alt, setAlt] = useState<string | null>(null);
-  const [altAdi, setAltAdi] = useState<string | null>(null);
+  const bildir = useBildirim();
+  /* Sabit enstrümanda ilk iki soru zaten cevaplı — sihirbaz Detaylar'da açılıyor. */
+  const [aktif, setAktif] = useState(sabit ? 3 : 1);
+  const [ana, setAna] = useState<AnaUrun | null>(sabit?.ana ?? null);
+  const [alt, setAlt] = useState<string | null>(sabit?.sembol ?? null);
+  const [altAdi, setAltAdi] = useState<string | null>(sabit?.ad ?? null);
   const [islem, setIslem] = useState("alis");
   const [islemTarihi, setIslemTarihi] = useState(bugunIso);
   const [vadeBaslangici, setVadeBaslangici] = useState(bugunIso);
@@ -139,10 +165,16 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
     katalogSinifi !== undefined && alt !== null && hesapId !== null && tutarDolu && miktarDolu;
 
   const kaydet = async () => {
-    if (katalogSinifi === undefined || alt === null || hesapId === null) return;
+    /* `ana` da kontrol ediliyor: `katalogSinifi` zaten ondan türüyor ama
+       derleyici bağı kuramıyor ve onay metnindeki `MIKTAR_ETIKETI[ana]`
+       erişimi tipsiz kalıyordu. */
+    if (ana === null || katalogSinifi === undefined || alt === null || hesapId === null) return;
 
-    const kurus = paraKurusa(temettu ? temettuTutari : fiyat);
-    if (kurus === null || kurus <= 0n) {
+    /* 🔴 `paraKurusa` DEĞİL: o metni kuruşa indiriyor ve fonun 6 ondalığını
+       daha sunucuya varmadan siliyordu. Mikro-lira (1e-6 ₺) hem hisseyi hem
+       fonu kayıpsız taşıyor (`lib/para.ts › BirimFiyat`). */
+    const mikro = paraMikroya(temettu ? temettuTutari : fiyat);
+    if (mikro === null || mikro <= 0n) {
       setKayitHatasi(temettu ? "Temettü tutarı geçersiz." : "Birim fiyat geçersiz.");
       return;
     }
@@ -156,22 +188,49 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
       islem: temettu ? "temettu" : islem === "satis" ? "satis" : "alis",
       tarih: islemTarihi,
       miktarMetni: miktar,
-      kurusMetni: kurus.toString(),
+      mikroMetni: mikro.toString(),
     });
     setKaydediliyor(false);
 
     if (sonuc.hata !== undefined) {
+      /* 🔴 HATA BİLDİRİMDE DEĞİL, SATIR İÇİNDE. HIG: "Use an alert — not a
+         notification — to display an error message." Kullanıcının düzeltmesi
+         gereken bir girdi söz konusu; mesaj formun içinde, alanların yanında
+         kalmalı ki düzeltirken hâlâ görünsün. */
       setKayitHatasi(sonuc.hata);
       return;
     }
     kapat();
-    router.push("/portfoy");
+
+    /* Onay, sheet KAPANDIKTAN sonra: kapanan yüzeyin üstünde beliren bir kart
+       hangisinin hangisini kapattığını okunmaz hâle getirirdi. */
+    bildir({
+      ton: "basari",
+      baslik: temettu
+        ? "Temettü kaydedildi"
+        : islem === "satis"
+          ? "Satış kaydedildi"
+          : "Yatırım eklendi",
+      aciklama: temettu ? (altAdi ?? alt) : `${alt} · ${miktar} ${MIKTAR_ETIKETI[ana]}`,
+    });
+    /* Sabit enstrümanda kullanıcı zaten o pozisyonun sayfasında; `/portfoy`e
+       itmek onu az önce baktığı ekrandan koparırdı. `refresh()` sunucu
+       bileşenlerini yeniden çalıştırıyor, yeni lot yerinde beliriyor. */
+    if (sabit) router.refresh();
+    else router.push("/portfoy");
   };
 
   return (
-    <Sheet acik={acik} kapat={kapat} baslik="Yatırım ekle">
+    <Sheet acik={acik} kapat={kapat} baslik={sabit ? `${sabit.sembol} · lot ekle` : "Yatırım ekle"}>
       <Sihirbaz>
-        <Adim no={1} baslik="Ne aldın?" ozet={tanim?.ad} acik={aktif === 1} ac={() => setAktif(1)}>
+        <Adim
+          no={1}
+          baslik="Ne aldın?"
+          ozet={tanim?.ad}
+          acik={aktif === 1}
+          ac={() => setAktif(1)}
+          kilitli={sabit !== undefined}
+        >
           <SecimListesi
             secenekler={ANA_URUN_SECENEKLERI}
             deger={ana}
@@ -188,6 +247,7 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
             acik={aktif === 2}
             ac={() => setAktif(2)}
             not={URUN_NOTU[ana]}
+            kilitli={sabit !== undefined}
           >
             {tanim.altSecim === "liste" && (
               <CipGrup
@@ -325,13 +385,18 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
                       autoComplete="off"
                       autoFocus
                     />
-                    {/* Dövizde bu alan KUR: 4 ondalık. 2'ye kırpılsa 47,7123 →
-                        47,71 olur ve değerlemenin tamamı kayar. */}
+                    {/* Ondalık ÜRÜNE GÖRE. Dövizde kur 4 hane: 2'ye kırpılsa
+                        47,7123 → 47,71 olur ve değerlemenin tamamı kayar.
+                        Fonda NAV 6 hane: kuruşa inince AFA'da 0,38 puanlık K/Z
+                        sapması ölçüldü (12 Ağu 2026). Hissede 2 yeterli —
+                        BIST zaten kuruş adımıyla işlem görüyor. */}
                     <ParaGirdi
                       etiket={FIYAT_ETIKETI[ana]}
                       deger={fiyat}
                       degistir={setFiyat}
-                      ondalik={ana === "doviz" ? KUR_ONDALIK : undefined}
+                      ondalik={
+                        ana === "doviz" ? KUR_ONDALIK : ana === "fon" ? FON_ONDALIK : undefined
+                      }
                       className="flex-1"
                     />
                   </div>

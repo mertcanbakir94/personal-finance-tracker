@@ -9,7 +9,7 @@
  * render içinde ASLA yaratılmaz.
  */
 
-import { type Kurus, kurustanSayiya } from "./para";
+import { type BirimFiyat, FIYAT_OLCEK, type Kurus, kurustanSayiya } from "./para";
 
 const paraFmt = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -57,6 +57,62 @@ export function tl(k: Kurus): string {
   return `${sayi} ${sembol}`;
 }
 
+/*
+ * BİRİM FİYAT biçimi — `tl()`den ayrı, çünkü girdi kuruş değil mikro-lira
+ * (`para.ts › BirimFiyat`).
+ *
+ * 🔴 ONDALIK SAYISI DEĞİŞKEN: en az 2, en çok 6.
+ *
+ * Sabit 6 yazsaydım BIST hisseleri "301,000000 ₺" olurdu — beş basamak
+ * gürültü. Sabit 2 yazsaydım fonun 3,871234 ₺'si 3,87'ye inerdi ve bu birimin
+ * varlık sebebi ortadan kalkardı. Anlamlı basamak neyse o görünüyor.
+ */
+const fiyatHavuz = new Map<number, Intl.NumberFormat>();
+
+const fiyatBicimi = (ondalik: number): Intl.NumberFormat => {
+  let fmt = fiyatHavuz.get(ondalik);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat("tr-TR", {
+      style: "currency",
+      currency: "TRY",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: ondalik,
+    });
+    fiyatHavuz.set(ondalik, fmt);
+  }
+  return fmt;
+};
+
+/** Mikro-lira → "3,871234 ₺" · "301,00 ₺" */
+export function tlFiyat(f: BirimFiyat, enCokOndalik = 6): string {
+  const parcalar = fiyatBicimi(Math.min(6, Math.max(2, enCokOndalik))).formatToParts(
+    Number(f) / 1e6,
+  );
+  const sembol = parcalar.find((p) => p.type === "currency")?.value ?? "₺";
+  const sayi = parcalar
+    .filter((p) => p.type !== "currency" && !(p.type === "literal" && p.value.trim() === ""))
+    .map((p) => p.value)
+    .join("");
+  return `${sayi} ${sembol}`;
+}
+
+/**
+ * Dar satırlar için KISA birim fiyat — "301,00 ₺" · "1,29 ₺" · "0,004512 ₺".
+ *
+ * 🔴 Altı ondalık her yere sığmıyor. 320px'te Özet'in pozisyon satırı
+ * `3.000 pay · 1,287285 ₺` yazamıyor, `3.000 pay · 1,…` diye kırpıyordu
+ * (ölçüldü) — kırpılmış sayı hiç sayı olmamasından kötü.
+ *
+ * 🔴 Kural körlemesine "iki ondalık" DEĞİL. 0,004512 ₺'lik bir fon payı iki
+ * ondalıkta "0,00 ₺" olurdu; kısaltma orada bilgiyi kırpmayı bırakıp yok
+ * ediyor. 1 ₺'nin altında tam hassasiyet korunuyor.
+ *
+ * Hassasiyetin gerçekten okunması gereken yerler (pozisyon detayı, lot defteri)
+ * `tlFiyat`ı doğrudan çağırmaya devam ediyor.
+ */
+export const tlFiyatKisa = (f: BirimFiyat): string =>
+  tlFiyat(f, f >= FIYAT_OLCEK || f <= -FIYAT_OLCEK ? 2 : 6);
+
 /** İşaretli: "+1.234,56 ₺" / "−1.234,56 ₺" */
 export function tlIsaretli(k: Kurus): string {
   if (k === 0n) return tl(0n);
@@ -64,13 +120,18 @@ export function tlIsaretli(k: Kurus): string {
   return `${k > 0n ? "+" : "−"}${tl(mutlak)}`;
 }
 
-/* İki ondalıklı kompakt biçim — dar aralıklı eksenler için. Günlük net servet
-   görünümünde aralık 2,73–2,85 Mn; tek ondalıkla üç tick birden "2,8 Mn"
-   basıyor ve eksen okunmaz hâle geliyordu (ölçüldü). */
-const kompaktIkiFmt = new Intl.NumberFormat("tr-TR", {
-  notation: "compact",
-  maximumFractionDigits: 2,
-});
+/*
+ * Basamak sayısına göre kompakt biçimleyici havuzu.
+ *
+ * 🔴 Intl NESNESİ RENDER İÇİNDE YARATILMIYOR. Eskiden bir ve iki ondalık için
+ * iki sabit vardı; eksen artık aralığa göre 0–6 arası basamak isteyebiliyor
+ * (Günlük pencerede portföy 11.386,86 → 11.387,81 ₺ oynuyor, iki ondalıkta beş
+ * tick'in beşi de "11,39 B" basıyordu — ölçüldü). Sabit listesi yerine
+ * tembel havuz: en fazla yedi nesne, hepsi modül ömrü boyunca yaşıyor.
+ */
+const kompaktHavuz = new Map<number, Intl.NumberFormat>([[1, kompaktFmt]]);
+
+const EN_COK_KOMPAKT_BASAMAK = 6;
 
 /**
  * 2847300 → "2,8 Mn" · `basamak: 2` ile → "2,85 Mn"
@@ -79,8 +140,39 @@ const kompaktIkiFmt = new Intl.NumberFormat("tr-TR", {
  * Varsayılan tek ondalık: geniş aralıklı eksende ikinci hane gürültü. Çağıran
  * aralığın darlığını bilir, basamağı o seçer.
  */
-export const kompakt = (n: number, basamak: 1 | 2 = 1): string =>
-  (basamak === 2 ? kompaktIkiFmt : kompaktFmt).format(n);
+export function kompakt(n: number, basamak = 1): string {
+  const b = Math.min(EN_COK_KOMPAKT_BASAMAK, Math.max(0, Math.round(basamak)));
+  let fmt = kompaktHavuz.get(b);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: b });
+    kompaktHavuz.set(b, fmt);
+  }
+  return fmt.format(n);
+}
+
+const eksenHavuz = new Map<number, Intl.NumberFormat>();
+
+/**
+ * Grafik ekseni için DÜZ sayı — kompakt değil, para birimi işareti yok.
+ *
+ * 🔴 Kompakt biçimin bir tabanı var: "B" bin demek, dolayısıyla bir ondalık
+ * 100 ₺'ye denk geliyor. Aralık 1 ₺ olduğunda ayrışmak için dört ondalık
+ * gerekiyor ve eksen `11,3879 B` yazıyor — okunacak bir sayı değil, hata gibi
+ * duruyor (kullanıcı bildirdi, 12 Ağu 2026). O noktada kompaktı bırakıp
+ * `11.386,86` yazmak hem kısa hem doğru.
+ */
+export function eksenSayisi(n: number, basamak: number): string {
+  const b = Math.min(2, Math.max(0, Math.round(basamak)));
+  let fmt = eksenHavuz.get(b);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat("tr-TR", {
+      minimumFractionDigits: b,
+      maximumFractionDigits: b,
+    });
+    eksenHavuz.set(b, fmt);
+  }
+  return fmt.format(n);
+}
 
 /* İki basamaklı ikinci bir yüzde biçimlendiricisi — piyasa günlük değişimi
    için. Finansta günlük değişim iki haneyle kote edilir (+%2,41); tek hane

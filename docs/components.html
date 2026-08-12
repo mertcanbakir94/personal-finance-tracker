@@ -31,6 +31,7 @@
   <a href="#kontrol" data-ikon="settings" data-boy="16">Anahtar &amp; Segment</a>
 
   <h4>Bileşenler — Gösterim</h4>
+  <a href="#bildirim" data-ikon="info" data-boy="16">Bildirim</a>
   <a href="#rozet" data-ikon="check" data-boy="16">Rozet</a>
   <a href="#metrik" data-ikon="chart-line-up" data-boy="16">Metrik</a>
   <a href="#ilerleme" data-ikon="wallet" data-boy="16">İlerleme</a>
@@ -407,6 +408,73 @@
         <label><input type="radio" name="tur2">Transfer</label>
       </div>
     </fieldset>
+  </div>
+</section>
+
+<section class="bolum" id="bildirim">
+  <h2>Bildirim</h2>
+  <p class="aciklama">
+    Tamamlanan bir eylemin geçici onayı. Sağ üstten düşer, birkaç saniye durur, kendiliğinden
+    kapanır. Kaynak tasarım Apple <em>iOS&nbsp;27</em> kitindeki
+    <em>Notifications › Notification&nbsp;-&nbsp;Collapsed</em> banner'ı: 14px dolgu, 10px boşluk,
+    64px asgari yükseklik, 15px başlık (Semibold, −0,23pt) + 15px gövde, önde kare ikon yuvası.
+  </p>
+  <p class="aciklama">
+    <strong>Sistem bildirimi değil.</strong> HIG: <em>“Your app’s notifications don’t appear when
+    your app is in the front”</em> — uygulama öndeyken sistem bildirimi gösterilmez, bilgi
+    “discoverable but not distracting” bir biçimde sunulur. Bu bileşen o boşluğu doldurur.
+  </p>
+  <p class="aciklama">
+    <strong>Hata mesajı buraya girmez.</strong> HIG: <em>“Use an alert — not a notification — to
+    display an error message.”</em> Kullanıcının düzeltmesi gereken form hataları alanın yanında,
+    satır içinde kalır; <code>hata</code> tonu yalnızca <em>eylem tamamlanamadı</em> haberi için.
+  </p>
+
+  <div class="ornek">
+    <div class="bildirim bildirim--basari glass">
+      <span class="bildirim__yuva" data-ikon="check" data-boy="20"></span>
+      <span class="bildirim__metin">
+        <span class="bildirim__baslik">Yatırım eklendi</span>
+        <span class="bildirim__alt">THYAO · 25 adet</span>
+      </span>
+    </div>
+    <div class="bildirim bildirim--hata glass">
+      <span class="bildirim__yuva" data-ikon="circle-xmark" data-boy="20"></span>
+      <span class="bildirim__metin">
+        <span class="bildirim__baslik">Kayıt silinemedi</span>
+        <span class="bildirim__alt">Bağlantı koptu, tekrar dene</span>
+      </span>
+    </div>
+    <div class="bildirim bildirim--uyari glass">
+      <span class="bildirim__yuva" data-ikon="triangle-warning" data-boy="20"></span>
+      <span class="bildirim__metin">
+        <span class="bildirim__baslik">Kayıt silindi</span>
+        <span class="bildirim__alt">THYAO · Alış</span>
+      </span>
+    </div>
+    <div class="bildirim bildirim--bilgi glass">
+      <span class="bildirim__yuva" data-ikon="info" data-boy="20"></span>
+      <span class="bildirim__metin">
+        <span class="bildirim__baslik">Fiyatlar güncellendi</span>
+        <span class="bildirim__alt">BIST kapanışı · 11 Ağu</span>
+      </span>
+    </div>
+  </div>
+
+  <p class="aciklama">
+    <strong>Süre tona göre:</strong> başarı ve bilgi 4&nbsp;sn, uyarı ve hata 7&nbsp;sn.
+    “Eklendi” onayı okunmasa da bir şey kaybedilmez; “silinemedi” okunmazsa kullanıcı işin
+    bittiğini sanır. İmleç üstündeyken ve odaktayken sayaç <em>durur</em> (WCAG&nbsp;2.2.1 —
+    Timing Adjustable). Klavye yolu Esc. Aynı anda en fazla üç bildirim durur.
+  </p>
+
+  <div class="ornek">
+    <div class="satir">
+      <button type="button" class="btn btn--dolgulu" data-bildirim="basari">Başarı</button>
+      <button type="button" class="btn btn--renkli" data-bildirim="uyari">Uyarı</button>
+      <button type="button" class="btn btn--renkli" data-bildirim="hata">Hata</button>
+      <button type="button" class="btn btn--renkli" data-bildirim="bilgi">Bilgi</button>
+    </div>
   </div>
 </section>
 

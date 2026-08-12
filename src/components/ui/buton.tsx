@@ -1,7 +1,15 @@
 import type { ButtonHTMLAttributes } from "react";
 import { sinif } from "@/lib/sinif";
 
-type ButonGorunum = "dolgulu" | "renkli" | "duz" | "yikici" | "yikici-renkli";
+/*
+ * `duz` (şeffaf zemin + accent metin) KALDIRILDI — 12 Ağu 2026 kullanıcı
+ * kararı: "arkaplanı olmayan butonları da gri versiyonda kullan".
+ *
+ * Dört kullanımının dördü de vazgeç/ikincil eylemdi ve `renkli`ye taşındı.
+ * Varyantı boş bırakmak yerine sildim: kalsaydı biri onu seçip aynı sorunu
+ * (yan yana iki mavi, hangisi birincil belli değil) geri getirirdi.
+ */
+type ButonGorunum = "dolgulu" | "renkli" | "yikici" | "yikici-renkli";
 type ButonBoy = "sm" | "md" | "lg";
 
 interface ButonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,14 +21,31 @@ interface ButonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Renkler aksiyon ailesinden: Apple'ın ham #0088FF'i beyaz metin altında
  * 3,52:1 verir ve AA'dan geçmez. Ölçümler docs/design-system.md §13.3.
  *
- * Hover'da SADECE dolgulu ve yıkıcı zemin değiştirir, o da yalnızca light
- * mode'da. Accent metinli varyantlarda (renkli/düz) zemin açılırsa metin
- * AA'nın altına düşüyor — oradaki geri bildirim hareketle veriliyor (§Hareket).
+ * Hover'da dolgulu ve yıkıcı zemin değiştirir, o da yalnızca light mode'da.
+ *
+ * 🔴 İKİNCİL BUTONLAR GRİ, SOLUK MAVİ DEĞİL (12 Ağu 2026 kullanıcı kararı).
+ *
+ * `renkli` eskiden %15 mavi tint + mavi metindi. Yan yana geldiğinde — "Sat"
+ * ile "Düzenle", "Vazgeç" ile "Kaydı sil" — iki mavi ton yarışıyor, hangisinin
+ * birincil olduğu okunmuyordu. Aksiyon rengi TEK bir eylem için ayrılmalı;
+ * ikincil olan geri çekilmeli.
+ *
+ * Gri uydurulmuş bir renk değil: tasarım sisteminin kendi `Fills/Secondary`
+ * token'ı (`--fill-2`, design-system.md §75) — listelerde ve girdilerde zaten
+ * kullanılan nötr dolgu.
+ *
+ * Yan fayda: metin artık `--label` (tam kontrast). Mavi metnin AA sınırında
+ * dolaşma sorunu ortadan kalktığı için `renkli` hover'da zemin KOYULAŞABİLİYOR;
+ * eski yorumdaki "accent metinli varyantta zemin açılırsa AA altına düşer"
+ * kısıtı gri varyant için geçerli değil.
+ *
+ * Artık şeffaf zeminli varyant yok: her ikincil eylem aynı gri dolguyu
+ * kullanıyor, böylece "Vazgeç" bir ekranda düğme bir ekranda metin gibi
+ * görünmüyor.
  */
 const GORUNUM: Record<ButonGorunum, string> = {
   dolgulu: "bg-[var(--blue-aksiyon)] text-white hover:bg-[var(--blue-aksiyon-hover)]",
-  renkli: "bg-[color-mix(in_srgb,var(--blue)_15%,transparent)] text-[var(--blue-metin)]",
-  duz: "bg-transparent text-[var(--blue-metin)]",
+  renkli: "bg-[var(--fill-2)] text-[var(--label)] hover:bg-[var(--hover-guclu)]",
   yikici: "bg-[var(--red-aksiyon)] text-white hover:bg-[var(--red-aksiyon-hover)]",
   // İkincil + yıkıcı: çıkış, hesap silme gibi geri dönüşü olan ama vurgulu
   // olmaması gereken eylemler. Tint %15'te sabit — %22'ye derinleştirmek

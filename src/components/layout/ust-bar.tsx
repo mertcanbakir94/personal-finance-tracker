@@ -101,7 +101,20 @@ export function UstBar({
     const bar = barRef.current;
     if (!bar) return;
 
-    const olc = () => setBarYuksekligi(bar.offsetHeight);
+    const olc = () => {
+      setBarYuksekligi(bar.offsetHeight);
+      /*
+       * 🔴 ÖLÇÜM DIŞARIYA DA AÇILIYOR. Bildirim yığını bar'ın ALTINDAN başlamak
+       * zorunda: üstten inen kart "Ekle" butonunun üstüne biniyordu (kullanıcı
+       * bildirdi, 12 Ağu 2026). Sabit bir sayı yazmak yetmezdi — bar tek
+       * satırda ~92px, geri butonuyla iki satıra çıkınca ~130px.
+       *
+       * Değişken kökte: yığın `Kabuk` ağacında bar'ın kardeşi değil, uzak bir
+       * yerde duruyor; prop olarak taşımak `Sayfa` → `Kabuk` yönünde ters bir
+       * bağımlılık kurardı.
+       */
+      document.documentElement.style.setProperty("--ust-bar-yuksekligi", `${bar.offsetHeight}px`);
+    };
     olc();
     const gozlemci = new ResizeObserver(olc);
     gozlemci.observe(bar);

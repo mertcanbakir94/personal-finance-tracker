@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { CipGrup } from "@/components/form/secim";
+import { type BildirimGirdisi, useBildirim } from "@/components/layout/bildirimler";
 import { Buton } from "@/components/ui/buton";
 import { Girdi } from "@/components/ui/girdi";
 import { ParaGirdi } from "@/components/ui/para-girdi";
 import { Sheet } from "@/components/ui/sheet";
 import { TarihGirdi } from "@/components/ui/tarih-girdi";
 import { yatirimGuncelle, yatirimSat, yatirimSil } from "@/features/yatirimlar/actions";
-import { tarihUzun, tl } from "@/lib/bicimle";
-import { paraKurusa } from "@/lib/para-girisi";
-import type { Lot } from "@/lib/portfoy-veri";
+import { tarihUzun, tl, tlFiyat } from "@/lib/bicimle";
+import { FON_ONDALIK, paraMikroya } from "@/lib/para-girisi";
+import { LOT_ISLEM_ADI, type Lot, type VarlikSinifi } from "@/lib/portfoy-veri";
 
 /**
  * Lot satırının eylemleri — **Düzenle · Sat · Sil**.
@@ -43,6 +44,8 @@ const ISLEM_SECENEKLERI = [
 interface LotEylemSheetProps {
   lot: Lot;
   birim: string;
+  /** Fiyat girdisinin ondalık sayısını belirliyor — fon NAV'ı 6 hane taşır. */
+  sinif: VarlikSinifi;
   acik: boolean;
   kapat: () => void;
   /**
@@ -54,7 +57,8 @@ interface LotEylemSheetProps {
   silindi?: () => void;
 }
 
-export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemSheetProps) {
+export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEylemSheetProps) {
+  const bildir = useBildirim();
   const [mod, setMod] = useState<Mod>("menu");
   const [islem, setIslem] = useState<string>(lot.islem);
   const [adet, setAdet] = useState(lot.adet === 0 ? "" : String(lot.adet));
@@ -69,8 +73,17 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
     kapat();
   };
 
-  /** Ortak koşu: hata varsa göster, yoksa kapat. */
-  const yurut = async (is: () => Promise<{ hata?: string }>) => {
+  /**
+   * Ortak koşu: hata varsa göster, yoksa kapat ve onay bildirimi gönder.
+   *
+   * 🔴 HATA SHEET'İN İÇİNDE KALIYOR, bildirime çıkmıyor — HIG: "Use an alert —
+   * not a notification — to display an error message." Kullanıcı burada bir
+   * girdiyi düzeltecek; mesaj alanların yanında durmalı.
+   *
+   * 🔴 ONAY SHEET KAPANDIKTAN SONRA. Kapanan yüzeyin üstünde beliren bir kart
+   * hangisinin hangisini kapattığını okunmaz hâle getirirdi.
+   */
+  const yurut = async (is: () => Promise<{ hata?: string }>, onay: BildirimGirdisi) => {
     setCalisiyor(true);
     setHata(null);
     const sonuc = await is();
@@ -80,31 +93,40 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
       return;
     }
     kapatVeSifirla();
+    bildir(onay);
   };
 
-  const kurusVeya = (metin: string): string | null => {
-    const k = paraKurusa(metin);
-    return k === null || k <= 0n ? null : k.toString();
+  /* 🔴 KURUŞ DEĞİL MİKRO-LİRA. `paraKurusa` fonun 6 ondalığını daha sunucuya
+     varmadan siliyordu (`lib/para.ts › BirimFiyat`). */
+  const mikroVeya = (metin: string): string | null => {
+    const m = paraMikroya(metin);
+    return m === null || m <= 0n ? null : m.toString();
   };
 
   const duzenlemeyiKaydet = () =>
-    yurut(async () => {
-      const kurus = kurusVeya(fiyat);
-      if (kurus === null) return { hata: "Fiyat geçersiz." };
-      return yatirimGuncelle(lot.id, {
-        islem: islem === "satis" ? "satis" : islem === "temettu" ? "temettu" : "alis",
-        tarih,
-        miktarMetni: adet,
-        kurusMetni: kurus,
-      });
-    });
+    yurut(
+      async () => {
+        const mikro = mikroVeya(fiyat);
+        if (mikro === null) return { hata: "Fiyat geçersiz." };
+        return yatirimGuncelle(lot.id, {
+          islem: islem === "satis" ? "satis" : islem === "temettu" ? "temettu" : "alis",
+          tarih,
+          miktarMetni: adet,
+          mikroMetni: mikro,
+        });
+      },
+      { ton: "basari", baslik: "Lot güncellendi", aciklama: `${lot.sembol} · ${tarihUzun(tarih)}` },
+    );
 
   const satisiKaydet = () =>
-    yurut(async () => {
-      const kurus = kurusVeya(fiyat);
-      if (kurus === null) return { hata: "Satış fiyatı geçersiz." };
-      return yatirimSat(lot.id, adet, kurus, tarih);
-    });
+    yurut(
+      async () => {
+        const mikro = mikroVeya(fiyat);
+        if (mikro === null) return { hata: "Satış fiyatı geçersiz." };
+        return yatirimSat(lot.id, adet, mikro, tarih);
+      },
+      { ton: "basari", baslik: "Satış kaydedildi", aciklama: `${lot.sembol} · ${adet} ${birim}` },
+    );
 
   const baslik =
     mod === "duzenle"
@@ -124,7 +146,7 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
           {tarihUzun(lot.tarih)} ·{" "}
           {lot.islem === "temettu"
             ? tl(lot.tutar ?? 0n)
-            : `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tl(lot.birimFiyat ?? 0n)}`}
+            : `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tlFiyat(lot.birimFiyat ?? 0n)}`}
         </p>
 
         {mod === "menu" && (
@@ -173,6 +195,7 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
                 }
                 deger={fiyat}
                 degistir={setFiyat}
+                ondalik={sinif === "fon" ? FON_ONDALIK : undefined}
                 className="flex-1"
               />
             </div>
@@ -186,7 +209,7 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
             )}
 
             <div className="flex gap-2">
-              <Buton gorunum="duz" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
                 Vazgeç
               </Buton>
               <Buton
@@ -213,7 +236,7 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
               böylece kâr/zarar geçmişte kalır.
             </p>
             <div className="flex gap-2">
-              <Buton gorunum="duz" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
                 Vazgeç
               </Buton>
               <Buton
@@ -222,14 +245,24 @@ export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemShee
                 className="flex-1"
                 disabled={calisiyor}
                 onClick={() =>
-                  yurut(async () => {
-                    const sonuc = await yatirimSil(lot.id);
-                    /* Yönlendirme kararı ÇAĞIRANDA: kaç lot kaldığını o
+                  yurut(
+                    async () => {
+                      const sonuc = await yatirimSil(lot.id);
+                      /* Yönlendirme kararı ÇAĞIRANDA: kaç lot kaldığını o
                        biliyor. Burada `router.push` çağırmak, sheet'i sayfa
                        yapısına bağımlı kılardı. */
-                    if (sonuc.hata === undefined) silindi?.();
-                    return sonuc;
-                  })
+                      if (sonuc.hata === undefined) silindi?.();
+                      return sonuc;
+                    },
+                    {
+                      /* Silme geri alınamıyor; ton "uyarı" çünkü haber iyi bir
+                       sonuç değil, tamamlanmış bir kayıp. Süresi de daha uzun
+                       (`bildirimler.ts › SURE`). */
+                      ton: "uyari",
+                      baslik: "Kayıt silindi",
+                      aciklama: `${lot.sembol} · ${LOT_ISLEM_ADI[lot.islem]}`,
+                    },
+                  )
                 }
               >
                 {calisiyor ? "Siliniyor…" : "Kaydı sil"}

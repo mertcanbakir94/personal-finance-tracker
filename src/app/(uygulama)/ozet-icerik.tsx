@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { AlanGrafik } from "@/components/grafik/alan-grafik";
 import { CiftCizgi } from "@/components/grafik/cift-cizgi";
 import { Donut } from "@/components/grafik/donut";
 import { GrafikKart } from "@/components/grafik/grafik-kart";
@@ -17,9 +18,12 @@ import { Kart } from "@/components/ui/kart";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
+import { SegmentliKontrol } from "@/components/ui/segmentli-kontrol";
 import { type OzetWidgetId, widgetTanimi } from "@/config/ozet-widgetlari";
 import { type HesapKaydi, kayittanHesap } from "@/features/hesaplar/tipler";
-import { delta, gorelizaman, tarih, tl, tlIsaretli, yuzde } from "@/lib/bicimle";
+import type { TazelikSatiri } from "@/features/yatirimlar/tipler";
+import { delta, gorelizaman, tarih, tl, tlFiyatKisa, tlIsaretli, yuzde } from "@/lib/bicimle";
+import { type DegerNoktasi, degerPeriyotlari } from "@/lib/deger-serisi";
 import {
   ayristirma,
   ayristirmaSerileri,
@@ -27,11 +31,11 @@ import {
   hesaplar,
   reelGetiri,
   tazelik,
-  varlikDagilimi,
 } from "@/lib/ornek-veri";
 import { topla } from "@/lib/para";
 import type { PiyasaSonucu } from "@/lib/piyasa/tipler";
-import { pozisyonlar } from "@/lib/portfoy-veri";
+import { PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
+import { DAGILIM_ADI, type Pozisyon, pozisyonlar } from "@/lib/portfoy-veri";
 
 export type OzetDurum = "dolu" | "bos" | "yukleniyor";
 
@@ -117,15 +121,37 @@ export function OzetIcerik({
   piyasa,
   sira,
   hesapKayitlari,
+  pozisyonKayitlari,
+  tazelikKayitlari,
+  netServetNoktalari,
 }: {
   durum: OzetDurum;
   piyasa: PiyasaSonucu;
   sira: readonly OzetWidgetId[];
   /** Kullanıcının Supabase'deki aktif hesapları — sunucuda okunuyor */
   hesapKayitlari: readonly HesapKaydi[];
+  /** Lotlardan türetilmiş gerçek pozisyonlar — aynı şekilde sunucuda */
+  pozisyonKayitlari: readonly Pozisyon[];
+  /** Kullanıcının sahip olduğu sınıfların fiyat tazeliği — `fiyatTazeligi()` */
+  tazelikKayitlari: readonly TazelikSatiri[];
+  /** Net servetin günlük serisi — `netServetSerisi()` */
+  netServetNoktalari: readonly DegerNoktasi[];
 }) {
   const ac = useAksiyon();
   const ornekVeri = useOrnekVeri();
+
+  /*
+   * Hero eğrisi Portföy'ünkiyle AYNI motordan geçiyor (`degerPeriyotlari`):
+   * pencere tanımları, etiket biçimi ve "pencere dolmadı" açıklaması tek yerde.
+   * İki ekranda iki ayrı hesap olsaydı aynı "Aylık" düğmesi farklı aralıklar
+   * gösterebilirdi.
+   */
+  const [netPeriyot, setNetPeriyot] = useState<PortfoyPeriyot>("aylik");
+  const netPeriyotlar = useMemo(() => degerPeriyotlari(netServetNoktalari), [netServetNoktalari]);
+  const netVeri = netPeriyotlar[netPeriyot];
+  /* İki noktadan azı eğri değil, tek bir işaret — `AlanGrafik` zaten çizmiyor.
+     O durumda uydurma bir trend yerine ne eksik olduğunu yazan metin kalıyor. */
+  const netEgriVar = netServetNoktalari.length >= 2;
 
   /*
    * 🔴 ÖNCE GERÇEK, SONRA ÖRNEK. Hesaplar artık Supabase'e yazılıyor
@@ -156,11 +182,34 @@ export function OzetIcerik({
     netDegereGirenler[0]?.sonSnapshot ?? "",
   );
 
-  /* Yatırım tarafı bu turda kaydetmiyor — pozisyonlar, dağılım ve tazelik hâlâ
-     yalnızca örnek veriden besleniyor. */
-  const gorunenPozisyonlar = ornekVeri ? pozisyonlar : [];
-  const gorunenTazelik = ornekVeri ? tazelik : [];
-  const gorunenDagilim = ornekVeri ? varlikDagilimi : [];
+  /*
+   * 🔴 POZİSYONLAR ARTIK GERÇEK. `gorunenHesaplar` ile aynı desen: önce
+   * kullanıcının kendi kaydı, yoksa (ve yalnızca yöneticide) örnek veri.
+   *
+   * Eskiden düz `ornekVeri ? pozisyonlar : []` idi; alt kullanıcıda portföyde
+   * THYAO ve AFA dururken Özet'teki kart "Henüz pozisyon yok" gösteriyordu
+   * (12 Ağu 2026'da ölçüldü). Kart boş değil, YANLIŞTI.
+   */
+  const gorunenPozisyonlar =
+    pozisyonKayitlari.length > 0 ? pozisyonKayitlari : ornekVeri ? pozisyonlar : [];
+  /* Aynı desen: kullanıcının kendi sınıfları varsa onlar, yoksa örnek. Gerçek
+     satırlar `fiyatlar` tablosundan geliyor — kart artık portföyü olan bir
+     kullanıcıda "İzlenen fiyat yok" demiyor. */
+  const gorunenTazelik = tazelikKayitlari.length > 0 ? tazelikKayitlari : ornekVeri ? tazelik : [];
+  /*
+   * 🔴 DAĞILIM GERÇEK HESAPLARDAN. Eskiden örnek dizi `ornekVeri` kapısının
+   * arkasındaydı; alt kullanıcıda hep boş kalıyordu — portföyünde 11.395 ₺
+   * dururken "Dağılım için varlık gerekiyor" yazıyordu (12 Ağu 2026'da ölçüldü).
+   *
+   * Yatırım hesabının bakiyesi artık pozisyonlardan türüyor
+   * (`hesaplar/sorgular.ts`), yani donut da doğru besleniyor. Bakiyesi sıfır
+   * olan hesap dilim almıyor: sıfır genişlikte dilim lejantı kalabalıklaştırır,
+   * bilgi eklemez.
+   */
+  const gorunenDagilim = hesapKayitlari
+    .filter((h) => h.grup === "yatirim" && h.netDegereDahil && Number(h.bakiyeKurus) > 0)
+    .map((h) => ({ ad: DAGILIM_ADI[h.tip], deger: Number(h.bakiyeKurus) }))
+    .sort((a, b) => b.deger - a.deger);
   const gorunenAyristirma = ornekVeri ? ayristirma : [];
   const gorunenReel = ornekVeri ? reelGetiri : [];
 
@@ -245,18 +294,46 @@ export function OzetIcerik({
           <Metrik
             etiket="Net servet"
             deger={topla(...netDegereGirenler.map((h) => h.bakiye))}
-            fark={topla(...netDegereGirenler.map((h) => h.fark))}
+            /* Eğri varken delta SEÇİLİ PENCEREDEN geliyor. Sabit bir hesap
+               farkı yazmak, kullanıcı Yıllık'a geçtiğinde hero'yu yalancı
+               yapardı — `net-servet-kart.tsx`teki aynı kural. */
+            fark={netEgriVar ? netVeri.fark : topla(...netDegereGirenler.map((h) => h.fark))}
+            farkOran={netEgriVar ? netVeri.farkOrani : undefined}
           />
 
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
             <Ikon ad="clock" boy={12} />
-            {netDegereGirenler.length} hesap · son güncelleme {tarih(sonGuncelleme)}
+            {netEgriVar
+              ? `${netVeri.aciklama} · ${netDegereGirenler.length} hesap`
+              : `${netDegereGirenler.length} hesap · son güncelleme ${tarih(sonGuncelleme)}`}
           </p>
 
-          <p className="mt-3 text-footnote text-[var(--label-2)]">
-            Geçmiş eğri için hesap başına en az iki bakiye kaydı gerekiyor. İkincisini bir hesabın
-            satırından "Bakiye güncelle" ile yazabilirsin.
-          </p>
+          {netEgriVar ? (
+            <>
+              <SegmentliKontrol
+                etiket="Zaman aralığı"
+                secenekler={PORTFOY_PERIYOTLARI}
+                deger={netPeriyot}
+                degistir={setNetPeriyot}
+                className="mt-4 max-w-sm"
+              />
+              <div className="mt-4 flex flex-1 flex-col">
+                <AlanGrafik
+                  veri={netVeri.seri}
+                  seriAdi="Net servet"
+                  renk="var(--seri-blue)"
+                  esnek
+                  etiketUzunlugu={netVeri.etiketUzunlugu}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-footnote text-[var(--label-2)]">
+              Geçmiş eğri için en az iki günlük kayıt gerekiyor. Yatırım hesabında fiyatlar her
+              akşam bir nokta ekliyor; nakit hesapta ikinci noktayı "Bakiye güncelle" ile
+              yazabilirsin.
+            </p>
+          )}
         </Kart>
       ) : (
         <NetServetKart className="md:col-span-12 lg:col-span-6" />
@@ -438,12 +515,25 @@ export function OzetIcerik({
                         {tl(p.deger)}
                       </span>
                     )}
-                    {pd && p.kzOran !== null ? (
+                    {/* 🔴 TUTAR + YÜZDE, yalnız yüzde değil. Tek başına "+%3,4"
+                        cebe giren parayı söylemiyor; kullanıcı her seferinde
+                        değerle çarpmak zorunda kalıyordu. Midas da ikisini yan
+                        yana veriyor.
+
+                        🔴 OK İŞARETİ YOK — bu satırda gereksiz. WCAG 1.4.1
+                        yönü rengin dışında bir şeyin taşımasını istiyor;
+                        `tlIsaretli` zaten "+"/"−" basıyor, ok üçüncü kez aynı
+                        şeyi söylüyordu. 320px'te AFA satırı `3.000 pay · 1,…`
+                        diye kırpılıyordu (101px gerekiyor, 89px vardı); oku
+                        düşürmek sağ sütunu daraltıp soldaki metni kurtarıyor.
+                        Ekran okuyucu yönü `sr-only` metinden almaya devam
+                        ediyor. */}
+                    {pd && p.kz !== null && p.kzOran !== null ? (
                       <span
                         className="num block text-caption-1"
                         style={{ color: DELTA_RENK[pd.yon] }}
                       >
-                        <span aria-hidden>{pd.ok}</span> {yuzde(p.kzOran)}
+                        {tlIsaretli(p.kz)} · {yuzde(p.kzOran)}
                         <span className="sr-only"> {pd.sr}</span>
                       </span>
                     ) : (
@@ -461,8 +551,15 @@ export function OzetIcerik({
                   <span className="num text-body font-[590]">{p.sembol}</span>
                   {p.not && <AracIpucu metin={p.not} ton={p.deger === null ? "hata" : "uyari"} />}
                 </span>
+                {/* 🔴 SON FİYAT, ORTALAMA MALİYET DEĞİL. Özet'in sorusu "şu an
+                    ne durumda"; ortalama maliyet onu değil "ne ödedim"i
+                    cevaplıyor ve zaten Portföy listesinde ve pozisyon
+                    detayında duruyor. Midas da satır altında güncel birim
+                    fiyatı gösteriyor. Fiyat çekilemediyse sayı hiç yazılmıyor —
+                    eski fiyatı güncelmiş gibi göstermek yanıltırdı. */}
                 <span className="block truncate text-footnote text-[var(--label-2)]">
-                  {p.adet.toLocaleString("tr-TR")} {p.birim} · ort. {tl(p.ortMaliyet)}
+                  {p.adet.toLocaleString("tr-TR")} {p.birim}
+                  {p.sonFiyat !== null && ` · ${tlFiyatKisa(p.sonFiyat)}`}
                 </span>
               </ListeSatir>
             );

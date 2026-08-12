@@ -180,7 +180,7 @@ export function KullaniciDuzenleSheet({
                     >
                       {islemde ? "Siliniyor…" : "Kalıcı olarak sil"}
                     </Buton>
-                    <Buton boy="sm" gorunum="duz" onClick={() => setSilmeOnayi(false)}>
+                    <Buton boy="sm" gorunum="renkli" onClick={() => setSilmeOnayi(false)}>
                       Vazgeç
                     </Buton>
                   </div>

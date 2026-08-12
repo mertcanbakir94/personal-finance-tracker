@@ -1,4 +1,6 @@
 import type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
+import { hesapPozisyonDegerleri, portfoyDegerSerisi } from "@/features/yatirimlar/sorgular";
+import type { DegerNoktasi } from "@/lib/deger-serisi";
 import { supabaseSunucu } from "@/lib/supabase/server";
 import type { HesapKaydi } from "./tipler";
 
@@ -16,6 +18,9 @@ import type { HesapKaydi } from "./tipler";
  * yazmak ikinci bir doğruluk kaynağı olurdu; biri değişip diğeri unutulduğunda
  * hangisinin geçerli olduğu anlaşılmazdı.
  */
+
+/** Bakiyesi nakitten değil pozisyondan gelen hesap tipleri. */
+const YATIRIM_TIPLERI: readonly HesapTipi[] = ["hisse", "yatirim_fonu"];
 
 /** Sparkline'da gösterilecek en fazla nokta — kart dar, fazlası okunmuyor. */
 const SERI_UZUNLUGU = 7;
@@ -103,19 +108,49 @@ export async function hesaplariGetir(): Promise<HesapKaydi[]> {
     gruplu.set(s.hesap_id, liste);
   }
 
-  return satirlar.map((satir) => ({
-    id: satir.id,
-    ad: satir.ad,
-    tip: satir.tip as HesapTipi,
-    grup: satir.grup as HesapGrubu,
-    kurumAnahtari: satir.kurum_anahtari,
-    paraBirimi: satir.para_birimi,
-    netDegereDahil: satir.net_degere_dahil,
-    ...ozet(gruplu.get(satir.id) ?? [], {
+  /*
+   * 🔴 YATIRIM HESABININ BAKİYESİ POZİSYONLARDAN GELİR.
+   *
+   * Hisse ve fon hesapları nakit tutmaz, pozisyon tutar; `bakiye_snapshotlari`
+   * satırları da yoktur. Yalnızca snapshot'a bakan kod onları 0 okuyordu ve
+   * 11.395 ₺'lik portföy Özet'te net servete hiç girmiyordu (12 Ağu 2026'da
+   * ölçüldü) — eksik değil, YANLIŞ bir sayı.
+   *
+   * Snapshot yazmak çözüm DEĞİLDİ: her fiyat değişiminde satır gerekirdi ve bir
+   * lot düzenlendiğinde geçmiş yanlış kalırdı. Değer her okumada türetiliyor.
+   */
+  const pozisyonDegerleri = await hesapPozisyonDegerleri();
+
+  return satirlar.map((satir) => {
+    const tip = satir.tip as HesapTipi;
+    const temel = ozet(gruplu.get(satir.id) ?? [], {
       tarih: satir.acilis_tarihi,
       kurus: kurusaCevir(satir.acilis_bakiyesi),
-    }),
-  }));
+    });
+    const pozisyonDegeri = pozisyonDegerleri.get(satir.id);
+
+    return {
+      id: satir.id,
+      ad: satir.ad,
+      tip,
+      grup: satir.grup as HesapGrubu,
+      kurumAnahtari: satir.kurum_anahtari,
+      paraBirimi: satir.para_birimi,
+      netDegereDahil: satir.net_degere_dahil,
+      ...temel,
+      /* Pozisyon değeri yoksa (lot girilmemiş ya da fiyat çekilememiş) snapshot
+         değeri korunuyor — 0 yazmak "param kayboldu" diye okunurdu. */
+      ...(YATIRIM_TIPLERI.includes(tip) && pozisyonDegeri !== undefined
+        ? {
+            bakiyeKurus: pozisyonDegeri.toString(),
+            /* Değer geçmişi henüz türetilmiyor; uydurma bir delta yerine 0 —
+               `bicimle.ts › delta()` sıfırı "—" olarak çiziyor. */
+            farkKurus: "0",
+            seri: [Number(pozisyonDegeri) / 100],
+          }
+        : {}),
+    };
+  });
 }
 
 /**
@@ -150,6 +185,97 @@ export async function kabukHesaplari(): Promise<HesapKaydi[]> {
  *
  * `head: true` + `count: "exact"`: satır gövdesi taşınmıyor, yalnızca sayı.
  */
+/**
+ * Net servetin GÜNLÜK serisi — Özet hero'sundaki eğri.
+ *
+ * 🔴 İKİ KAYNAK TOPLANIYOR, TEK KAYNAK DEĞİL.
+ *
+ *   yatırım hesapları → `portfoyDegerSerisi()` (pozisyon × o günün fiyatı)
+ *   diğer hesaplar    → `bakiye_snapshotlari`, o güne kadarki SON kayıt
+ *
+ * Yalnız snapshot'a bakan eski kart eğriyi hiç çizemiyordu: yatırım hesabının
+ * snapshot'ı yok (bakiyesi pozisyondan türüyor), dolayısıyla "hesap başına en
+ * az iki bakiye kaydı gerekiyor" koşulu asla sağlanmıyordu. 11.386 ₺'lik
+ * portföyü olan kullanıcı boş bir kart görüyordu (12 Ağu 2026'da ölçüldü).
+ *
+ * 🔴 EKSEN YATIRIM SERİSİNDEN. Snapshot'lar seyrek ve elle giriliyor; yalnız
+ * onları eksen yapsaydım iki nokta arasında portföyün gerçek hareketi
+ * kaybolurdu. Nakit taraf her gün için "o güne kadarki son snapshot" ile
+ * taşınıyor — `yatirimlar/sorgular.ts › asOfFiyatlar`daki desenin aynısı.
+ *
+ * 🔴 `net_degere_dahil = false` olan hesap TOPLAMA GİRMİYOR; kartın üstündeki
+ * rakam da aynı süzgeci kullanıyor, ikisi ayrışamaz.
+ *
+ * ⚠️ Yatırım hesabı yoksa eksen yalnızca snapshot günlerinden oluşuyor. Tek
+ * snapshot varsa tek nokta dönüyor ve çağıran eğri yerine açıklamayı çiziyor —
+ * iki noktası olmayan bir seriden trend uydurulmuyor.
+ */
+export async function netServetSerisi(): Promise<DegerNoktasi[]> {
+  const supabase = await supabaseSunucu();
+
+  const [yatirimNoktalari, { data: hesapSatirlari }] = await Promise.all([
+    portfoyDegerSerisi(),
+    supabase
+      .from("hesaplar")
+      .select("id, tip, acilis_bakiyesi, acilis_tarihi")
+      .eq("aktif", true)
+      .eq("net_degere_dahil", true),
+  ]);
+
+  const nakitHesaplar = (hesapSatirlari ?? []).filter(
+    (h) => !YATIRIM_TIPLERI.includes(h.tip as HesapTipi),
+  );
+
+  const { data: snapshotlar } =
+    nakitHesaplar.length === 0
+      ? { data: [] }
+      : await supabase
+          .from("bakiye_snapshotlari")
+          .select("hesap_id, tarih, tl_karsiligi")
+          .in(
+            "hesap_id",
+            nakitHesaplar.map((h) => h.id),
+          )
+          .order("tarih", { ascending: true });
+
+  /* hesap → kronolojik snapshot listesi. Tek sorgu + bellekte gruplama. */
+  const gruplu = new Map<string, SnapshotNoktasi[]>();
+  for (const s of snapshotlar ?? []) {
+    const liste = gruplu.get(s.hesap_id) ?? [];
+    liste.push({ tarih: s.tarih, kurus: kurusaCevir(s.tl_karsiligi) });
+    gruplu.set(s.hesap_id, liste);
+  }
+
+  const eksen = [
+    ...new Set([
+      ...yatirimNoktalari.map((n) => n.tarih),
+      ...(snapshotlar ?? []).map((s) => s.tarih),
+    ]),
+  ].sort();
+  if (eksen.length === 0) return [];
+
+  const yatirimHaritasi = new Map(yatirimNoktalari.map((n) => [n.tarih, n.kurus]));
+
+  return eksen.map((gun) => {
+    let toplam = yatirimHaritasi.get(gun) ?? 0n;
+
+    for (const h of nakitHesaplar) {
+      /* ISO `YYYY-MM-DD` sabit genişlikte — sözlüksel kıyas kronolojik. */
+      const son = (gruplu.get(h.id) ?? []).filter((s) => s.tarih <= gun).at(-1);
+      if (son !== undefined) {
+        toplam += son.kurus;
+        continue;
+      }
+      /* Snapshot'tan önceki günler: hesap o tarihte açıksa açılış bakiyesi.
+         Açılıştan öncesi için 0 — hesap henüz yoktu, uydurma bir bakiye
+         geçmişi net serveti geriye doğru şişirirdi. */
+      if (h.acilis_tarihi <= gun) toplam += kurusaCevir(h.acilis_bakiyesi);
+    }
+
+    return { tarih: gun, kurus: toplam };
+  });
+}
+
 export async function hesapVarMi(): Promise<boolean> {
   const supabase = await supabaseSunucu();
 

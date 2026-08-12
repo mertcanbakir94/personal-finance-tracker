@@ -1,4 +1,4 @@
-import { type Kurus, kurusaCevir } from "./para";
+import { type BirimFiyat, type Kurus, kurusaCevir } from "./para";
 
 /**
  * Para GİRİŞİ biçimlendirmesi — **ne yazarsan o** (WYSIWYG), ondalık isteğe bağlı.
@@ -61,6 +61,15 @@ export const VARSAYILAN_ONDALIK = 2;
  * okunabilirlikle hassasiyet arasındaki denge.
  */
 export const KUR_ONDALIK = 4;
+
+/**
+ * Fon pay değeri ondalığı.
+ *
+ * 🔴 TEFAS NAV'ları 6 hane taşıyor. 2'ye kırpılınca hata birim başına değil
+ * ADET ÇARPANIYLA büyüyor — AFA fonunda 0,38 puanlık K/Z sapması ölçüldü
+ * (12 Ağu 2026, `lib/para.ts › BirimFiyat`).
+ */
+export const FON_ONDALIK = 6;
 
 /** "1234567" → "1.234.567" */
 function grupla(tamsayi: string): string {
@@ -172,4 +181,27 @@ export function paraKurusa(metin: string): Kurus | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Biçimli metni MİKRO-LİRAYA çevirir (`para.ts › BirimFiyat`).
+ *
+ * 🔴 `paraKurusa` + ölçekleme DEĞİL: o `Number` üzerinden geçiyor ve 6 ondalıklı
+ * bir fon fiyatını daha kuruşa inerken kaybediyor. Burada ayrıştırma tamamen
+ * metin üzerinde, `BigInt`e doğrudan giriyor — float hiç devreye girmiyor.
+ *
+ * Boş giriş `null`, 0 DEĞİL: boş alanla "sıfır lira" aynı şey değil.
+ */
+export function paraMikroya(metin: string): BirimFiyat | null {
+  const t = metin.trim().replace(/\s/g, "").replace(/\./g, "");
+  if (t === "" || t === ONDALIK) return null;
+
+  const [tamHam = "", kesirHam = ""] = t.split(ONDALIK);
+  const tam = tamHam === "" ? "0" : tamHam;
+  if (!/^\d+$/.test(tam)) return null;
+  if (kesirHam !== "" && !/^\d+$/.test(kesirHam)) return null;
+
+  /* 6 haneden fazlası yazılamıyor (maske kırpıyor); yine de savunmacı slice. */
+  const kesir = kesirHam.padEnd(FON_ONDALIK, "0").slice(0, FON_ONDALIK);
+  return BigInt(tam) * 1_000_000n + BigInt(kesir);
 }

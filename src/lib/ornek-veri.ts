@@ -15,6 +15,7 @@
 import type { AlanNoktasi } from "@/components/grafik/alan-grafik";
 import type { Dilim } from "@/components/grafik/seri";
 import { type HesapGrubu, type HesapTipi, type IslemTipi, TIP_GRUBU } from "@/config/taksonomi";
+import type { TazelikSatiri } from "@/features/yatirimlar/tipler";
 import type { Kurus } from "./para";
 
 export type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
@@ -23,6 +24,7 @@ export type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
  * Faz 2'de silinecek. Mevcut çağıranlar kırılmasın diye yeniden ihraç ediliyor.
  */
 export { HESAP_TIPI_ADI, HESAP_TIPI_IKONU } from "@/config/taksonomi";
+export type { TazelikSatiri } from "@/features/yatirimlar/tipler";
 
 export interface Hesap {
   id: string;
@@ -396,14 +398,10 @@ export const krediKartlari: readonly KrediKarti[] = [
  */
 export const cuzdanlar: readonly Hesap[] = hesaplar.filter((h) => h.grup === "cuzdan");
 
-export interface TazelikSatiri {
-  sinif: string;
-  /** ISO tarih-saat; `null` = hiç çekilememiş */
-  sonGuncelleme: string | null;
-  durum: "taze" | "bayat" | "eksik";
-  aciklama: string;
-}
-
+/* `TazelikSatiri` artık `features/yatirimlar/tipler.ts`te: aynı şekli hem bu
+   örnek dizi hem de gerçek sorgu (`fiyatTazeligi`) üretiyor. Tip örnek verinin
+   yanında kalsaydı sunucu sorgusu tasarım verisinden tip almak zorunda kalırdı;
+   bağımlılık yanlış yöne akardı. */
 export const tazelik: readonly TazelikSatiri[] = [
   {
     sinif: "BIST hisse",

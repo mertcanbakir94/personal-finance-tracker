@@ -17,6 +17,7 @@
  * Çağıran bunu boş duruma çevirir, sıfırdan bir eğri çizmez.
  */
 
+import type { BirimFiyat } from "./para";
 import {
   type Pozisyon,
   pozisyonBul,
@@ -36,34 +37,80 @@ import {
   sapma,
 } from "./zaman-serisi";
 
-export type PortfoyPeriyot = "aylik" | "altiAylik" | "yillik";
+/**
+ * 🔴 SEGMENTLER PENCERE SEÇİYOR, GRANÜLERLİK DEĞİL — `net-servet-serisi.ts`
+ * ile aynı sözleşme (Apple Stocks'taki 1G/1H/1A/1Y mantığı).
+ *
+ * Eskiden `1 Ay · 6 Ay · 1 Yıl` idi. Aynı uygulamada iki ayrı zaman kontrolü
+ * vardı: Özet'te Günlük/Haftalık/Aylık/Yıllık, Portföy'de 1 Ay/6 Ay/1 Yıl.
+ * Kullanıcı iki ekran arasında geçerken hangi aralığa baktığını yeniden
+ * öğrenmek zorunda kalıyordu. Tek sözleşme, tek okuma.
+ */
+export type PortfoyPeriyot = "gunluk" | "haftalik" | "aylik" | "yillik";
 
-/** Pencere uzunlukları, gün. */
-const PENCERE: Record<PortfoyPeriyot, number> = { aylik: 30, altiAylik: 182, yillik: 365 };
+/**
+ * Pencere uzunlukları, gün.
+ *
+ * 🔴 `export` — periyot TANIMI bu dosyaya ait, sentetik üreteç değil. Gerçek
+ * değer serisi (`lib/deger-serisi.ts`) aynı pencereleri kullanıyor; ikinci bir
+ * yerde 30/182/365 yazsaydım biri değişince diğeri sessizce ayrışırdı ve aynı
+ * "1 Ay" düğmesi iki ekranda iki farklı aralık gösterirdi.
+ */
+export const PENCERE: Record<PortfoyPeriyot, number> = {
+  /* 🔴 GÜNLÜK 1 DEĞİL 2. Pencere "son N noktayı al" diye çalışıyor; 1 yazsaydım
+     tek nokta kalırdı ve `AlanGrafik` iki noktadan azında hiçbir şey çizmiyor —
+     sekme kalıcı olarak boş görünürdü. Fiyatlar günde bir kez kapanışla
+     yazılıyor (gün içi bilerek yok, 12 Ağu 2026 kullanıcı kararı), dolayısıyla
+     "son 24 saat" bu veride tam olarak DÜN KAPANIŞ → BUGÜN KAPANIŞ demek. */
+  gunluk: 2,
+  haftalik: 7,
+  aylik: 30,
+  yillik: 365,
+};
 
+/* Etiketler `net-servet-serisi.ts › PERIYOTLAR` ile BİREBİR aynı — iki kontrol
+   yan yana geldiğinde aynı kelimeler aynı aralığı göstermeli. */
 export const PORTFOY_PERIYOTLARI = [
-  { deger: "aylik" as const, etiket: "1 Ay" },
-  { deger: "altiAylik" as const, etiket: "6 Ay" },
-  { deger: "yillik" as const, etiket: "1 Yıl" },
+  { deger: "gunluk" as const, etiket: "Günlük" },
+  { deger: "haftalik" as const, etiket: "Haftalık" },
+  { deger: "aylik" as const, etiket: "Aylık" },
+  { deger: "yillik" as const, etiket: "Yıllık" },
 ];
 
 /**
  * X ekseni etiketi.
  *
- * 🔴 Yalnızca YILLIK pencerede ay adı; 1 ay ve 6 ayda gün-ay ("5 Tem").
+ * 🔴 120 GÜNÜN ALTINDA GÜN-AY ("5 Tem"), üstünde ay adı ("Tem").
  *
- * 6 ay da başta ay adıyla etiketlenmişti ve eksen `Şub · Mar · Mar · Nis…` diye
- * çıkıyordu (ölçüldü): 182 günlük pencerede tick adımı 26 güne oturuyor, 5 Mart
- * ile 31 Mart aynı "Mar" etiketine düşüyor. Tekrar eden etiket okuyucuya iki
- * ayrı noktanın aynı zamanda olduğunu söylüyor. 365 günde ise tersi geçerli:
- * gün numarası eksende bilgi taşımadan yer kaplıyor.
+ * Ölçüldü: 182 günlük bir pencere ay adıyla etiketlenince eksen
+ * `Şub · Mar · Mar · Nis…` çıkıyordu — tick adımı 26 güne oturuyor, 5 Mart ile
+ * 31 Mart aynı "Mar" etiketine düşüyor. 365 günde ise tersi geçerli: gün
+ * numarası eksende bilgi taşımadan yer kaplıyor. Eşik ikisinin arasında.
  */
-const etiketle = (p: PortfoyPeriyot) =>
-  p === "yillik" ? (d: Date) => ayFmt.format(d) : (d: Date) => gunAyFmt.format(d);
+/**
+ * 🔴 BİÇİM PENCERENİN ADINDAN DEĞİL, KAÇ GÜN ÇİZİLDİĞİNDEN geliyor.
+ *
+ * Önce `p === "yillik" ? ay : gün-ay` diye yazılıydı. Fiyat geçmişi 31 günken
+ * "Yıllık" sekmesi seçilince eksen `Tem Tem Tem Tem Tem Tem Tem Ağu Ağu Ağu
+ * Ağu` çıkıyordu (12 Ağu 2026'da ölçüldü) — on bir tick, iki ayrı etiket.
+ * Tekrar eden etiket okuyucuya farklı noktaların aynı zamana düştüğünü söyler.
+ * Pencere adı bir NİYET; ekranda ne olduğunu seri belirliyor.
+ */
+export const AY_ADI_ESIGI = 120;
 
-const ACIKLAMA: Record<PortfoyPeriyot, string> = {
+export const etiketBicimi = (gunSayisi: number) =>
+  gunSayisi > AY_ADI_ESIGI ? (d: Date) => ayFmt.format(d) : (d: Date) => gunAyFmt.format(d);
+
+export const etiketle = (p: PortfoyPeriyot) => etiketBicimi(PENCERE[p]);
+
+/* ⚠️ Günlük pencerede SAAT etiketi YOK, gün-ay var — `net-servet-serisi`den
+   ayrıldığı tek nokta. Orada seri saatlik üretiliyor; burada iki günlük kapanış
+   var, "14:00" yazmak olmayan bir gün içi çözünürlük iddia etmek olurdu. */
+
+export const ACIKLAMA: Record<PortfoyPeriyot, string> = {
+  gunluk: "Son 24 saat",
+  haftalik: "Son 7 gün",
   aylik: "Son 30 gün",
-  altiAylik: "Son 6 ay",
   yillik: "Son 12 ay",
 };
 
@@ -81,7 +128,7 @@ const FIYAT_DALGA = 0.012;
  * · gün 0  = `toplamYatirimDegeri` — grafiğin bittiği yer başlıktaki rakamla
  *   birebir aynı olmak zorunda.
  * · gün 30 = gün 0 − `toplamYatirimFarki` — hesapların 30 günlük değişim
- *   toplamı, dolayısıyla "1 Ay" penceresinin farkı ona eşit çıkıyor.
+ *   toplamı, dolayısıyla "Aylık" pencerenin farkı ona eşit çıkıyor.
  *
  * Gerisi yıllık ~%38 ile geriye üretiliyor: net servetin %43'ünün altında,
  * çünkü o toplamın içinde maaşla büyüyen cüzdan bakiyesi de var; yatırım tarafı
@@ -111,13 +158,14 @@ const PORTFOY_CAPALARI = portfoyCapalari();
 
 const portfoyDegeri = (gun: number): number => capaliDeger(PORTFOY_CAPALARI, gun, PORTFOY_DALGA);
 
+const portfoyPeriyodu = (p: PortfoyPeriyot): PeriyotVerisi =>
+  periyot(gunPenceresi(PENCERE[p], portfoyDegeri, etiketle(p)), ACIKLAMA[p]);
+
 export const portfoyPeriyotlari: Record<PortfoyPeriyot, PeriyotVerisi> = {
-  aylik: periyot(gunPenceresi(PENCERE.aylik, portfoyDegeri, etiketle("aylik")), ACIKLAMA.aylik),
-  altiAylik: periyot(
-    gunPenceresi(PENCERE.altiAylik, portfoyDegeri, etiketle("altiAylik")),
-    ACIKLAMA.altiAylik,
-  ),
-  yillik: periyot(gunPenceresi(PENCERE.yillik, portfoyDegeri, etiketle("yillik")), ACIKLAMA.yillik),
+  gunluk: portfoyPeriyodu("gunluk"),
+  haftalik: portfoyPeriyodu("haftalik"),
+  aylik: portfoyPeriyodu("aylik"),
+  yillik: portfoyPeriyodu("yillik"),
 };
 
 /**
@@ -130,13 +178,17 @@ export const portfoyPeriyotlari: Record<PortfoyPeriyot, PeriyotVerisi> = {
 function fiyatCapalari(pozisyon: Pozisyon): Capa[] | null {
   if (pozisyon.sonFiyat === null) return null;
 
-  const gunler = new Map<number, number>([[0, Number(pozisyon.sonFiyat)]]);
+  /* 🔴 Çapa ekseni KURUŞ (`AlanNoktasi.deger` sözleşmesi), fiyat alanları ise
+     mikro-lira. Ham `Number()` geçseydi eksen 10.000 katına çıkardı. */
+  const kurusa = (f: BirimFiyat) => Number(f) / 10_000;
+
+  const gunler = new Map<number, number>([[0, kurusa(pozisyon.sonFiyat)]]);
 
   for (const lot of sembolunLotlari(pozisyon.sembol)) {
     if (lot.islem === "temettu" || lot.birimFiyat === null) continue;
     const gun = gunFarki(lot.tarih);
     if (gun <= 0) continue;
-    gunler.set(gun, Number(lot.birimFiyat));
+    gunler.set(gun, kurusa(lot.birimFiyat));
   }
 
   return [...gunler.entries()].sort((a, b) => a[0] - b[0]).map(([gun, deger]) => ({ gun, deger }));
@@ -166,11 +218,12 @@ export function fiyatPeriyodu(sembol: string, periyotAdi: PortfoyPeriyot): Periy
 
 /** Üç pencerenin tamamı; fiyatı olmayan pozisyonda `null`. */
 export function fiyatPeriyotlari(sembol: string): Record<PortfoyPeriyot, PeriyotVerisi> | null {
+  const gunluk = fiyatPeriyodu(sembol, "gunluk");
+  const haftalik = fiyatPeriyodu(sembol, "haftalik");
   const aylik = fiyatPeriyodu(sembol, "aylik");
-  const altiAylik = fiyatPeriyodu(sembol, "altiAylik");
   const yillik = fiyatPeriyodu(sembol, "yillik");
-  if (!aylik || !altiAylik || !yillik) return null;
-  return { aylik, altiAylik, yillik };
+  if (!gunluk || !haftalik || !aylik || !yillik) return null;
+  return { gunluk, haftalik, aylik, yillik };
 }
 
 /** Sparkline kaç nokta çizsin. 13 ≈ ayda bir örnek; 64px'lik çizime sığıyor. */

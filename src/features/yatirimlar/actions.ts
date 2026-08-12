@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
    tek doğruluk kaynağından alınıyor. */
 import { EN_UZUN_AD } from "@/features/hesaplar/tipler";
 import { oturumProfili } from "@/lib/kimlik";
+import { fiyatMetni } from "@/lib/para";
 import { supabaseSunucu } from "@/lib/supabase/server";
 import {
   EN_FAZLA_MIKTAR,
@@ -46,8 +47,11 @@ const OLCEK = 10n ** BigInt(MIKTAR_ONDALIK);
 const tazele = () => revalidatePath("/", "layout");
 
 /** Kuruş metni: yalnızca rakam, en fazla 13 hane (`hesaplar/actions.ts` eşiği). */
-function kurusCoz(metin: string): bigint | null {
-  if (!/^\d{1,13}$/.test(metin)) return null;
+function mikroCoz(metin: string): bigint | null {
+  /* 18 hane = 1e12 ₺ tavanı. Eskiden 13'tü ve kuruş içindi; mikro-lira dört
+     basamak daha uzun, sınır olduğu yerde kalsaydı 100 bin ₺ üstü her fiyat
+     sessizce reddedilirdi. */
+  if (!/^\d{1,18}$/.test(metin)) return null;
   return BigInt(metin);
 }
 
@@ -74,10 +78,20 @@ function tarihGecerli(iso: string): boolean {
   return !Number.isNaN(Date.parse(`${iso}T00:00:00Z`));
 }
 
-/** `adet × birim fiyat` — kuruş, yarım yukarı yuvarlanmış. */
-function nakitTutari(olcekliMiktar: bigint, birimKurus: bigint): bigint {
-  return (olcekliMiktar * birimKurus + OLCEK / 2n) / OLCEK;
+/**
+ * `ölçekli adet × birim fiyat` → KURUŞ, yarım yukarı yuvarlanmış.
+ *
+ * Adet 1e-8, fiyat 1e-6 ₺ ⇒ çarpım 1e-14 ₺; kuruş 1e-2 ₺ olduğuna göre bölen
+ * 1e12. Ara sonuç bigint kalıyor — `Number`a düşseydi bu birimin çözdüğü
+ * yuvarlama sorunu geri gelirdi.
+ */
+const NAKIT_BOLEN = 1_000_000_000_000n;
+function nakitTutari(olcekliMiktar: bigint, mikroFiyat: bigint): bigint {
+  return (olcekliMiktar * mikroFiyat + NAKIT_BOLEN / 2n) / NAKIT_BOLEN;
 }
+
+/** Mikro-lira → kuruş (temettü toplamı için) — yarım yukarı. */
+const mikrodanKurusa = (mikro: bigint): bigint => (mikro + 5_000n) / 10_000n;
 
 type Db = Awaited<ReturnType<typeof supabaseSunucu>>;
 
@@ -247,7 +261,7 @@ export async function yatirimSil(islemId: string): Promise<EylemSonucu> {
  */
 export async function yatirimGuncelle(
   islemId: string,
-  girdi: Pick<YatirimGirdisi, "islem" | "tarih" | "miktarMetni" | "kurusMetni" | "notMetni">,
+  girdi: Pick<YatirimGirdisi, "islem" | "tarih" | "miktarMetni" | "mikroMetni" | "notMetni">,
 ): Promise<EylemSonucu> {
   const profil = await oturumProfili();
   if (!profil) return { hata: YETKISIZ };
@@ -255,8 +269,8 @@ export async function yatirimGuncelle(
   if (!tarihGecerli(girdi.tarih)) return { hata: "Tarih geçersiz." };
   if ((girdi.notMetni?.length ?? 0) > EN_UZUN_NOT) return { hata: "Açıklama çok uzun." };
 
-  const kurus = kurusCoz(girdi.kurusMetni);
-  if (kurus === null || kurus <= 0n) {
+  const mikro = mikroCoz(girdi.mikroMetni);
+  if (mikro === null || mikro <= 0n) {
     return { hata: girdi.islem === "temettu" ? "Temettü tutarı gerekli." : "Birim fiyat gerekli." };
   }
 
@@ -265,7 +279,7 @@ export async function yatirimGuncelle(
   if (olcekliMiktar === null) return { hata: "Adet geçersiz." };
 
   const yon = girdi.islem === "satis" ? -1n : 1n;
-  const nakit = temettu ? kurus : nakitTutari(olcekliMiktar, kurus);
+  const nakit = temettu ? mikrodanKurusa(mikro) : nakitTutari(olcekliMiktar, mikro);
 
   const db = await supabaseSunucu();
   const { error } = await db
@@ -275,7 +289,7 @@ export async function yatirimGuncelle(
       tip: girdi.islem,
       miktar_delta: miktarMetni(yon * olcekliMiktar),
       nakit_delta: Number(girdi.islem === "alis" ? -nakit : nakit),
-      birim_fiyat: temettu ? null : Number(kurus),
+      birim_fiyat: temettu ? null : fiyatMetni(mikro),
       not_metni: girdi.notMetni?.trim() || null,
     })
     .eq("id", islemId);
@@ -302,7 +316,8 @@ export async function yatirimSat(
   /* Ad `miktarMetni` DEĞİL: aynı adlı yardımcı fonksiyonu gölgeleyip
      `miktarMetni(-olcekliMiktar)` çağrısını kırıyordu. */
   satilanAdet: string,
-  satisKurusu: string,
+  /** Birim satış fiyatı — MİKRO-LİRA (`lib/para.ts › BirimFiyat`). */
+  satisMikrosu: string,
   tarih: string,
 ): Promise<EylemSonucu> {
   const profil = await oturumProfili();
@@ -310,8 +325,8 @@ export async function yatirimSat(
 
   if (!tarihGecerli(tarih)) return { hata: "Tarih geçersiz." };
 
-  const kurus = kurusCoz(satisKurusu);
-  if (kurus === null || kurus <= 0n) return { hata: "Satış fiyatı gerekli." };
+  const mikro = mikroCoz(satisMikrosu);
+  if (mikro === null || mikro <= 0n) return { hata: "Satış fiyatı gerekli." };
 
   const olcekliMiktar = miktarCoz(satilanAdet);
   if (olcekliMiktar === null) return { hata: "Adet geçersiz." };
@@ -332,8 +347,8 @@ export async function yatirimSat(
     tip: "satis",
     /* Adet EKSİ, nakit ARTI: pozisyondan çıkıyor, cebe giriyor. */
     miktar_delta: miktarMetni(-olcekliMiktar),
-    nakit_delta: Number(nakitTutari(olcekliMiktar, kurus)),
-    birim_fiyat: Number(kurus),
+    nakit_delta: Number(nakitTutari(olcekliMiktar, mikro)),
+    birim_fiyat: fiyatMetni(mikro),
   });
   if (error) return { hata: "Satış kaydedilemedi." };
 
@@ -348,8 +363,8 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
   if (!tarihGecerli(girdi.tarih)) return { hata: "Tarih geçersiz." };
   if ((girdi.notMetni?.length ?? 0) > EN_UZUN_NOT) return { hata: "Açıklama çok uzun." };
 
-  const kurus = kurusCoz(girdi.kurusMetni);
-  if (kurus === null || kurus <= 0n) {
+  const mikro = mikroCoz(girdi.mikroMetni);
+  if (mikro === null || mikro <= 0n) {
     return { hata: girdi.islem === "temettu" ? "Temettü tutarı gerekli." : "Birim fiyat gerekli." };
   }
 
@@ -378,7 +393,7 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
   if ("hata" in enstruman) return { hata: enstruman.hata };
 
   const yon = girdi.islem === "satis" ? -1n : 1n;
-  const nakit = temettu ? kurus : nakitTutari(olcekliMiktar, kurus);
+  const nakit = temettu ? mikrodanKurusa(mikro) : nakitTutari(olcekliMiktar, mikro);
 
   const { error } = await db.from("yatirim_islemleri").insert({
     user_id: profil.id,
@@ -389,7 +404,7 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
     miktar_delta: miktarMetni(yon * olcekliMiktar),
     /* Alışta nakit ÇIKAR (negatif), satış ve temettüde GİRER. */
     nakit_delta: Number(girdi.islem === "alis" ? -nakit : nakit),
-    birim_fiyat: temettu ? null : Number(kurus),
+    birim_fiyat: temettu ? null : fiyatMetni(mikro),
     not_metni: girdi.notMetni?.trim() || null,
   });
   if (error) return { hata: "Yatırım kaydedilemedi." };

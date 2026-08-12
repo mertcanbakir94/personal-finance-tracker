@@ -63,11 +63,37 @@ interface AdimProps {
    * (ör. *"Cüzdan yalnızca ₺ tutar. Döviz ve altın Yatırım'a girer."*).
    */
   not?: string;
+  /**
+   * Cevap DIŞARIDAN geldi ve değiştirilemez — `/portfoy/THYAO`daki "Lot ekle"
+   * gibi. Çökük satır aynı görünüyor ama düğme değil ve "Değiştir" yok.
+   *
+   * 🔴 Bu, yasaklanan "pasif adım" DEĞİL. Pasif adım cevaplanMAMIŞ bir soruyu
+   * gri gösterir; burada soru zaten cevaplı, satır yalnızca bağlamı hatırlatan
+   * bir özet. Alternatif — adımı hiç render etmemek — sihirbazı doğrudan 3.
+   * adımla açardı ve "hangi hisseye ekliyorum" ekranın hiçbir yerinde yazmazdı.
+   */
+  kilitli?: boolean;
   children: ReactNode;
 }
 
-export function Adim({ no, baslik, ozet, acik, ac, not, children }: AdimProps) {
+export function Adim({ no, baslik, ozet, acik, ac, not, kilitli = false, children }: AdimProps) {
   const tamam = ozet != null && ozet !== "";
+
+  if (!acik && kilitli) {
+    return (
+      <li className="adim-giris">
+        <div className="flex min-h-[60px] w-full items-center gap-3 rounded-ios-lg bg-[var(--bg-card)] px-4 py-2.5">
+          <Rozet no={no} tamam={tamam} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-footnote text-[var(--label-2)]">{baslik}</span>
+            <span className="block truncate text-body font-[590]">{ozet}</span>
+          </span>
+          {/* Kilit ikonu YOK: kilit "erişimin yok" der, oysa buraya kullanıcı
+              zaten o pozisyonun sayfasından geldi — değiştirecek bir şey yok. */}
+        </div>
+      </li>
+    );
+  }
 
   if (!acik) {
     return (

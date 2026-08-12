@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { type AksiyonHedef, AksiyonSheet } from "@/components/layout/aksiyon-sheet";
+import { BildirimSaglayici } from "@/components/layout/bildirimler";
 import { type Kullanici, Sidebar } from "@/components/layout/sidebar";
 import { TabBar } from "@/components/layout/tab-bar";
 import type { HesapKaydi } from "@/features/hesaplar/tipler";
@@ -107,25 +108,34 @@ export function Kabuk({ kullanici, hesapKayitlari, cikisYap, children }: KabukPr
   return (
     <KullaniciBaglami.Provider value={kullanici}>
       <GercekHesapBaglami.Provider value={hesapKayitlari}>
-        <AksiyonBaglami.Provider value={setAksiyon}>
-          <div
-            className="min-h-dvh bg-[var(--bg-grouped)]"
-            style={{ "--yan-genislik": kapali ? DAR : GENIS } as React.CSSProperties}
-          >
-            <Sidebar
-              kapali={kapali}
-              kapaliDegistir={setKapali}
-              kullanici={kullanici}
-              cikisYap={cikisYap}
-            />
+        {/*
+          🔴 BİLDİRİM KUYRUĞU KABUKTA, SAYFADA DEĞİL. Kayıt akışlarının çoğu
+          bitince `router.push()`/`refresh()` çağırıyor; sağlayıcı sayfada
+          olsaydı bileşen sökülür ve onay doğduğu anda kaybolurdu.
 
-            {/*
+          `AksiyonBaglami`nin DIŞINDA: sheet'ler bildirim gönderiyor, tersi
+          değil — sarma sırası bağımlılık yönünü de yazıyor.
+        */}
+        <BildirimSaglayici>
+          <AksiyonBaglami.Provider value={setAksiyon}>
+            <div
+              className="min-h-dvh bg-[var(--bg-grouped)]"
+              style={{ "--yan-genislik": kapali ? DAR : GENIS } as React.CSSProperties}
+            >
+              <Sidebar
+                kapali={kapali}
+                kapaliDegistir={setKapali}
+                kullanici={kullanici}
+                cikisYap={cikisYap}
+              />
+
+              {/*
               Panel yüzdüğü için sol boşluk = panel genişliği + iki yandaki 12px
               iç boşluk. Sınıf LİTERAL yazılmalı: Tailwind sınıf adlarını kaynak
               metinden tarar, şablon dizesiyle kurulan ad hiç üretilmez.
             */}
-            <main className="transition-[margin] duration-[var(--sure-normal)] ease-ios md:ml-[calc(var(--yan-genislik)+24px)]">
-              {/*
+              <main className="transition-[margin] duration-[var(--sure-normal)] ease-ios md:ml-[calc(var(--yan-genislik)+24px)]">
+                {/*
                 Mobil yatay marj **16px** (kullanıcı kararı 11 Ağu 2026: *"genel
                 margini 28px … 16px'e düşür"*; ölçtüğü 28 ölçekli bir
                 görüntüden, koddaki gerçek değer 24'tü). 24 dar ekranda fazla
@@ -137,15 +147,16 @@ export function Kabuk({ kullanici, hesapKayitlari, cikisYap, children }: KabukPr
                 sınırsız genişlemiyor — 1500px'lik ekranda kartlar geriliyor ve
                 içleri boşluğa dönüşüyordu, okuma genişliği 1180'de kapanıyor.
               */}
-              <div className="mx-auto max-w-3xl px-4 pb-32 md:max-w-[1180px] md:px-8 md:pb-12">
-                {children}
-              </div>
-            </main>
+                <div className="mx-auto max-w-3xl px-4 pb-32 md:max-w-[1180px] md:px-8 md:pb-12">
+                  {children}
+                </div>
+              </main>
 
-            <TabBar aksiyonAc={() => setAksiyon("secim")} />
-            <AksiyonSheet hedef={aksiyon} degistir={setAksiyon} />
-          </div>
-        </AksiyonBaglami.Provider>
+              <TabBar aksiyonAc={() => setAksiyon("secim")} />
+              <AksiyonSheet hedef={aksiyon} degistir={setAksiyon} />
+            </div>
+          </AksiyonBaglami.Provider>
+        </BildirimSaglayici>
       </GercekHesapBaglami.Provider>
     </KullaniciBaglami.Provider>
   );

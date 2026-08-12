@@ -174,8 +174,10 @@ type YatirimIslemiRow = {
   miktar_delta: number | string;
   /** bigint kuruş — negatif = çıkış */
   nakit_delta: number;
-  /** bigint kuruş. Temettüde null — temettünün birim fiyatı yoktur. */
-  birim_fiyat: number | null;
+  /** numeric(20,8) TL — KURUŞ DEĞİL (`20260812170000_birim_fiyat_hassasiyeti.sql`).
+      PostgREST sürüme göre sayı ya da metin döner; yazarken metin gidiyor.
+      Temettüde null — temettünün birim fiyatı yoktur. */
+  birim_fiyat: number | string | null;
   komisyon: number;
   /** split/bedelsiz oranı */
   oran: number | string | null;

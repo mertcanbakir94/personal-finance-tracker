@@ -35,7 +35,13 @@ export interface YatirimGirdisi {
    * rakam. İstemci `paraKurusa()` ile çeviriyor; sunucu biçimlenmiş metne
    * güvenmiyor (`hesaplar/tipler.ts › kurusMetni` deseni).
    */
-  kurusMetni: string;
+  /**
+   * 🔴 KURUŞ DEĞİL, MİKRO-LİRA (1e-6 ₺ — `lib/para.ts › BirimFiyat`).
+   *
+   * Alış/satışta BİRİM fiyat, temettüde ele geçen TOPLAM. Kuruştu; fon
+   * NAV'larının 6 ondalığı sığmıyordu (`20260812170000_...sql`).
+   */
+  mikroMetni: string;
   notMetni?: string;
 }
 
@@ -76,3 +82,29 @@ export const EN_FAZLA_MIKTAR = 1_000_000_000;
 
 /** Şemadaki `miktar_delta numeric(20,8)` ile aynı çözünürlük. */
 export const MIKTAR_ONDALIK = 8;
+
+/**
+ * Özet'teki "Veri tazeliği" satırı — bir varlık sınıfının fiyatı ne kadar eski.
+ *
+ * 🔴 Sınıf başına TEK satır, sembol başına değil. BIST'in tamamı aynı kaynaktan
+ * aynı anda geliyor; 25 hisse için 25 satır yazmak listeyi kullanılmaz yapardı
+ * ve hepsi aynı şeyi söylerdi.
+ */
+export interface TazelikSatiri {
+  /** Ekranda görünen sınıf adı — "BIST hisse", "TEFAS fon" */
+  sinif: string;
+  /** ISO tarih ya da tarih-saat; `null` = hiç çekilememiş */
+  sonGuncelleme: string | null;
+  durum: "taze" | "bayat" | "eksik";
+  aciklama: string;
+}
+
+/**
+ * Fiyat kaç gün eskiyince "bayat".
+ *
+ * 🔴 1 DEĞİL 4. BIST cuma kapanıyor, pazartesi açılıyor; TEFAS zaten T−1
+ * fiyatlıyor. Eşik 1 olsaydı her hafta sonu bütün satırlar sarıya dönerdi ve
+ * rozet gerçek bir sorunu değil takvimi gösterirdi. 4 gün, uzun bayramları
+ * kaçırmadan normal hafta sonunu kapsıyor.
+ */
+export const BAYAT_GUN = 4;

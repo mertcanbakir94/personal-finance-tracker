@@ -25,7 +25,7 @@ import type { Dilim } from "@/components/grafik/seri";
 import type { IkonAdi } from "@/components/ikon";
 import type { HesapTipi } from "@/config/taksonomi";
 import { hesaplar } from "./ornek-veri";
-import { carp, type Kurus } from "./para";
+import { type BirimFiyat, birimMaliyet, carp, fiyatToplami, type Kurus } from "./para";
 
 /** Fiyatlanabilir varlık sınıfları — `ornek-ayarlar.ts › Enstruman.sinif` ile aynı. */
 export type VarlikSinifi = "altin" | "hisse" | "fon" | "doviz";
@@ -75,8 +75,8 @@ export interface Lot {
   tarih: string;
   /** Alış/satışta miktar (kesirli olabilir: 12,5 gram); temettüde 0 */
   adet: number;
-  /** Birim başına, kuruş. Temettüde `null` — temettünün birim fiyatı yoktur */
-  birimFiyat: Kurus | null;
+  /** Birim başına MİKRO-LİRA (`para.ts › BirimFiyat`). Temettüde `null`. */
+  birimFiyat: BirimFiyat | null;
   /** Temettüde ELE GEÇEN toplam; alış/satışta `null` */
   tutar: Kurus | null;
   /** Aracı kurum komisyonu, kuruş */
@@ -98,7 +98,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2024-03-14",
     adet: 100,
-    birimFiyat: 218000n,
+    birimFiyat: 2180_000000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Kasa",
@@ -110,7 +110,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-01-20",
     adet: 90,
-    birimFiyat: 274000n,
+    birimFiyat: 2740_000000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Kasa",
@@ -121,7 +121,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-11-06",
     adet: 60,
-    birimFiyat: 344000n,
+    birimFiyat: 3440_000000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Banka kasası",
@@ -134,7 +134,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-02-11",
     adet: 900,
-    birimFiyat: 18900n,
+    birimFiyat: 189_000000n,
     tutar: null,
     komisyon: 34020n,
     kurum: "İş Yatırım",
@@ -145,7 +145,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-06-03",
     adet: 500,
-    birimFiyat: 23600n,
+    birimFiyat: 236_000000n,
     tutar: null,
     komisyon: 23600n,
     kurum: "İş Yatırım",
@@ -156,7 +156,7 @@ export const lotlar: readonly Lot[] = [
     islem: "satis",
     tarih: "2026-01-15",
     adet: 200,
-    birimFiyat: 27150n,
+    birimFiyat: 271_500000n,
     tutar: null,
     komisyon: 10860n,
     kurum: "İş Yatırım",
@@ -181,7 +181,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-09-22",
     adet: 250,
-    birimFiyat: 19400n,
+    birimFiyat: 194_000000n,
     tutar: null,
     komisyon: 9700n,
     kurum: "İş Yatırım",
@@ -192,7 +192,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2026-05-07",
     adet: 150,
-    birimFiyat: 16200n,
+    birimFiyat: 162_000000n,
     tutar: null,
     komisyon: 4860n,
     kurum: "İş Yatırım",
@@ -205,7 +205,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-07-18",
     adet: 13500,
-    birimFiyat: 1880n,
+    birimFiyat: 18_800000n,
     tutar: null,
     komisyon: 0n,
     kurum: "İş Portföy",
@@ -216,7 +216,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2026-04-02",
     adet: 5000,
-    birimFiyat: 2250n,
+    birimFiyat: 22_500000n,
     tutar: null,
     komisyon: 0n,
     kurum: "İş Portföy",
@@ -229,7 +229,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2023-11-08",
     adet: 8000,
-    birimFiyat: 2815n,
+    birimFiyat: 28_150000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Garanti BBVA",
@@ -240,7 +240,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2025-01-16",
     adet: 4200,
-    birimFiyat: 4130n,
+    birimFiyat: 41_300000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Garanti BBVA",
@@ -251,7 +251,7 @@ export const lotlar: readonly Lot[] = [
     islem: "alis",
     tarih: "2026-02-04",
     adet: 2000,
-    birimFiyat: 5911n,
+    birimFiyat: 59_110000n,
     tutar: null,
     komisyon: 0n,
     kurum: "Garanti BBVA",
@@ -302,8 +302,8 @@ interface EnstrumanTanimi {
   sinif: VarlikSinifi;
   /** Miktarın birimi — "gram", "adet", "pay", "USD" */
   birim: string;
-  /** Son kapanış, birim başına kuruş. `null` = fiyat çekilemedi (0 YAZMA) */
-  sonFiyat: Kurus | null;
+  /** Son kapanış, birim başına MİKRO-LİRA. `null` = fiyat çekilemedi (0 YAZMA) */
+  sonFiyat: BirimFiyat | null;
   /** Fiyatın AİT OLDUĞU gün — ISO. Hafta sonu/tatil burada görünür */
   fiyatTarihi: string | null;
   /** Fiyat neden bayat/eksik — kullanıcıya gösterilecek sakin açıklama */
@@ -316,7 +316,7 @@ const ENSTRUMANLAR: readonly EnstrumanTanimi[] = [
     ad: "Gram altın",
     sinif: "altin",
     birim: "gram",
-    sonFiyat: 369600n,
+    sonFiyat: 3696_000000n,
     fiyatTarihi: "2026-08-07",
     not: "Cuma kapanışı — ons piyasası hafta sonu kapalı",
   },
@@ -325,7 +325,7 @@ const ENSTRUMANLAR: readonly EnstrumanTanimi[] = [
     ad: "Türk Hava Yolları",
     sinif: "hisse",
     birim: "adet",
-    sonFiyat: 28900n,
+    sonFiyat: 289_000000n,
     fiyatTarihi: "2026-08-07",
   },
   {
@@ -333,7 +333,7 @@ const ENSTRUMANLAR: readonly EnstrumanTanimi[] = [
     ad: "Aselsan",
     sinif: "hisse",
     birim: "adet",
-    sonFiyat: 16250n,
+    sonFiyat: 162_500000n,
     fiyatTarihi: "2026-08-07",
   },
   {
@@ -341,7 +341,7 @@ const ENSTRUMANLAR: readonly EnstrumanTanimi[] = [
     ad: "İş Portföy Teknoloji Fonu",
     sinif: "fon",
     birim: "pay",
-    sonFiyat: 2089n,
+    sonFiyat: 20_890000n,
     fiyatTarihi: "2026-08-06",
     not: "6 Ağu fiyatı — fonlar günde bir kez, ertesi gün açıklanır",
   },
@@ -367,10 +367,10 @@ export interface Pozisyon {
   lotSayisi: number;
   /** Kalan miktarın toplam maliyeti (komisyon dâhil), kuruş */
   maliyet: Kurus;
-  /** Ağırlıklı ortalama maliyet — birim başına, kuruş */
-  ortMaliyet: Kurus;
-  /** Son kapanış — birim başına, kuruş. `null` = fiyat çekilemedi (0 YAZMA) */
-  sonFiyat: Kurus | null;
+  /** Ağırlıklı ortalama maliyet — birim başına MİKRO-LİRA */
+  ortMaliyet: BirimFiyat;
+  /** Son kapanış — birim başına MİKRO-LİRA. `null` = fiyat çekilemedi (0 YAZMA) */
+  sonFiyat: BirimFiyat | null;
   /** Piyasa değeri, kuruş. Fiyat yoksa `null` */
   deger: Kurus | null;
   /** Realize olmamış K/Z, kuruş */
@@ -400,7 +400,10 @@ export function sembolunLotlari(sembol: string): readonly Lot[] {
  */
 export function lotTutari(lot: Lot): Kurus {
   if (lot.islem === "temettu") return lot.tutar ?? 0n;
-  const brut = carp(lot.birimFiyat ?? 0n, lot.adet);
+  /* 🔴 `carp()` DEĞİL: o kuruş × oran yapıyordu ve fon fiyatını kuruşa
+     yuvarlıyordu. `fiyatToplami` mikro-lirayı bigint'te çarpıp TEK yuvarlamayı
+     sonda yapıyor (`para.ts`). */
+  const brut = fiyatToplami(lot.birimFiyat ?? 0n, lot.adet);
   return lot.islem === "alis" ? brut + lot.komisyon : brut - lot.komisyon;
 }
 
@@ -426,7 +429,7 @@ function pozisyonHesapla(tanim: EnstrumanTanimi): Pozisyon {
     }
 
     if (lot.islem === "alis") {
-      maliyet += carp(lot.birimFiyat ?? 0n, lot.adet) + lot.komisyon;
+      maliyet += fiyatToplami(lot.birimFiyat ?? 0n, lot.adet) + lot.komisyon;
       miktar += lot.adet;
       continue;
     }
@@ -442,8 +445,8 @@ function pozisyonHesapla(tanim: EnstrumanTanimi): Pozisyon {
   /* Kayan nokta artığını temizle: aksi hâlde adet alanında
      "1199,9999999999998 adet" görünürdü. */
   const adet = Number(miktar.toFixed(8));
-  const ortMaliyet = adet > 0 ? carp(maliyet, 1 / adet) : 0n;
-  const deger = tanim.sonFiyat === null ? null : carp(tanim.sonFiyat, adet);
+  const ortMaliyet = birimMaliyet(maliyet, adet);
+  const deger = tanim.sonFiyat === null ? null : fiyatToplami(tanim.sonFiyat, adet);
   const kz = deger === null ? null : deger - maliyet;
   const kzOran = kz === null || maliyet === 0n ? null : Number(kz) / Number(maliyet);
 

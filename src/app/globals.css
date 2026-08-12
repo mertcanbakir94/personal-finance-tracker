@@ -248,6 +248,101 @@
   animation: adim-belir var(--sure-normal) var(--ease-ios);
 }
 
+/* ── Bildirim — sağ üstten düşen geçici onay ─────────────────────
+   Bileşen: `components/ui/bildirim.tsx` · kuyruk: `layout/bildirimler.tsx`
+
+   🔴 İKİ ANİMASYON, İKİ AYRI İŞ.
+
+   `bildirim-in` HAREKET: yukarıdan aşağı düşme. Kart ekranın üstünden geliyor,
+   kullanıcının baktığı yerden değil; nereden çıktığı hareketten okunmalı.
+
+   `bildirim-omur` ZAMANLAYICI: hiçbir şeyi kıpırdatmıyor, yalnızca süresi
+   dolunca `animationend` tetikliyor. `setTimeout` yerine bunun seçilme sebebi
+   duraklatma: `animation-play-state: paused` kalan süreyi koruyor,
+   `clearTimeout` ise kaybediyor ve geçen süreyi elle saymayı gerektiriyor. */
+@keyframes bildirim-in {
+  from {
+    opacity: 0;
+    /* `scale` de var: yalnızca kayma iOS'un banner'ından daha düz duruyor.
+       İkisi de compositor'da; layout'a dokunmuyor. */
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Hareketsiz karşılık — yalnızca opaklık. */
+@keyframes bildirim-belir {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bildirim-omur {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bildirim-giris {
+  animation:
+    bildirim-in var(--sure-normal) var(--ease-ios) both,
+    bildirim-omur var(--bildirim-sure, 4000ms) linear var(--sure-normal) 1 forwards;
+}
+
+/*
+ * 🔴 İMLEÇ ÜSTÜNDEYKEN VE ODAKTAYKEN SAYAÇ DURUR — WCAG 2.2.1 (*Timing
+ * Adjustable*). Kendiliğinden kaybolan içerik, okumaya yeni başlamış birinin
+ * elinden alınamaz.
+ *
+ * 🔴 CSS, JS DEĞİL. React state'iyle yapılınca her `mouseenter` yığını yeniden
+ * render ediyordu ve kap bir `div` üzerinde fare olayı taşıdığı için statik
+ * öğeye etkileşim eklemiş oluyordu (a11y lint uyarısı). Duraklatma zaten
+ * görsel bir durum; kaskad tam olarak bunun için var.
+ *
+ * Duraklatma YIĞININ TAMAMINA: imleç bir karta girdiğinde komşusunun altından
+ * kayıp gitmesi, okunan listenin zeminini kaydırırdı.
+ *
+ * Yalnızca İKİNCİ animasyon duruyor: giriş hareketi imleç kartın üstüne
+ * geldiğinde yarıda kalmamalı.
+ */
+.bildirim-yigin:hover .bildirim-giris,
+.bildirim-yigin:focus-within .bildirim-giris {
+  animation-play-state: running, paused;
+}
+
+/*
+ * 🔴 GENEL HAREKET SIFIRLAMASININ İSTİSNASI.
+ *
+ * `@layer base` altındaki `prefers-reduced-motion` kuralı her animasyonu
+ * `0.01ms`ye indiriyor — doğru davranış, ama `bildirim-omur` bir hareket değil
+ * ZAMANLAYICI. Sıfırlansaydı bildirim doğduğu karede kapanır, hareketi kapatan
+ * kullanıcı mesajı hiç göremezdi.
+ *
+ * Bu yüzden hareket kısmı düşürülüyor (kayma yerine sade beliriş) ama süre
+ * korunuyor.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .bildirim-giris {
+    /* Kayma yerine sade beliriş — hareket düşüyor. */
+    animation-name: bildirim-belir, bildirim-omur;
+    /* biome-ignore lint/complexity/noImportantStyles: `@layer base`teki erişilebilirlik sıfırlaması `animation-duration`ı `!important` ile 0,01ms'ye çekiyor; ömür sayacını korumanın tek yolu aynı ağırlık */
+    animation-duration: var(--sure-hizli), var(--bildirim-sure, 4000ms) !important;
+    animation-delay: 0ms, var(--sure-hizli);
+    animation-timing-function: linear, linear;
+    animation-fill-mode: both, forwards;
+    animation-iteration-count: 1, 1;
+  }
+}
+
 /* ── Tema anahtarı ──
    Görsel durum CSS'ten sürülür, React durumundan DEĞİL.
 

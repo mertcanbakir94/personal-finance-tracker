@@ -698,6 +698,151 @@ code {
   color: var(--orange-metin);
 }
 
+/* ── Bildirim ────────────────────────────────────────────────────
+   Kaynak: Apple "iOS and iPadOS 27" kiti, Notifications › Notification -
+   Collapsed › Stack=1 (0:11292). Uygulamadaki karşılığı
+   `src/components/ui/bildirim.tsx`; ölçüler oradan birebir kopya.
+
+   Ton renkleri `.rozet` ile AYNI kuralda: ham sistem renginin %15 tint'i +
+   aksiyon ailesinden metin rengi. Ham rengin üstüne beyaz glif konsaydı
+   2,28:1'de kalırdı; bu ikili 5,40:1 / 4,99:1 veriyor (WCAG 1.4.11). */
+.bildirim {
+  display: flex;
+  align-items: center;
+  gap: 10px; /* Figma: 10 */
+  min-height: 64px; /* Figma: 64 */
+  padding: 14px; /* Figma: 14 */
+  /* Figma'nın değeri. Bir ara `--radius-ios-xl` (28) kullanıldı çünkü
+     ölçeğimizde 24 yok; ekranda fazla yuvarlak durdu (kartımız 70px, Apple'ın
+     64'ünden yüksek — aynı yarıçap burada daha baskın okunuyor). */
+  border-radius: 24px;
+  text-align: left;
+}
+
+/* 38px + 10px yarıçap: Apple'ın uygulama ikonu yuvasının oranı (≈0,22×kenar).
+   Figma'daki 38,333'ün tam sayıya yuvarlanmışı. */
+.bildirim__yuva {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.bildirim__metin {
+  min-width: 0;
+  flex: 1;
+}
+
+.bildirim__baslik {
+  display: block;
+  font-size: var(--text-subhead); /* Figma: 15 */
+  line-height: var(--lh-subhead);
+  letter-spacing: -0.0153em; /* Figma: −0,23pt */
+  font-weight: 590; /* Figma: SF Pro Semibold */
+  color: var(--label);
+}
+
+.bildirim__alt {
+  display: block;
+  font-size: var(--text-subhead);
+  line-height: var(--lh-subhead);
+  color: var(--label-2);
+}
+
+.bildirim--basari .bildirim__yuva {
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  color: var(--green-metin);
+}
+.bildirim--hata .bildirim__yuva {
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  color: var(--red-metin);
+}
+.bildirim--uyari .bildirim__yuva {
+  background: color-mix(in srgb, var(--orange) 15%, transparent);
+  color: var(--orange-metin);
+}
+.bildirim--bilgi .bildirim__yuva {
+  background: var(--fill-3);
+  color: var(--label-2);
+}
+
+/* Canlı yığın — sağ üstte, sabit. Uygulamadaki `.bildirim-yigin` ile aynı. */
+.bildirim-yigin {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 60;
+  display: flex;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.bildirim-yigin .bildirim {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* İki animasyon, iki ayrı iş: `bildirim-in` HAREKET, `bildirim-omur`
+   ZAMANLAYICI (hiçbir şeyi kıpırdatmaz, yalnızca bitince `animationend`
+   tetikler). `setTimeout` yerine bunun sebebi duraklatma:
+   `animation-play-state: paused` kalan süreyi korur. */
+@keyframes bildirim-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes bildirim-belir {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes bildirim-omur {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bildirim-giris {
+  animation:
+    bildirim-in var(--sure-normal) var(--ease-ios) both,
+    bildirim-omur var(--bildirim-sure, 4000ms) linear var(--sure-normal) 1 forwards;
+}
+
+/* WCAG 2.2.1 — imleç üstündeyken ve odaktayken sayaç durur. Yalnızca İKİNCİ
+   animasyon: giriş hareketi yarıda kalmamalı. */
+.bildirim-yigin:hover .bildirim-giris,
+.bildirim-yigin:focus-within .bildirim-giris {
+  animation-play-state: running, paused;
+}
+
+/* Hareket kapalıyken kayma düşer ama SÜRE KORUNUR — `bildirim-omur` bir
+   hareket değil zamanlayıcı; sıfırlansaydı bildirim doğduğu karede kapanırdı. */
+@media (prefers-reduced-motion: reduce) {
+  .bildirim-giris {
+    animation-name: bildirim-belir, bildirim-omur;
+    animation-duration: var(--sure-hizli), var(--bildirim-sure, 4000ms);
+    animation-delay: 0ms, var(--sure-hizli);
+    animation-timing-function: linear, linear;
+    animation-fill-mode: both, forwards;
+    animation-iteration-count: 1, 1;
+  }
+}
+
 /* Kart & liste */
 .kart {
   background: var(--bg-card);

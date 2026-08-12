@@ -18,13 +18,9 @@ import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
 import { SegmentliKontrol } from "@/components/ui/segmentli-kontrol";
-import { delta, tarih, tarihUzun, tl, tlIsaretli, yuzde } from "@/lib/bicimle";
-import {
-  fiyatSparkline,
-  PORTFOY_PERIYOTLARI,
-  type PortfoyPeriyot,
-  portfoyPeriyotlari,
-} from "@/lib/portfoy-serisi";
+import { delta, tarih, tarihUzun, tl, tlFiyat, tlIsaretli, yuzde } from "@/lib/bicimle";
+import { type DegerNoktasi, degerPeriyotlari } from "@/lib/deger-serisi";
+import { fiyatSparkline, PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
 import { portfoyTuret } from "@/lib/portfoy-turet";
 import {
   HAREKET_SERILERI,
@@ -125,7 +121,7 @@ function lotAltMetni(lot: Lot, birim: string): string {
 
   const parcalar = [
     tarihUzun(lot.tarih),
-    `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tl(lot.birimFiyat ?? 0n)}`,
+    `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tlFiyat(lot.birimFiyat ?? 0n)}`,
   ];
   if (lot.komisyon > 0n) parcalar.push(`komisyon ${tl(lot.komisyon)}`);
   return parcalar.join(" · ");
@@ -155,12 +151,15 @@ export function PortfoyIcerik({
   durum,
   pozisyonlar,
   lotlar,
+  degerNoktalari,
 }: {
   gorunum: PortfoyGorunum;
   durum: PortfoyDurum;
   /** Gerçek pozisyonlar — `features/yatirimlar/sorgular.ts`ten sunucuda geliyor. */
   pozisyonlar: readonly Pozisyon[];
   lotlar: readonly Lot[];
+  /** Hero grafiğinin günlük değer noktaları — aynı sorgu dosyasından. */
+  degerNoktalari: readonly DegerNoktasi[];
 }) {
   const ac = useAksiyon();
   const router = useRouter();
@@ -203,26 +202,19 @@ export function PortfoyIcerik({
   const [periyot, setPeriyot] = useState<PortfoyPeriyot>("aylik");
 
   /*
-   * 🔴 TREND SERİSİ ÖRNEK VERİDEN GELİYORDU — sıfırlandı.
+   * 🔴 TREND SERİSİ ARTIK GERÇEK.
    *
-   * `portfoyPeriyotlari` sentetik bir eğri üretiyor. Gerçek pozisyonlara
-   * geçtikten sonra 3.010 ₺'lik bir portföyün altında "+120.350 ₺" deltası ve
-   * milyonluk bir eksen çıkıyordu (ölçüldü): rakamların hiçbiri kullanıcının
-   * verisi değildi. Yanlış sayı, eksik sayıdan kötüdür.
+   * Önce `portfoyPeriyotlari` (sentetik rastgele yürüyüş) kullanılıyordu:
+   * 3.010 ₺'lik portföyün altında "+120.350 ₺" deltası ve milyonluk bir eksen
+   * çıkıyordu (ölçüldü). Sonra seri boşaltıldı — dürüsttü ama grafik boştu.
    *
-   * Portföy DEĞERİ geçmişi henüz hiçbir yerde tutulmuyor — bunun için günlük
-   * pozisyon değeri anlık görüntüsü gerekiyor, o ayrı bir iş. O gelene kadar
-   * seri boş ve delta sıfır: `bicimle.ts › delta()` sıfırı "—" olarak çiziyor,
-   * yani ekranda uydurma bir artış değil "kıyas yok" görünüyor
-   * (`hesaplar/sorgular.ts › ozet()` ile aynı sözleşme).
+   * Şimdi her nokta `Σ adet(gün) × as-of fiyat(gün)`ten türetiliyor
+   * (`features/yatirimlar/sorgular.ts › portfoyDegerSerisi`). Fiyat geçmişi ne
+   * kadar geriye gidiyorsa grafik o kadar; eksikliği `veri.aciklama` yazıyor.
    */
-  const veri = {
-    ...portfoyPeriyotlari[periyot],
-    seri: [],
-    fark: 0n,
-    farkOrani: 0,
-    aciklama: "Değer geçmişi henüz birikmedi — her akşam bir nokta eklenecek.",
-  };
+  const periyotlar = useMemo(() => degerPeriyotlari(degerNoktalari), [degerNoktalari]);
+  const veri = periyotlar[periyot];
+  const sonDeger = degerNoktalari.at(-1);
 
   /*
    * Görünüm URL'de tutuluyor (site-haritasi §5): yenilenince kaybolmuyor,
@@ -309,7 +301,11 @@ export function PortfoyIcerik({
 
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
             <Ikon ad="clock" boy={12} />
-            {veri.aciklama} · 1 Ağu itibarıyla
+            {/* Tarih ARTIK SABİT DEĞİL. "1 Ağu itibarıyla" örnek veri dönemin­den
+                kalmıştı ve fiyatlar her akşam yenilenirken yerinde duruyordu —
+                ekrandaki en yanıltıcı satır oydu. Nokta yoksa tarih de yok. */}
+            {veri.aciklama}
+            {sonDeger !== undefined && ` · ${tarih(sonDeger.tarih)} itibarıyla`}
             {fiyatsizPozisyonlar.length > 0 && (
               <Rozet ton="uyari">{fiyatsizPozisyonlar.length} pozisyon fiyatsız</Rozet>
             )}
@@ -605,7 +601,8 @@ export function PortfoyIcerik({
                             )}
                           </span>
                           <span className="block truncate text-footnote text-[var(--label-2)]">
-                            {p.adet.toLocaleString("tr-TR")} {p.birim} · ort. {tl(p.ortMaliyet)}
+                            {p.adet.toLocaleString("tr-TR")} {p.birim} · ort.{" "}
+                            {tlFiyat(p.ortMaliyet)}
                             {p.fiyatTarihi ? ` · fiyat ${tarih(p.fiyatTarihi)}` : ""}
                           </span>
                         </ListeSatir>

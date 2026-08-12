@@ -1,4 +1,4 @@
-import { portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
+import { portfoyDegerSerisi, portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
 import { type PortfoyDurum, type PortfoyGorunum, PortfoyIcerik } from "./portfoy-icerik";
 
 export const metadata = { title: "Portföy" };
@@ -27,7 +27,12 @@ export default async function PortfoySayfasi({
 
   /* Veri SUNUCUDA çekiliyor, istemciye hesaplanmış hâliyle iniyor (AGENTS §5).
      RLS kapsamı çizdiği için ayrıca `user_id` süzmesi yok. */
-  const { pozisyonlar, lotlar } = await portfoyVerisiniGetir();
+  const [{ pozisyonlar, lotlar }, degerNoktalari] = await Promise.all([
+    portfoyVerisiniGetir(),
+    /* Hero grafiğinin serisi. Pozisyon sorgusundan bağımsız — paralel, çünkü
+       biri diğerinin sonucunu beklemiyor. */
+    portfoyDegerSerisi(),
+  ]);
 
   return (
     <PortfoyIcerik
@@ -35,6 +40,7 @@ export default async function PortfoySayfasi({
       durum={gecerliDurum}
       pozisyonlar={pozisyonlar}
       lotlar={lotlar}
+      degerNoktalari={degerNoktalari}
     />
   );
 }

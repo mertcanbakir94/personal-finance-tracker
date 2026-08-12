@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { kompakt } from "@/lib/bicimle";
+import { eksenSayisi, kompakt } from "@/lib/bicimle";
 import { Ipucu } from "./ipucu";
 import { GRAFIK_YUKSEKLIK, Y_EKSEN_GENISLIK } from "./seri";
 
@@ -57,6 +57,69 @@ const OLCUMSUZ_ETIKET = 6;
 /** Etiket sayısının alt ve üst sınırı. Altı okunmaz, üstü kalabalık. */
 const EN_AZ_ETIKET = 2;
 const EN_COK_ETIKET = 12;
+
+/**
+ * Y ekseninin BİÇİMİ, genişliği ve ızgara çizgisi sayısı — hepsi aralıktan.
+ *
+ * 🔴 DAR ARALIKTA KOMPAKT BİÇİM BIRAKILIYOR.
+ *
+ * Kompakt gösterimin bir tabanı var: "B" bin demek, dolayısıyla bir ondalık
+ * 100 ₺. Günlük pencerede portföy 11.386,86 → 11.387,81 ₺ oynuyor; kompakt
+ * kalmak dört ondalık istiyordu ve eksen `11,3879 B` yazıyordu — sayı gibi
+ * değil hata gibi okunuyor (kullanıcı bildirdi, 12 Ağu 2026). Aynı değer düz
+ * yazılınca `11.386,86`: daha kısa, tam ve tereddütsüz.
+ *
+ * Sıra: geniş aralık → `11,3 B` · orta → `2,85 Mn` · dar → `11.386,86`.
+ *
+ * 🔴 ÖNCEKİ DENEME — "aralık daraldıkça ondalık ekle" — YETMEDİ. Basamağı
+ * artırmak sayıyı ayrıştırıyordu ama okunur yapmıyordu; sorun hassasiyet değil,
+ * yanlış birimdi.
+ *
+ * 🔴 GENİŞLİK TABAN, SABİT DEĞİL. `Y_EKSEN_GENISLIK` alt alta duran grafiklerin
+ * çizim alanı hizalı kalsın diye ortak (`seri.ts`). Uzun etiketi kırpmak
+ * `11.386,86`yı `11.38…` yapardı; genişleme yalnızca gerçekten gerektiğinde
+ * oluyor, normal aralıklarda hizalama bozulmuyor.
+ */
+/** Normal aralıkta ızgara çizgisi sayısı — Recharts varsayılanı. */
+const TICK_SAYISI = 5;
+/**
+ * Dar aralıkta ızgara çizgisi sayısı.
+ *
+ * 🔴 Beş çizgi 1 ₺'lik bir aralığa sıkıştığında ızgara veriden çok kendini
+ * gösteriyor (kullanıcı bildirdi, 12 Ağu 2026). Aralık daraldıkça okunacak
+ * bilgi de azalıyor; üç çizgi tabanı, ortayı ve tavanı söylüyor, fazlası
+ * gürültü.
+ */
+const DAR_TICK_SAYISI = 3;
+
+function eksenOlcegi(
+  enAzTl: number,
+  enCokTl: number,
+): { bicimle: (v: number) => string; genislik: number; tickSayisi: number } {
+  const aralik = enCokTl - enAzTl;
+  const buyukluk = Math.max(Math.abs(enAzTl), Math.abs(enCokTl));
+  /* Kompakt biçim hangi birimde yazacaksa adım da o birimde ölçülmeli:
+     "2,85 Mn"de bir ondalık 100 bin ₺, "11,3 B"de 100 ₺ demek. */
+  const birim = buyukluk >= 1e9 ? 1e9 : buyukluk >= 1e6 ? 1e6 : buyukluk >= 1e3 ? 1e3 : 1;
+  const adim = aralik / birim / (TICK_SAYISI - 1);
+
+  /* Kompakt biçimin ayrıştırabildiği en küçük adım: iki ondalık = birimin
+     yüzde biri. Bunun altında düz sayıya geçiliyor. */
+  const kompaktYeter = adim >= 0.01;
+  const tickSayisi = kompaktYeter ? TICK_SAYISI : DAR_TICK_SAYISI;
+
+  /* Düz sayıda ondalık, tick adımından: adım 1 ₺'nin üstündeyse kuruş hanesi
+     bilgi taşımıyor, altındaysa iki tick'i ayıran tek şey o. */
+  const duzBasamak = aralik / (DAR_TICK_SAYISI - 1) >= 1 ? 0 : 2;
+
+  const bicimle = kompaktYeter
+    ? (v: number) => kompakt(v / 100, adim >= 0.1 ? 1 : 2)
+    : (v: number) => eksenSayisi(v / 100, duzBasamak);
+
+  /* `bicimle` kuruş bekliyor; ölçüm için TL değerleri geri kuruşa çevriliyor. */
+  const enUzun = Math.max(bicimle(enAzTl * 100).length, bicimle(enCokTl * 100).length);
+  return { bicimle, genislik: Math.max(Y_EKSEN_GENISLIK, enUzun * KARAKTER_PX + 10), tickSayisi };
+}
 
 interface AlanGrafikProps {
   veri: readonly AlanNoktasi[];
@@ -118,12 +181,20 @@ export function AlanGrafik({
   const enCok = Math.max(...degerler);
   const pay = (enCok - enAz || Math.abs(enCok) || 1) * PAY_ORANI;
 
+  /* Y ekseni önce hesaplanıyor: genişliği X ekseninin sığan etiket sayısını da
+     belirliyor (çizim alanı = kap − Y ekseni − sağ pay). */
+  const {
+    bicimle: eksenBicimi,
+    genislik: yEkseni,
+    tickSayisi,
+  } = eksenOlcegi(enAz / 100, enCok / 100);
+
   /*
    * Sığan etiket sayısı = çizim alanı ÷ (etiket eni + boşluk).
    * Ölçüm gelmeden önce güvenli bir tahminle başlıyoruz; `ResizeObserver`
    * ilk karede gerçek değeri getiriyor.
    */
-  const cizimGenisligi = Math.max(0, genislik - Y_EKSEN_GENISLIK - SAG_PAY);
+  const cizimGenisligi = Math.max(0, genislik - yEkseni - SAG_PAY);
   const etiketPx = etiketUzunlugu * KARAKTER_PX + ETIKET_ARASI_PX;
   const sigan =
     genislik === 0
@@ -152,14 +223,6 @@ export function AlanGrafik({
 
   /* Recharts `interval` "atlanacak nokta sayısı" istiyor, gösterilecek değil. */
   const atlama = Math.max(0, (yeterli ? bolenAdim : idealAdim) - 1);
-
-  /*
-   * Dar aralıkta Y ekseni iki ondalığa geçiyor. Günlük net servet görünümünde
-   * aralık 2,73–2,85 Mn; tek ondalıkla beş tick'ten üçü birden "2,8 Mn"
-   * basıyor ve eksen hiçbir şey söylemiyordu (ölçüldü). Eşik %20: bunun
-   * üstündeki aralıklarda ikinci hane yalnızca gürültü.
-   */
-  const eksenBasamagi = enCok !== 0 && (enCok - enAz) / Math.abs(enCok) < 0.2 ? 2 : 1;
 
   return (
     /*
@@ -205,12 +268,13 @@ export function AlanGrafik({
               dy={6}
             />
             <YAxis
-              width={Y_EKSEN_GENISLIK}
+              width={yEkseni}
               domain={[enAz - pay, enCok + pay]}
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--grafik-eksen)", fontSize: 12 }}
-              tickFormatter={(v: number) => kompakt(v / 100, eksenBasamagi)}
+              tickCount={tickSayisi}
+              tickFormatter={eksenBicimi}
             />
             <Tooltip
               cursor={{ stroke: "var(--grafik-eksen)", strokeWidth: 1 }}

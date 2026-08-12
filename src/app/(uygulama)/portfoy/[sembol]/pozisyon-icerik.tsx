@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { KURUMSAL_TIPLER, KurumsalAksiyonSheet } from "@/components/form/kurumsal-aksiyon-sheet";
 import { LotEylemSheet } from "@/components/form/lot-eylem-sheet";
+import { type SabitEnstruman, YatirimEkleSheet } from "@/components/form/yatirim-ekle-sheet";
 import { AlanGrafik } from "@/components/grafik/alan-grafik";
 import { Ikon } from "@/components/ikon";
 import { useAksiyon } from "@/components/layout/kabuk";
@@ -15,7 +16,7 @@ import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
 import { SegmentliKontrol } from "@/components/ui/segmentli-kontrol";
-import { delta, tarih, tarihUzun, tl, tlIsaretli, yuzde } from "@/lib/bicimle";
+import { delta, tarih, tarihUzun, tl, tlFiyat, tlIsaretli, yuzde } from "@/lib/bicimle";
 import { fiyatPeriyotlari, PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
 import {
   KURUMSAL_ADI,
@@ -98,17 +99,22 @@ export function PozisyonIcerik({
   const sembol = pozisyon.sembol;
 
   /*
-   * Varsayılan "6 Ay": 1 Ay tek bir lotun bile dışında kalabiliyor ve eğri
-   * bağlamsız duruyor; 1 Yıl ise günlük hareketi eziyor. Altı ay ikisinin
-   * ortası — çoğu pozisyonda en az iki lot bu pencereye giriyor.
+   * Varsayılan "Aylık" — Portföy hero'suyla aynı. Segmentler 12 Ağu 2026'da
+   * `1 Ay · 6 Ay · 1 Yıl`dan `Günlük · Haftalık · Aylık · Yıllık`a geçti (Özet
+   * ile tek sözleşme); eski varsayılan "6 Ay" artık mevcut değil.
+   *
+   * Aylık seçildi çünkü Günlük ve Haftalık bu ekranda tek bir lotun bile
+   * dışında kalabiliyor ve eğri bağlamsız duruyor; Yıllık ise günlük hareketi
+   * eziyor.
    */
-  const [periyot, setPeriyot] = useState<PortfoyPeriyot>("altiAylik");
+  const [periyot, setPeriyot] = useState<PortfoyPeriyot>("aylik");
   const [kurumsalAcik, setKurumsalAcik] = useState(false);
+  const [lotEkleAcik, setLotEkleAcik] = useState(false);
   /** Eylem menüsü açık olan lot — `null` ise sheet kapalı. */
   const [secilenLot, setSecilenLot] = useState<Lot | null>(null);
 
-  /* Üç pencerede ~580 nokta hesaplanıyor; segment değiştikçe yeniden üretmenin
-     anlamı yok — girdi yalnızca sembole bağlı. */
+  /* Dört pencerede ~400 nokta hesaplanıyor; segment değiştikçe yeniden
+     üretmenin anlamı yok — girdi yalnızca sembole bağlı. */
   const seriler = useMemo(() => fiyatPeriyotlari(sembol), [sembol]);
   /* En yeni lot üstte: kullanıcı en son ne yaptığını arıyor. Türetim
      kronolojik ilerliyor, gösterim tersi — ikisi farklı işler. */
@@ -122,15 +128,38 @@ export function PozisyonIcerik({
   const kzDelta = pozisyon.kz === null ? null : delta(pozisyon.kz);
   const veri = seriler?.[periyot];
 
+  /*
+   * 🔴 "Lot ekle" ARTIK SEMBOLÜ SORMUYOR.
+   *
+   * Önce genel `ac("yatirim")` çağrılıyordu ve sihirbaz "Ne aldın?"dan
+   * başlıyordu: kullanıcı THYAO sayfasındayken THYAO'yu yeniden aramak
+   * zorundaydı, üstelik yanlış sembolü seçip lotu başka pozisyona yazma
+   * ihtimali vardı.
+   *
+   * ⚠️ Yalnızca hisse ve fon kilitlenebiliyor — altın ve dövizin kataloğu yok
+   * (`yatirim-ekle-sheet › KATALOG_SINIFI`), o iki sınıf genel akışa düşüyor.
+   * `sabit` yerine sessizce boş bir sheet açmak, düğmenin hiçbir şey yapmadığı
+   * izlenimini verirdi.
+   */
+  const sabitEnstruman: SabitEnstruman | undefined =
+    pozisyon.sinif === "hisse" || pozisyon.sinif === "fon"
+      ? { ana: pozisyon.sinif, sembol: pozisyon.sembol, ad: pozisyon.ad }
+      : undefined;
+
+  const lotEkle = () => {
+    if (sabitEnstruman) setLotEkleAcik(true);
+    else ac("yatirim");
+  };
+
   return (
     <Sayfa
       baslik={pozisyon.sembol}
       geri={{ href: "/portfoy", etiket: "Portföy" }}
       ekleButonu={false}
       aksiyon={
-        /* "Lot ekle" doğrudan Yatırım akışını açıyor: bu ekranda eklenebilecek
-           tek şey bu pozisyona ait bir işlem. */
-        <Buton boy="sm" onClick={() => ac("yatirim")}>
+        /* Bu ekranda eklenebilecek tek şey bu pozisyona ait bir işlem — akış
+           da sembol kilitli açılıyor (`lotEkle`). */
+        <Buton boy="sm" onClick={lotEkle}>
           <Ikon ad="plus" />
           Lot ekle
         </Buton>
@@ -170,10 +199,14 @@ export function PozisyonIcerik({
               deger={`${pozisyon.adet.toLocaleString("tr-TR")} ${pozisyon.birim}`}
               alt={`${pozisyon.lotSayisi} kayıt`}
             />
-            <Deger etiket="Ortalama maliyet" deger={tl(pozisyon.ortMaliyet)} alt="komisyon dâhil" />
+            <Deger
+              etiket="Ortalama maliyet"
+              deger={tlFiyat(pozisyon.ortMaliyet)}
+              alt="komisyon dâhil"
+            />
             <Deger
               etiket="Son fiyat"
-              deger={pozisyon.sonFiyat === null ? "—" : tl(pozisyon.sonFiyat)}
+              deger={pozisyon.sonFiyat === null ? "—" : tlFiyat(pozisyon.sonFiyat)}
               alt={pozisyon.fiyatTarihi ? tarih(pozisyon.fiyatTarihi) : "çekilemedi"}
             />
             <Deger etiket="Toplam maliyet" deger={tl(pozisyon.maliyet)} />
@@ -229,7 +262,7 @@ export function PozisyonIcerik({
           baslik="Lotlar"
           baslikYeri="kartta"
           aksiyon={
-            <Buton boy="sm" gorunum="renkli" onClick={() => ac("yatirim")}>
+            <Buton boy="sm" gorunum="renkli" onClick={lotEkle}>
               <Ikon ad="plus" />
               Ekle
             </Buton>
@@ -264,7 +297,7 @@ export function PozisyonIcerik({
                 <span className="num min-w-0 truncate text-body">
                   {lot.islem === "temettu"
                     ? tarihUzun(lot.tarih)
-                    : `${lot.adet.toLocaleString("tr-TR")} ${pozisyon.birim} × ${tl(lot.birimFiyat ?? 0n)}`}
+                    : `${lot.adet.toLocaleString("tr-TR")} ${pozisyon.birim} × ${tlFiyat(lot.birimFiyat ?? 0n)}`}
                 </span>
               </span>
               <span className="block truncate text-footnote text-[var(--label-2)]">
@@ -373,6 +406,13 @@ export function PozisyonIcerik({
         <KurumsalAksiyonSheet acik kapat={() => setKurumsalAcik(false)} pozisyon={pozisyon} />
       )}
 
+      {/* Aynı monte/söküm deseni. Kabuk da bir `YatirimEkleSheet` tutuyor ama
+          ikisi hiçbir zaman birlikte açık olmuyor: bu düğmeler `ac("yatirim")`
+          çağırmıyor, kendi durumlarını açıyor. */}
+      {sabitEnstruman && lotEkleAcik && (
+        <YatirimEkleSheet acik kapat={() => setLotEkleAcik(false)} sabit={sabitEnstruman} />
+      )}
+
       {/* Aynı desen: kapanınca monteden çıkıyor ki bir sonraki lot temiz
           alanlarla açılsın — aksi hâlde önceki lotun adedi ekranda kalırdı. */}
       {secilenLot && (
@@ -380,6 +420,7 @@ export function PozisyonIcerik({
           acik
           lot={secilenLot}
           birim={pozisyon.birim}
+          sinif={pozisyon.sinif}
           kapat={() => setSecilenLot(null)}
           /*
             🔴 SON LOT SİLİNİNCE SAYFADAN ÇIK. Pozisyon lotlardan türüyor;

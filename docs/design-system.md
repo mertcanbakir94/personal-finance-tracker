@@ -797,6 +797,7 @@ Code identifiers and file names are Turkish by project convention (see
 
 | Component (§10) | File | Notes |
 |---|---|---|
+| Notification banner | `bildirim.tsx` + `layout/bildirimler.tsx` | success/error/warning/info · auto-dismiss, pauses on hover — see §14 |
 | Button | `buton.tsx` | filled/tinted/plain/destructive/tinted-destructive · sm/md/lg |
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
@@ -911,3 +912,133 @@ before measuring.
   every duration, including the sheet animation.
 - Raw `--green` / `--orange` remain in use as **graphical** fills (progress
   bars, chart series) where the 3:1 non-text threshold applies, not 4.5:1.
+
+---
+
+## 14. Notification banner (`Bildirim`)
+
+Transient confirmation of a completed action. Drops in from the top-right,
+holds for a few seconds, dismisses itself.
+
+**Source design:** Apple *iOS and iPadOS 27* kit → `Notifications ›
+Notification - Collapsed › Stack=1` (node `0:11292`).
+**HIG:** <https://developer.apple.com/design/human-interface-guidelines/notifications>
+
+### 14.1 Anatomy — Figma vs. ours
+
+| Property | Figma | Ours | Why |
+|---|---|---|---|
+| Padding | 14 | 14 | as-is |
+| Gap | 10 | 10 | as-is |
+| Min height | 64 | 64 | as-is |
+| Radius | 24 | **24** | first shipped as `rounded-ios-xl` (28) because our scale has no 24 — it read too round on screen and was corrected back to Figma's number. Our card is 70px tall, taller than Apple's 64, so the same radius carries more weight here |
+| Icon slot | 38.333 app icon | **38, radius 10** | rounded to an integer; 10/38 ≈ Apple's 0.22×side icon-corner ratio |
+| Title | SF Pro Semibold 15 / −0.23pt | `text-subhead` + `font-[590]` | our token *is* 15px / −0.23pt |
+| Body | SF Pro Regular 15 | `text-subhead` | same token, `--label-2` |
+| Time (`9:41 AM`) | present | **removed** | a system banner reports when it arrived; an in-app confirmation is always "just now" |
+| App icon | present | **replaced** with a tone glyph | HIG: *"Avoid including your app name or icon"* — we are already inside the app |
+| Surface | Clear Glass | `glass` utility | measured live: `blur(24px) saturate(1.8)` |
+
+Measured in the browser on the running app: padding 14px, gap 10px, radius
+24px, card 360×70, slot 38×38 / radius 10px, title `590 15px/20px`.
+
+### 14.2 HIG verification — where we follow it, and where we deliberately don't
+
+> **"Your app's notifications don't appear when your app is in the front."**
+> Foreground information must be *"discoverable but not distracting or
+> invasive."*
+
+This is exactly the gap the component fills. It looks like Apple's banner, but
+it is **not** a system notification — the source is the action the user just
+performed.
+
+> **"Use an alert — not a notification — to display an error message."**
+
+Enforced in code. Blocking form errors (invalid quantity, empty price) stay
+**inline**, next to the field, so they are still visible while being fixed
+(`yatirim-ekle-sheet.tsx`, `lot-eylem-sheet.tsx`). The `hata` tone is only for
+*the action could not be completed* — a result the system reports, not an input
+the user must correct.
+
+> **"Avoid sending multiple notifications for the same thing."**
+
+Max three on screen; a fourth drops the oldest.
+
+### 14.3 Tone, timing, accessibility
+
+| Tone | Glyph | Duration | Role |
+|---|---|---|---|
+| `basari` | `check` | 4 s | `status` / `aria-live="polite"` |
+| `bilgi` | `info` | 4 s | `status` / polite |
+| `uyari` | `triangle-warning` | 7 s | `status` / polite |
+| `hata` | `circle-xmark` | 7 s | `alert` / `aria-live="assertive"` |
+
+Timing is per tone because urgency is not uniform: an unread "added" costs
+nothing, an unread "could not delete" makes the user think the job finished.
+
+- **WCAG 2.2.1 (Timing Adjustable)** — the countdown **pauses on hover and on
+  focus-within**. Implemented in CSS (`.bildirim-yigin:hover`), not React
+  state, so there is no re-render per pointer move. Verified live:
+  `bildirim-in:finished` while `bildirim-omur:paused`.
+- **WCAG 1.4.1 (Use of Color)** — the title states the outcome; colour and
+  glyph only reinforce it. A visually hidden prefix (`Başarılı:` / `Hata:`)
+  precedes the title for screen readers.
+- **WCAG 1.4.11 (Non-text Contrast)** — the slot uses the same rule as `Rozet`:
+  15% tint of the raw system colour + the action-family text colour. A white
+  glyph on raw `--green` measures **2.28:1**; tint + `-metin` gives **5.40:1**
+  (light) / **4.99:1** (dark).
+- **Keyboard** — Esc clears the stack. The card is deliberately *not* focusable:
+  putting a live region in the tab order would drop a screen-reader user at an
+  unexpected stop after every confirmation, and Apple's banner is not tabbable
+  either.
+- **Reduced motion** — the slide is dropped, but the **duration is preserved**.
+  `bildirim-omur` is a *timer*, not a movement; the global reset in
+  `globals.css` would otherwise close the banner in the frame it was born. This
+  is the one documented exception to §13.4's "reduce-motion zeroes every
+  duration".
+
+### 14.4 Why a CSS animation instead of `setTimeout`
+
+The lifetime is a zero-effect CSS animation whose `animationend` closes the
+card. A timer cannot be paused: `clearTimeout` loses the remaining time and
+restarting it means hand-counting the elapsed portion.
+`animation-play-state: paused` stops exactly where it is and resumes — the
+browser is already counting, so a second counter earns nothing.
+
+Verified live: the animation clock tracks wall clock 1:1 and reports `finished`
+at 4.25 s (0.25 s entrance delay + 4 s lifetime).
+
+### 14.5 Placement
+
+Desktop: top-right, `fixed`, 360px wide. Mobile (< `sm`): full width minus the
+16px page margin, still top — a 360px card pinned right overflows a 320px
+screen, and iOS's own banner also comes down from the top.
+
+**It starts below the header, not at the top of the screen.** Coming from the
+very top it landed on the "Ekle" button. A fixed offset is not enough: the bar
+is ~92px on one line and ~130px once a back button pushes it to two. `UstBar`
+publishes its measured height as `--ust-bar-yuksekligi` on the root element and
+the stack sits at `calc(var(--ust-bar-yuksekligi, 92px) + 0.5rem)`. Measured:
+1239px wide → bar bottom 92, card top 100; 320px wide → bar bottom 130, card
+top 138, card 288px with 16px margins, no overflow.
+
+### 14.6 🔴 The animation must run on the glass element itself
+
+The entrance animation first lived on a wrapper `div` around the card, and the
+**Liquid Glass effect silently did nothing** — the card rendered as a flat dark
+panel.
+
+An element with a `transform` becomes a *backdrop root*: from that point on a
+descendant's `backdrop-filter` samples the ancestor's own (empty) content
+instead of the page. Even an identity `translate3d(0,0,0)` triggers it, and
+`animation-fill-mode: both` keeps the final frame applied, so the effect never
+came back after the animation ended.
+
+Merging the two — animation and `glass` on the same element — fixes it: an
+element's own transform does not make it a backdrop root *for itself*. Verified
+live: walking from the card up to `<html>` now finds **no** ancestor with a
+transform, filter, perspective, `will-change`, or paint containment.
+
+The stack container is **always mounted** with `pointer-events: none`; only the
+card takes pointer events. Rendering it conditionally would create the
+`aria-live` region at the moment of the announcement, which screen readers skip.

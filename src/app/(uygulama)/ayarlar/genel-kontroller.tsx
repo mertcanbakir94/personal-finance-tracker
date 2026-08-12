@@ -135,7 +135,7 @@ export function ProfilKarti() {
               <Buton
                 type="button"
                 boy="sm"
-                gorunum="duz"
+                gorunum="renkli"
                 disabled={kaydediliyor}
                 onClick={() => {
                   setTaslak(gorunenAd);
