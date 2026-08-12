@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AlanGrafik } from "@/components/grafik/alan-grafik";
 import { Donut } from "@/components/grafik/donut";
 import { GrafikKart } from "@/components/grafik/grafik-kart";
 import { Sparkline } from "@/components/grafik/sparkline";
 import { YiginBar } from "@/components/grafik/yigin-bar";
 import { Ikon, type IkonAdi } from "@/components/ikon";
-import { useAksiyon, useOrnekVeri } from "@/components/layout/kabuk";
+import { useAksiyon } from "@/components/layout/kabuk";
 import { Sayfa } from "@/components/layout/sayfa";
 import { AracIpucu } from "@/components/ui/arac-ipucu";
 import { BosDurum } from "@/components/ui/bos-durum";
@@ -25,29 +25,16 @@ import {
   type PortfoyPeriyot,
   portfoyPeriyotlari,
 } from "@/lib/portfoy-serisi";
+import { portfoyTuret } from "@/lib/portfoy-turet";
 import {
-  fiyatliPozisyonlar,
-  fiyatsizPozisyonlar,
   HAREKET_SERILERI,
   KZ_SERILERI,
-  kzKatkisi,
   LOT_ISLEM_ADI,
   type Lot,
-  lotlar,
   lotTutari,
-  portfoyKz,
-  portfoyKzOran,
-  portfoyMaliyeti,
-  portfoyPiyasaDegeri,
-  pozisyonBul,
-  pozisyonlar,
-  sinifOzetleri,
-  toplamTemettu,
-  toplamYatirimDegeri,
+  type Pozisyon,
   VARLIK_SINIFI_ADI,
   VARLIK_SINIFI_IKONU,
-  yatirimDagilimi,
-  yillikHareket,
 } from "@/lib/portfoy-veri";
 
 /** `?gorunum=` — site-haritasi §5. Varsayılan `pozisyonlar`. */
@@ -126,11 +113,16 @@ function DefterDegeri({
   );
 }
 
-/** Lot satırının alt metni — birim pozisyondan geliyor, tek yerde kuruluyor. */
-function lotAltMetni(lot: Lot): string {
+/**
+ * Lot satırının alt metni.
+ *
+ * `birim` PARAMETRE olarak geliyor: eskiden modül seviyesindeki `pozisyonBul`
+ * ile örnek diziden okunuyordu, ama pozisyonlar artık prop — modül kapsamından
+ * erişilemez. Çözen taraf çağıran.
+ */
+function lotAltMetni(lot: Lot, birim: string): string {
   if (lot.islem === "temettu") return `${tarihUzun(lot.tarih)} · ${lot.kurum ?? "—"}`;
 
-  const birim = pozisyonBul(lot.sembol)?.birim ?? "adet";
   const parcalar = [
     tarihUzun(lot.tarih),
     `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tl(lot.birimFiyat ?? 0n)}`,
@@ -161,21 +153,47 @@ function lotAltMetni(lot: Lot): string {
 export function PortfoyIcerik({
   gorunum,
   durum,
+  pozisyonlar,
+  lotlar,
 }: {
   gorunum: PortfoyGorunum;
   durum: PortfoyDurum;
+  /** Gerçek pozisyonlar — `features/yatirimlar/sorgular.ts`ten sunucuda geliyor. */
+  pozisyonlar: readonly Pozisyon[];
+  lotlar: readonly Lot[];
 }) {
   const ac = useAksiyon();
   const router = useRouter();
-  const ornekVeri = useOrnekVeri();
 
   /*
-   * 🔴 Örnek portföy yalnızca YÖNETİCİYE (`lib/ornek-veri-kapisi.ts`). Alt
-   * kullanıcı kendisine ait olmayan beş pozisyon ve on dört lot görüyordu.
-   * Diğer herkeste küme boş ve ekran aşağıdaki "Henüz pozisyon yok" hâline
-   * giriyor — defter, grafikler ve toplamlar hiç çizilmiyor.
+   * 🔴 ÖRNEK VERİ KAPISI KALKTI. Veri artık `yatirim_islemleri`nden, kullanıcının
+   * KENDİ oturumuyla ve RLS altında geliyor — kimse başkasının pozisyonunu
+   * göremiyor. `useOrnekVeri()` gerekliydi çünkü liste modül seviyesinde sabitti
+   * ve herkese aynı beş pozisyonu gösteriyordu; o sorun kaynağında çözüldü.
+   *
+   * 🔴 TÜRETMELER AYNI ADLARLA YEREL. `portfoyTuret()` tek doğruluk kaynağı
+   * (`lib/portfoy-turet.ts`); buradaki sabitler modül import'larını gölgeliyor,
+   * böylece aşağıdaki ~40 kullanım satırı dokunulmadan gerçek veriye geçti.
    */
-  const gorunenPozisyonlar = ornekVeri ? pozisyonlar : [];
+  const {
+    fiyatliPozisyonlar,
+    fiyatsizPozisyonlar,
+    kzKatkisi,
+    portfoyKz,
+    portfoyKzOran,
+    portfoyMaliyeti,
+    portfoyPiyasaDegeri,
+    sinifOzetleri,
+    toplamTemettu,
+    toplamYatirimDegeri,
+    yatirimDagilimi,
+    yillikHareket,
+  } = useMemo(() => portfoyTuret(pozisyonlar, lotlar), [pozisyonlar, lotlar]);
+
+  const pozisyonBul = (sembol: string) =>
+    pozisyonlar.find((p) => p.sembol === sembol.toLocaleUpperCase("tr"));
+
+  const gorunenPozisyonlar = pozisyonlar;
 
   /*
    * Varsayılan "1 Ay": portföye bakan kullanıcının sorusu "son bir ayda ne
@@ -183,7 +201,28 @@ export function PortfoyIcerik({
    * grafiğin penceresi ayrışırdı.
    */
   const [periyot, setPeriyot] = useState<PortfoyPeriyot>("aylik");
-  const veri = portfoyPeriyotlari[periyot];
+
+  /*
+   * 🔴 TREND SERİSİ ÖRNEK VERİDEN GELİYORDU — sıfırlandı.
+   *
+   * `portfoyPeriyotlari` sentetik bir eğri üretiyor. Gerçek pozisyonlara
+   * geçtikten sonra 3.010 ₺'lik bir portföyün altında "+120.350 ₺" deltası ve
+   * milyonluk bir eksen çıkıyordu (ölçüldü): rakamların hiçbiri kullanıcının
+   * verisi değildi. Yanlış sayı, eksik sayıdan kötüdür.
+   *
+   * Portföy DEĞERİ geçmişi henüz hiçbir yerde tutulmuyor — bunun için günlük
+   * pozisyon değeri anlık görüntüsü gerekiyor, o ayrı bir iş. O gelene kadar
+   * seri boş ve delta sıfır: `bicimle.ts › delta()` sıfırı "—" olarak çiziyor,
+   * yani ekranda uydurma bir artış değil "kıyas yok" görünüyor
+   * (`hesaplar/sorgular.ts › ozet()` ile aynı sözleşme).
+   */
+  const veri = {
+    ...portfoyPeriyotlari[periyot],
+    seri: [],
+    fark: 0n,
+    farkOrani: 0,
+    aciklama: "Değer geçmişi henüz birikmedi — her akşam bir nokta eklenecek.",
+  };
 
   /*
    * Görünüm URL'de tutuluyor (site-haritasi §5): yenilenince kaybolmuyor,
@@ -597,7 +636,7 @@ export function PortfoyIcerik({
                       {lot.not && <AracIpucu metin={lot.not} />}
                     </span>
                     <span className="block truncate text-footnote text-[var(--label-2)]">
-                      {lotAltMetni(lot)}
+                      {lotAltMetni(lot, pozisyonBul(lot.sembol)?.birim ?? "adet")}
                     </span>
                   </ListeSatir>
                 ))}

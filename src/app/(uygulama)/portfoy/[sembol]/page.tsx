@@ -1,23 +1,17 @@
 import { notFound } from "next/navigation";
-import { hesapVarMi } from "@/features/hesaplar/sorgular";
-import { oturumProfili } from "@/lib/kimlik";
-import { ornekVeriGorunur } from "@/lib/ornek-veri-kapisi";
-import { pozisyonBul } from "@/lib/portfoy-veri";
+import { portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
 import { PozisyonIcerik } from "./pozisyon-icerik";
 
-/**
- * Örnek veri bu oturuma kapalıysa pozisyon **yok sayılır**.
+/*
+ * `gorunurMu()` KALDIRILDI (12 Ağu 2026). Örnek veri kapısı, liste modül
+ * seviyesinde sabit olduğu için gerekliydi: derin link açık bırakılsaydı
+ * `/portfoy/XAU` yazan biri kendisine ait olmayan lot defterini görürdü.
  *
- * Liste ekranı zaten boş görünüyor; derin link açık bırakılsaydı `/portfoy/XAU`
- * yazan biri kendisine ait olmayan lot defterini görürdü. 404, "yetkin yok"
- * demekten de doğru: o kullanıcı için gerçekten böyle bir pozisyon yok
- * (site-haritasi §3'teki 403 değil 404 kararının aynısı).
+ * Artık pozisyonlar `yatirim_islemleri`nden RLS altında geliyor; başkasının
+ * satırı sorguya hiç girmiyor. Kapı yalnızca zarar veriyordu — kullanıcı
+ * KENDİ pozisyonunda 404 alıyordu. Görünmeyen sembol yine 404, ama sebebi
+ * artık doğru: o kullanıcı için gerçekten böyle bir pozisyon yok.
  */
-async function gorunurMu(): Promise<boolean> {
-  /* İki okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. */
-  const [profil, gercekHesapVar] = await Promise.all([oturumProfili(), hesapVarMi()]);
-  return ornekVeriGorunur(profil?.rol, gercekHesapVar);
-}
 
 /**
  * `/portfoy/[sembol]` — pozisyon detayı (site-haritasi §1).
@@ -32,22 +26,42 @@ async function gorunurMu(): Promise<boolean> {
  * çözüyor; Faz 2'de `pozisyonBul` bir Supabase sorgusu olacak, prop yine sembol
  * kalacak.
  */
+/**
+ * Sembolün pozisyonu ve lotları.
+ *
+ * 🔴 ÖRNEK VERİ KAPISI (`ornekVeriGorunur`) KALKTI. Veri artık
+ * `yatirim_islemleri`nden, kullanıcının KENDİ oturumuyla ve RLS altında
+ * geliyor — kimse başkasının pozisyonunu göremiyor. Kapı gerekliydi çünkü
+ * liste modül seviyesinde sabitti ve herkese aynı örnekleri gösteriyordu;
+ * o sorun kaynağında çözüldü. Kapı kalsaydı kullanıcı KENDİ pozisyonunda
+ * 404 alırdı — nitekim alıyordu (12 Ağu 2026).
+ *
+ * `/portfoy/thyao` ile `/portfoy/THYAO` aynı ekranı açıyor; eşleşme kanonik
+ * (büyük harf) sembol üzerinden.
+ */
+async function pozisyonuGetir(sembol: string) {
+  const { pozisyonlar, lotlar } = await portfoyVerisiniGetir();
+  const kanonik = sembol.toLocaleUpperCase("tr");
+  return {
+    pozisyon: pozisyonlar.find((p) => p.sembol === kanonik),
+    lotlar: lotlar.filter((l) => l.sembol === kanonik),
+  };
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ sembol: string }> }) {
   const { sembol } = await params;
-  /* Başlık da kapının arkasında: aksi hâlde 404 sayfasının sekme başlığından
-     "THYAO · Türk Hava Yolları" sızardı. */
-  const pozisyon = (await gorunurMu()) ? pozisyonBul(sembol) : undefined;
+  const { pozisyon } = await pozisyonuGetir(sembol);
   return { title: pozisyon ? `${pozisyon.sembol} · ${pozisyon.ad}` : "Pozisyon" };
 }
 
 export default async function PozisyonSayfasi({ params }: { params: Promise<{ sembol: string }> }) {
   const { sembol } = await params;
-  if (!(await gorunurMu())) notFound();
+  const { pozisyon, lotlar } = await pozisyonuGetir(sembol);
 
-  const pozisyon = pozisyonBul(sembol);
+  /* 🔴 Bilinmeyen sembol 404, boş bir detay ekranı DEĞİL: "THYAOO" yazan bir
+     link var olmayan pozisyonu sıfır adetle göstermemeli — kullanıcı kaydını
+     kaybettiğini sanar. */
   if (!pozisyon) notFound();
 
-  /* Normalize edilmiş sembol geçiyor: `/portfoy/thyao` ile `/portfoy/THYAO`
-     aynı ekranı açıyor ama başlıkta hep kanonik hâli yazıyor. */
-  return <PozisyonIcerik sembol={pozisyon.sembol} />;
+  return <PozisyonIcerik pozisyon={pozisyon} lotlar={lotlar} />;
 }

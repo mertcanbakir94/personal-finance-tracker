@@ -1,0 +1,245 @@
+"use client";
+
+import { useState } from "react";
+import { CipGrup } from "@/components/form/secim";
+import { Buton } from "@/components/ui/buton";
+import { Girdi } from "@/components/ui/girdi";
+import { ParaGirdi } from "@/components/ui/para-girdi";
+import { Sheet } from "@/components/ui/sheet";
+import { TarihGirdi } from "@/components/ui/tarih-girdi";
+import { yatirimGuncelle, yatirimSat, yatirimSil } from "@/features/yatirimlar/actions";
+import { tarihUzun, tl } from "@/lib/bicimle";
+import { paraKurusa } from "@/lib/para-girisi";
+import type { Lot } from "@/lib/portfoy-veri";
+
+/**
+ * Lot satırının eylemleri — **Düzenle · Sat · Sil**.
+ *
+ * 🔴 ÜÇÜ ÜÇ FARKLI ŞEY. En kolay karıştırılan ayrım bu, o yüzden ekranda da
+ *    ayrı ayrı anlatılıyor:
+ *
+ *    · **Düzenle** — kaydı DÜZELTİR. Yanlış adet ya da fiyat girmişsin.
+ *    · **Sat**     — GERÇEKLEŞMİŞ bir olay. Yeni bir satış kaydı doğar, geçmişte
+ *                    kalır, adedi düşürür ve K/Z'yi realize eder.
+ *    · **Sil**     — kayıt HİÇ OLMAMIŞ olur. Yanlışlıkla eklediğin içindir.
+ *
+ *    Satışı silmeyle karıştırmak en pahalı hata olurdu: sattığın bir hisseyi
+ *    silmek, o kârı hiç kazanmamış gibi göstermek demek. Silme onayı bu yüzden
+ *    kullanıcıyı açıkça "Sat"a yönlendiriyor.
+ *
+ * 🔴 LOTUN KENDİ SAYFASI YOK — `site-haritasi.md:280` iki seviye sınırı koyuyor
+ *    (`/portfoy/[sembol]/lot/[id]` bilerek yok). Eylemler bu yüzden sheet'te
+ *    (`:248`), silme çift onaylı (`:250`).
+ */
+
+type Mod = "menu" | "duzenle" | "sat" | "sil";
+
+const ISLEM_SECENEKLERI = [
+  { deger: "alis", etiket: "Alış" },
+  { deger: "satis", etiket: "Satış" },
+  { deger: "temettu", etiket: "Temettü" },
+];
+
+interface LotEylemSheetProps {
+  lot: Lot;
+  birim: string;
+  acik: boolean;
+  kapat: () => void;
+  /**
+   * Yalnızca BAŞARILI silmeden sonra çağrılır — iptal ya da hata durumunda
+   * değil. Çağıran, son lot silindiyse sayfadan çıkmak için kullanıyor:
+   * pozisyon ortadan kalkınca detay sayfası `notFound()`a düşüyor ve kullanıcı
+   * ölü bir 404'te kalıyordu.
+   */
+  silindi?: () => void;
+}
+
+export function LotEylemSheet({ lot, birim, acik, kapat, silindi }: LotEylemSheetProps) {
+  const [mod, setMod] = useState<Mod>("menu");
+  const [islem, setIslem] = useState<string>(lot.islem);
+  const [adet, setAdet] = useState(lot.adet === 0 ? "" : String(lot.adet));
+  const [fiyat, setFiyat] = useState("");
+  const [tarih, setTarih] = useState(lot.tarih);
+  const [calisiyor, setCalisiyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+
+  const kapatVeSifirla = () => {
+    setMod("menu");
+    setHata(null);
+    kapat();
+  };
+
+  /** Ortak koşu: hata varsa göster, yoksa kapat. */
+  const yurut = async (is: () => Promise<{ hata?: string }>) => {
+    setCalisiyor(true);
+    setHata(null);
+    const sonuc = await is();
+    setCalisiyor(false);
+    if (sonuc.hata !== undefined) {
+      setHata(sonuc.hata);
+      return;
+    }
+    kapatVeSifirla();
+  };
+
+  const kurusVeya = (metin: string): string | null => {
+    const k = paraKurusa(metin);
+    return k === null || k <= 0n ? null : k.toString();
+  };
+
+  const duzenlemeyiKaydet = () =>
+    yurut(async () => {
+      const kurus = kurusVeya(fiyat);
+      if (kurus === null) return { hata: "Fiyat geçersiz." };
+      return yatirimGuncelle(lot.id, {
+        islem: islem === "satis" ? "satis" : islem === "temettu" ? "temettu" : "alis",
+        tarih,
+        miktarMetni: adet,
+        kurusMetni: kurus,
+      });
+    });
+
+  const satisiKaydet = () =>
+    yurut(async () => {
+      const kurus = kurusVeya(fiyat);
+      if (kurus === null) return { hata: "Satış fiyatı geçersiz." };
+      return yatirimSat(lot.id, adet, kurus, tarih);
+    });
+
+  const baslik =
+    mod === "duzenle"
+      ? "Kaydı düzenle"
+      : mod === "sat"
+        ? "Sat"
+        : mod === "sil"
+          ? "Kaydı sil"
+          : `${lot.sembol} · kayıt`;
+
+  return (
+    <Sheet acik={acik} kapat={kapatVeSifirla} baslik={baslik} boy="yarim">
+      <div className="flex flex-col gap-4">
+        {/* Hangi kayıt üzerinde çalışıldığı her modda görünür — üç eylem de
+            kalıcı sonuç doğuruyor, kullanıcı neye baktığını bilmeli. */}
+        <p className="text-footnote text-[var(--label-2)]">
+          {tarihUzun(lot.tarih)} ·{" "}
+          {lot.islem === "temettu"
+            ? tl(lot.tutar ?? 0n)
+            : `${lot.adet.toLocaleString("tr-TR")} ${birim} × ${tl(lot.birimFiyat ?? 0n)}`}
+        </p>
+
+        {mod === "menu" && (
+          <div className="flex flex-col gap-2">
+            <Buton boy="lg" className="w-full" onClick={() => setMod("duzenle")}>
+              Düzenle
+            </Buton>
+            {/* Temettünün satışı olmaz — adet taşımıyor. */}
+            {lot.islem !== "temettu" && (
+              <Buton gorunum="renkli" boy="lg" className="w-full" onClick={() => setMod("sat")}>
+                Sat
+              </Buton>
+            )}
+            <Buton gorunum="yikici" boy="lg" className="w-full" onClick={() => setMod("sil")}>
+              Sil
+            </Buton>
+          </div>
+        )}
+
+        {(mod === "duzenle" || mod === "sat") && (
+          <div className="flex flex-col gap-4">
+            {mod === "duzenle" && (
+              <CipGrup
+                secenekler={ISLEM_SECENEKLERI}
+                deger={islem}
+                degistir={setIslem}
+                etiket="İşlem"
+              />
+            )}
+
+            <div className="flex gap-3">
+              {(mod === "sat" || islem !== "temettu") && (
+                <Girdi
+                  etiket={mod === "sat" ? "Satılan adet" : "Adet"}
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="flex-1"
+                  value={adet}
+                  onChange={(o) => setAdet(o.target.value)}
+                  autoComplete="off"
+                />
+              )}
+              <ParaGirdi
+                etiket={
+                  mod === "sat" ? "Satış fiyatı" : islem === "temettu" ? "Tutar" : "Birim fiyat"
+                }
+                deger={fiyat}
+                degistir={setFiyat}
+                className="flex-1"
+              />
+            </div>
+
+            <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
+
+            {mod === "sat" && (
+              <p className="text-footnote text-[var(--label-2)]">
+                Satış yeni bir kayıt olarak eklenir; bu lot geçmişte kalır. Kâr/zarar realize olur.
+              </p>
+            )}
+
+            <div className="flex gap-2">
+              <Buton gorunum="duz" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+                Vazgeç
+              </Buton>
+              <Buton
+                gorunum="renkli"
+                boy="lg"
+                className="flex-1"
+                disabled={calisiyor}
+                onClick={mod === "sat" ? satisiKaydet : duzenlemeyiKaydet}
+              >
+                {calisiyor ? "Kaydediliyor…" : mod === "sat" ? "Satışı kaydet" : "Kaydet"}
+              </Buton>
+            </div>
+          </div>
+        )}
+
+        {mod === "sil" && (
+          <div className="flex flex-col gap-4">
+            {/* Somut sonuç yazılıyor — "Emin misiniz?" hiçbir şey anlatmıyor. */}
+            <p className="text-footnote text-[var(--label)]">
+              Bu kayıt tamamen silinecek ve ortalama maliyetin yeniden hesaplanacak. Geri alınamaz.
+            </p>
+            <p className="text-footnote text-[var(--label-2)]">
+              Hisseyi gerçekten sattıysan silme — <span className="font-[590]">Sat</span>'ı kullan,
+              böylece kâr/zarar geçmişte kalır.
+            </p>
+            <div className="flex gap-2">
+              <Buton gorunum="duz" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+                Vazgeç
+              </Buton>
+              <Buton
+                gorunum="yikici-renkli"
+                boy="lg"
+                className="flex-1"
+                disabled={calisiyor}
+                onClick={() =>
+                  yurut(async () => {
+                    const sonuc = await yatirimSil(lot.id);
+                    /* Yönlendirme kararı ÇAĞIRANDA: kaç lot kaldığını o
+                       biliyor. Burada `router.push` çağırmak, sheet'i sayfa
+                       yapısına bağımlı kılardı. */
+                    if (sonuc.hata === undefined) silindi?.();
+                    return sonuc;
+                  })
+                }
+              >
+                {calisiyor ? "Siliniyor…" : "Kaydı sil"}
+              </Buton>
+            </div>
+          </div>
+        )}
+
+        {hata !== null && <p className="text-footnote text-[var(--red-metin)]">{hata}</p>}
+      </div>
+    </Sheet>
+  );
+}

@@ -113,9 +113,136 @@ type KrediKartiDetayRow = {
   son_kullanma: string | null;
 };
 
+/** `varlik_sinifi` enum'ı — `20260806090000_v0_sema.sql:75`. */
+type VarlikSinifiDb = "bist_hisse" | "tefas_fon" | "doviz" | "altin" | "gumus";
+
+/**
+ * Piyasadaki TÜM semboller (~3.300) — "yatırım ekle" ekranının arama kaynağı.
+ * `enstrumanlar` (takip edilenler) tablosundan AYRI: buradakilerin fiyatı
+ * çekilmez. `20260812100000_enstruman_katalogu.sql`.
+ */
+type EnstrumanKatalogRow = {
+  sembol: string;
+  sinif: VarlikSinifiDb;
+  ad: string;
+  /** Hisse için 'hisse'; fon için TEFAS tipi: YAT | EMK | BYF | GYF */
+  tur: string;
+  /** Kaynaktan düşen sembol silinmez, false'a çekilir */
+  aktif: boolean;
+  /** ISO 8601 */
+  guncellendi: string;
+  /**
+   * GENERATED — sembol + ad, Türkçe harfler ASCII'ye katlanmış, büyük harf.
+   * Sorgu tarafı aynı katlamayı uygulamak zorunda (`lib/arama.ts`).
+   */
+  arama: string;
+};
+
+/**
+ * Kullanıcının TAKİP ETTİĞİ semboller — fiyat cron'u yalnızca bunları çeker.
+ * Piyasadaki tüm semboller `enstruman_katalogu`'nda.
+ */
+type EnstrumanRow = {
+  id: string;
+  sembol: string;
+  sinif: VarlikSinifiDb;
+  ad: string;
+  para_birimi: string;
+  /** adet | gram | pay */
+  birim: string;
+};
+
+/** `yatirim_islem_tipi` enum'ı — `20260806090000_v0_sema.sql:87`. */
+type YatirimIslemTipiDb =
+  | "alis"
+  | "satis"
+  | "bedelsiz"
+  | "bedelli"
+  | "temettu"
+  | "split"
+  | "fon_birlesme";
+
+type YatirimIslemiRow = {
+  id: string;
+  user_id: string;
+  hesap_id: string;
+  enstruman_id: string;
+  /** ISO `YYYY-MM-DD` */
+  tarih: string;
+  tip: YatirimIslemTipiDb;
+  /** numeric(20,8) — adet değişimi. PostgREST sürüme göre sayı ya da metin döner. */
+  miktar_delta: number | string;
+  /** bigint kuruş — negatif = çıkış */
+  nakit_delta: number;
+  /** bigint kuruş. Temettüde null — temettünün birim fiyatı yoktur. */
+  birim_fiyat: number | null;
+  komisyon: number;
+  /** split/bedelsiz oranı */
+  oran: number | string | null;
+  /** pending | settled — fon ileri fiyatlaması */
+  durum: string;
+  not_metni: string | null;
+  /** ISO 8601 */
+  created_at: string;
+};
+
+/**
+ * Günlük fiyat serisi. `price_date` fiyatın AİT OLDUĞU gün — sistem tarihi
+ * değil. Değerleme "as-of" sorgusuyla yapılır: `price_date <= hedef gün`
+ * sıralamasının ilk satırı. Hafta sonu, tatil ve kaçırılan cron aynı desenle
+ * çözülür.
+ */
+type FiyatRow = {
+  sembol: string;
+  sinif: VarlikSinifiDb;
+  /** ISO `YYYY-MM-DD` */
+  price_date: string;
+  /** numeric(20,8) — TL cinsinden, kuruş DEĞİL */
+  kapanis: number | string;
+  /** Günün açılışı; TEFAS fonlarında ve geçmişe dönük satırlarda null */
+  acilis: number | string | null;
+  acilis_kaynak: string | null;
+  para_birimi: string;
+  kaynak: string;
+  /** Hafta sonu/tatil taşıması mı */
+  bayat_mi: boolean;
+  /** ISO 8601 */
+  fetched_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
+      fiyatlar: {
+        Row: FiyatRow;
+        Insert: Partial<FiyatRow> &
+          Pick<FiyatRow, "sembol" | "sinif" | "price_date" | "kapanis" | "kaynak">;
+        Update: Partial<FiyatRow>;
+        Relationships: [];
+      };
+      enstrumanlar: {
+        Row: EnstrumanRow;
+        Insert: Partial<EnstrumanRow> & Pick<EnstrumanRow, "sembol" | "sinif" | "ad">;
+        Update: Partial<EnstrumanRow>;
+        Relationships: [];
+      };
+      yatirim_islemleri: {
+        Row: YatirimIslemiRow;
+        Insert: Partial<YatirimIslemiRow> &
+          Pick<YatirimIslemiRow, "user_id" | "hesap_id" | "enstruman_id" | "tarih" | "tip">;
+        Update: Partial<YatirimIslemiRow>;
+        Relationships: [];
+      };
+      enstruman_katalogu: {
+        Row: EnstrumanKatalogRow;
+        /* `arama` Omit ile DIŞARIDA: generated kolona insert Postgres hatası
+           verir. Tipte yasaklamak, hatayı çalışma anından derleme anına çeker
+           (`hesaplar.grup` ile aynı gerekçe). */
+        Insert: Partial<Omit<EnstrumanKatalogRow, "arama">> &
+          Pick<EnstrumanKatalogRow, "sembol" | "sinif" | "ad" | "tur">;
+        Update: Partial<Omit<EnstrumanKatalogRow, "arama">>;
+        Relationships: [];
+      };
       profiller: {
         Row: ProfilRow;
         Insert: Partial<ProfilRow> & Pick<ProfilRow, "id" | "kullanici_adi">;

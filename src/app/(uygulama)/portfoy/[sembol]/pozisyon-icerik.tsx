@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { KURUMSAL_TIPLER, KurumsalAksiyonSheet } from "@/components/form/kurumsal-aksiyon-sheet";
+import { LotEylemSheet } from "@/components/form/lot-eylem-sheet";
 import { AlanGrafik } from "@/components/grafik/alan-grafik";
 import { Ikon } from "@/components/ikon";
 import { useAksiyon } from "@/components/layout/kabuk";
@@ -19,9 +21,9 @@ import {
   KURUMSAL_ADI,
   kurumsalAksiyonlar,
   LOT_ISLEM_ADI,
+  type Lot,
   lotTutari,
-  pozisyonBul,
-  sembolunLotlari,
+  type Pozisyon,
   VARLIK_SINIFI_ADI,
   VARLIK_SINIFI_IKONU,
 } from "@/lib/portfoy-veri";
@@ -73,8 +75,27 @@ function Deger({
  * ⚠️ Fiyatı çekilemeyen pozisyonda grafik YOK — sıfırdan bir eğri çizmek yerine
  * boş durum ve manuel giriş yolu gösteriliyor (AGENTS §3).
  */
-export function PozisyonIcerik({ sembol }: { sembol: string }) {
+/**
+ * 🔴 PROP ARTIK SEMBOL DEĞİL, VERİNİN KENDİSİ.
+ *
+ * Eskiden yalnızca `sembol` geliyor, istemci onu modül seviyesindeki örnek
+ * diziden çözüyordu — gerçek pozisyonlar veritabanında olduğu için o yol
+ * çalışmıyordu (kullanıcının kendi THYAO'su 404 veriyordu).
+ *
+ * Dosyanın eski notu `bigint` alanları RSC sınırından geçirmekten kaçınıyordu;
+ * ölçüldü, React 19 payload'ı `bigint`i taşıyor — `/portfoy` listesi zaten
+ * aynı şekilde çalışıyor. Serileştirme endişesi geçerliliğini yitirdi.
+ */
+export function PozisyonIcerik({
+  pozisyon,
+  lotlar: hamLotlar,
+}: {
+  pozisyon: Pozisyon;
+  lotlar: readonly Lot[];
+}) {
   const ac = useAksiyon();
+  const router = useRouter();
+  const sembol = pozisyon.sembol;
 
   /*
    * Varsayılan "6 Ay": 1 Ay tek bir lotun bile dışında kalabiliyor ve eğri
@@ -83,18 +104,18 @@ export function PozisyonIcerik({ sembol }: { sembol: string }) {
    */
   const [periyot, setPeriyot] = useState<PortfoyPeriyot>("altiAylik");
   const [kurumsalAcik, setKurumsalAcik] = useState(false);
+  /** Eylem menüsü açık olan lot — `null` ise sheet kapalı. */
+  const [secilenLot, setSecilenLot] = useState<Lot | null>(null);
 
   /* Üç pencerede ~580 nokta hesaplanıyor; segment değiştikçe yeniden üretmenin
      anlamı yok — girdi yalnızca sembole bağlı. */
   const seriler = useMemo(() => fiyatPeriyotlari(sembol), [sembol]);
   /* En yeni lot üstte: kullanıcı en son ne yaptığını arıyor. Türetim
      kronolojik ilerliyor, gösterim tersi — ikisi farklı işler. */
-  const lotlar = useMemo(() => [...sembolunLotlari(sembol)].reverse(), [sembol]);
-  const pozisyon = pozisyonBul(sembol);
-
-  /* Sunucu tarafı `notFound()` ile zaten kesiyor; bu dal yalnızca tip
-     daraltması için. */
-  if (!pozisyon) return null;
+  const lotlar = useMemo(
+    () => [...hamLotlar].sort((a, b) => a.tarih.localeCompare(b.tarih)).reverse(),
+    [hamLotlar],
+  );
 
   const aksiyonlar = kurumsalAksiyonlar.filter((k) => k.sembol === pozisyon.sembol);
   const kurumsalVar = KURUMSAL_TIPLER[pozisyon.sinif].length > 0;
@@ -224,9 +245,13 @@ export function PozisyonIcerik({ sembol }: { sembol: string }) {
           className="md:col-span-12 lg:col-span-6 lg:self-start"
         >
           {lotlar.map((lot) => (
+            /* Satıra dokunmak Düzenle · Sat · Sil menüsünü açıyor. Lotun kendi
+               sayfası yok (site-haritasi §2 seviye sınırı), eylemler sheet'te. */
             <ListeSatir
               key={lot.id}
-              chevronlu={false}
+              tiklanabilir
+              chevronlu
+              onClick={() => setSecilenLot(lot)}
               sag={
                 <span className="num text-right text-body font-[590] text-[var(--label)]">
                   {lot.islem === "alis" ? "−" : "+"}
@@ -346,6 +371,28 @@ export function PozisyonIcerik({ sembol }: { sembol: string }) {
           açılışa taşınmasın (gerekçe `layout/aksiyon-sheet.tsx`). */}
       {kurumsalVar && kurumsalAcik && (
         <KurumsalAksiyonSheet acik kapat={() => setKurumsalAcik(false)} pozisyon={pozisyon} />
+      )}
+
+      {/* Aynı desen: kapanınca monteden çıkıyor ki bir sonraki lot temiz
+          alanlarla açılsın — aksi hâlde önceki lotun adedi ekranda kalırdı. */}
+      {secilenLot && (
+        <LotEylemSheet
+          acik
+          lot={secilenLot}
+          birim={pozisyon.birim}
+          kapat={() => setSecilenLot(null)}
+          /*
+            🔴 SON LOT SİLİNİNCE SAYFADAN ÇIK. Pozisyon lotlardan türüyor;
+            sonuncusu gidince bu sembol artık yok ve sunucu `notFound()`
+            veriyor — kullanıcı sildiği anda ölü bir 404'te kalıyordu.
+
+            `replace`, `push` DEĞİL: geri tuşu silinmiş pozisyonun sayfasına
+            dönmemeli, orası da 404 olurdu.
+          */
+          silindi={() => {
+            if (lotlar.length <= 1) router.replace("/portfoy");
+          }}
+        />
       )}
     </Sayfa>
   );

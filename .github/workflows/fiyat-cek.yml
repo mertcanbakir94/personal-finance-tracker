@@ -10,6 +10,9 @@ on:
     - cron: "30 16 * * 1-5"   # 19:30 TSİ — BIST kapanışı + TCMB kuru + altın → T
     - cron: "7 8 * * 1-5"     # 11:07 TSİ — TEFAS fon NAV'ları        → T−1 ⚠️
     - cron: "0 9 * * 6"       # Cts 12:00 TSİ — hafta sonu snapshot (bayat_mi=true)
+    # Katalog = arama kutusunun sembol listesi. Haftada bir yeter: yeni halka
+    # arz ve yeni fon nadir, günlük çalıştırmanın kazancı yok.
+    - cron: "40 6 * * 0"      # Paz 09:40 TSİ — enstrüman kataloğu
   workflow_dispatch:
     inputs:
       gorev:
@@ -17,7 +20,7 @@ on:
         required: false
         default: "hepsi"
         type: choice
-        options: [hepsi, piyasa, tefas, haftasonu]
+        options: [hepsi, piyasa, tefas, haftasonu, katalog]
 
 concurrency:
   group: fiyat-cek
@@ -42,11 +45,23 @@ jobs:
             echo "ad=tefas" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 9 * * 6" ]; then
             echo "ad=haftasonu" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "40 6 * * 0" ]; then
+            echo "ad=katalog" >> "$GITHUB_OUTPUT"
           else
             echo "ad=piyasa" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: npm run fiyat:cek -- --gorev=${{ steps.gorev.outputs.ad }}
+      # Katalog AYRI bir script: fiyat çekmiyor, arama listesini tazeliyor.
+      # `fiyat:cek --gorev=katalog` demek yerine ayrı komut — iki işin
+      # başarısızlığı birbirine karışmasın.
+      - if: steps.gorev.outputs.ad == 'katalog'
+        run: npm run katalog:guncelle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - if: steps.gorev.outputs.ad != 'katalog'
+        run: npm run fiyat:cek -- --gorev=${{ steps.gorev.outputs.ad }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

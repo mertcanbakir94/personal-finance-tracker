@@ -105,6 +105,17 @@ interface ListeSatirProps {
   href?: string;
   /** Satır bağlantı değil ama tıklanabilir (ör. sheet açar) — hover'ı açar */
   tiklanabilir?: boolean;
+  /**
+   * Satıra basıldığında çalışır. Verilirse satır `<button>` olarak render
+   * edilir — klavyeyle odaklanılır, Enter/Space ile tetiklenir.
+   *
+   * 🔴 `tiklanabilir` TEK BAŞINA YETMİYOR: yalnızca hover stilini açıyor,
+   *    tıklamayı çağırana bırakıyordu. Çağıranlar da içeriği elle bir
+   *    `<button>`a sarıyordu (`ayarlar/enstrumanlar`), yani erişilebilirlik
+   *    her kullanımda yeniden kuruluyordu. Prop buraya taşınınca satır
+   *    semantiği tek yerde doğru oluyor.
+   */
+  onClick?: () => void;
   children: ReactNode;
   className?: string;
 }
@@ -123,10 +134,11 @@ export function ListeSatir({
   chevronlu,
   href,
   tiklanabilir,
+  onClick,
   children,
   className,
 }: ListeSatirProps) {
-  const etkilesimli = href !== undefined || tiklanabilir === true;
+  const etkilesimli = href !== undefined || tiklanabilir === true || onClick !== undefined;
   const chevronGoster = chevronlu ?? href !== undefined;
 
   const sinifi = sinif(
@@ -153,6 +165,16 @@ export function ListeSatir({
       <Link href={href} className={sinifi}>
         {icerik}
       </Link>
+    );
+  }
+
+  /* `text-left` şart: buton varsayılanı ortalar, liste satırı sola dayalıdır.
+     `w-full` olmadan satır içeriğe göre daralır ve tıklama alanı küçülür. */
+  if (onClick !== undefined) {
+    return (
+      <button type="button" onClick={onClick} className={sinif(sinifi, "w-full text-left")}>
+        {icerik}
+      </button>
     );
   }
 

@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Adim, Sihirbaz } from "@/components/form/adim";
 import { CipGrup, SecimListesi, type SecimSecenegi } from "@/components/form/secim";
+import { SembolArama } from "@/components/form/sembol-arama";
+import { YatirimHesapSecici } from "@/components/form/yatirim-hesap-secici";
 import { Ikon } from "@/components/ikon";
-import { useOrnekVeri } from "@/components/layout/kabuk";
 import { Alan } from "@/components/ui/alan";
 import { Buton } from "@/components/ui/buton";
 import { Girdi } from "@/components/ui/girdi";
@@ -23,9 +24,10 @@ import {
   MIKTAR_ETIKETI,
   URUN_NOTU,
 } from "@/config/yatirim-taksonomi";
+import type { KatalogSinifi } from "@/features/enstrumanlar/katalog-ara";
+import { yatirimKaydet } from "@/features/yatirimlar/actions";
 import { bugunIso } from "@/lib/bicimle";
-import { KUR_ONDALIK } from "@/lib/para-girisi";
-import { pozisyonlar } from "@/lib/portfoy-veri";
+import { KUR_ONDALIK, paraKurusa } from "@/lib/para-girisi";
 
 /**
  * Yatırım ekle — üç adım: **ne aldın → alt ürün → detaylar**.
@@ -66,20 +68,25 @@ const ALTIN_YERI_SECENEKLERI: readonly SecimSecenegi<string>[] = ALTIN_YERLERI.m
   etiket: y.ad,
 }));
 
-/** Sembol araması yalnızca aynı sınıftaki pozisyonlarda yapılır. */
-const ARAMA_SINIFI: Partial<Record<AnaUrun, string>> = { hisse: "hisse", fon: "fon" };
+/**
+ * Ana ürün → katalog sınıfı. Hisse ararken fonların listeye girmemesi için.
+ *
+ * 🔴 Arama artık KATALOGDAN yapılıyor (`enstruman_katalogu`, ~3.300 sembol),
+ *    örnek pozisyonlardan değil. Eskiden kullanıcının kendi pozisyonları
+ *    süzülüyordu; yani henüz almadığın bir hisseyi arayamıyordun ve ilk
+ *    alımda arama hep boş dönerdi.
+ */
+const KATALOG_SINIFI: Partial<Record<AnaUrun, KatalogSinifi>> = {
+  hisse: "bist_hisse",
+  fon: "tefas_fon",
+};
 
 export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => void }) {
   const router = useRouter();
-  /* Sembol önerileri örnek pozisyonlardan geliyor — yalnızca yöneticiye
-     (`lib/ornek-veri-kapisi.ts`). Alt kullanıcıya başkasının portföyündeki
-     sembolleri önermek hem sızıntı hem yanıltıcı. */
-  const gorunenPozisyonlar = useOrnekVeri() ? pozisyonlar : [];
   const [aktif, setAktif] = useState(1);
   const [ana, setAna] = useState<AnaUrun | null>(null);
   const [alt, setAlt] = useState<string | null>(null);
   const [altAdi, setAltAdi] = useState<string | null>(null);
-  const [sembol, setSembol] = useState("");
   const [islem, setIslem] = useState("alis");
   const [islemTarihi, setIslemTarihi] = useState(bugunIso);
   const [vadeBaslangici, setVadeBaslangici] = useState(bugunIso);
@@ -91,7 +98,11 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
   const [anapara, setAnapara] = useState("");
   const [temettuTutari, setTemettuTutari] = useState("");
   const [fiyat, setFiyat] = useState("");
-  const [komisyon, setKomisyon] = useState("");
+  /* Adet PARA DEĞİL — maske yok, ham metin. Sunucu `numeric(20,8)`e çeviriyor. */
+  const [miktar, setMiktar] = useState("");
+  const [hesapId, setHesapId] = useState<string | null>(null);
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
 
   const tanim = ana ? anaUrunTanimi(ana) : null;
 
@@ -101,7 +112,6 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
     setAna(u);
     setAlt(null);
     setAltAdi(null);
-    setSembol("");
     setIslem("alis");
     setAltinYeri(null);
     setAktif(2);
@@ -113,23 +123,50 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
     setAktif(3);
   };
 
-  /* Sembol araması: yalnızca aynı sınıftaki pozisyonlar. Boş aramada öneri
-     göstermek listeyi gürültüye çeviriyordu. */
-  const arama = sembol.trim().toLocaleLowerCase("tr");
-  const oneriler =
-    ana && arama !== ""
-      ? gorunenPozisyonlar.filter(
-          (p) =>
-            p.sinif === ARAMA_SINIFI[ana] &&
-            (p.sembol.toLocaleLowerCase("tr").includes(arama) ||
-              p.ad.toLocaleLowerCase("tr").includes(arama)),
-        )
-      : [];
-
-  const bilinenSembol = gorunenPozisyonlar.some((p) => p.sembol === sembol.toLocaleUpperCase("tr"));
   const gecmisTarih = islemTarihi < bugunIso();
+  /** Yalnızca hisse ve fon enstrüman olarak kaydediliyor (bkz. `KATALOG_SINIFI`). */
+  const katalogSinifi = ana === null ? undefined : KATALOG_SINIFI[ana];
   const temettu = islem === "temettu";
-  const hazir = ana !== null && alt !== null;
+  /*
+   * Kaydetme YALNIZCA hisse ve fon için açık. Döviz, altın ve vadeli mevduat
+   * enstrüman olarak değil hesap bakiyesi olarak modelleniyor; onların yazma
+   * yolu ayrı bir iş. Düğme onlarda pasif kalıyor — sessizce hiçbir şey
+   * yapmaktansa devre dışı durmak dürüst.
+   */
+  const tutarDolu = temettu ? temettuTutari.trim() !== "" : fiyat.trim() !== "";
+  const miktarDolu = temettu || miktar.trim() !== "";
+  const hazir =
+    katalogSinifi !== undefined && alt !== null && hesapId !== null && tutarDolu && miktarDolu;
+
+  const kaydet = async () => {
+    if (katalogSinifi === undefined || alt === null || hesapId === null) return;
+
+    const kurus = paraKurusa(temettu ? temettuTutari : fiyat);
+    if (kurus === null || kurus <= 0n) {
+      setKayitHatasi(temettu ? "Temettü tutarı geçersiz." : "Birim fiyat geçersiz.");
+      return;
+    }
+
+    setKaydediliyor(true);
+    setKayitHatasi(null);
+    const sonuc = await yatirimKaydet({
+      hesapId,
+      sembol: alt,
+      sinif: katalogSinifi,
+      islem: temettu ? "temettu" : islem === "satis" ? "satis" : "alis",
+      tarih: islemTarihi,
+      miktarMetni: miktar,
+      kurusMetni: kurus.toString(),
+    });
+    setKaydediliyor(false);
+
+    if (sonuc.hata !== undefined) {
+      setKayitHatasi(sonuc.hata);
+      return;
+    }
+    kapat();
+    router.push("/portfoy");
+  };
 
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Yatırım ekle">
@@ -173,57 +210,19 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
               />
             )}
 
-            {tanim.altSecim === "arama" && (
-              <div>
-                <Girdi
-                  etiket={ana === "hisse" ? "Sembol" : "Fon kodu"}
-                  placeholder={ana === "hisse" ? "THYAO, ASELS…" : "TTE, AFA…"}
-                  value={sembol}
-                  onChange={(o) => setSembol(o.target.value)}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                />
-
-                {oneriler.length > 0 && (
-                  <ul className="mt-2 overflow-hidden rounded-ios-md bg-[var(--fill-3)]">
-                    {oneriler.map((p) => (
-                      <li key={p.sembol}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSembol(p.sembol);
-                            altSec(p.sembol, `${p.sembol} · ${p.ad}`);
-                          }}
-                          className="flex min-h-11 w-full items-center gap-3 border-b-[0.5px] border-[var(--separator-v)] px-3.5 text-left transition-colors duration-[var(--sure-hizli)] last:border-b-0 hover:bg-[var(--hover-guclu)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]"
-                        >
-                          <span className="num shrink-0 text-subhead font-[590]">{p.sembol}</span>
-                          <span className="min-w-0 flex-1 truncate text-footnote text-[var(--label-2)]">
-                            {p.ad}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {sembol.trim() !== "" && !bilinenSembol && oneriler.length === 0 && (
-                  <div className="mt-2 flex flex-col items-start gap-2">
-                    <p className="text-footnote text-[var(--label-2)]">
-                      Bu sembol kayıtlı değil. Kaydederken sınıfını ve fiyat kaynağını soracağız.
-                    </p>
-                    <Buton
-                      gorunum="renkli"
-                      boy="sm"
-                      onClick={() => {
-                        const kod = sembol.toLocaleUpperCase("tr");
-                        altSec(kod, kod);
-                      }}
-                    >
-                      {sembol.toLocaleUpperCase("tr")} ile devam et
-                    </Buton>
-                  </div>
-                )}
-              </div>
+            {/* Arama katalogdan yapılıyor: 619 BIST hissesi + ~2.700 TEFAS
+                fonu. Hem kod hem isim eşleşiyor — "THY" de bulur, "Türk
+                Hava" da. `key` ana ürüne bağlı: hisseden fona geçince
+                kutunun içindeki metin ve sonuçlar sıfırlanmalı, yoksa
+                "fon · THYAO" gibi imkânsız bir seçim ekranda kalır. */}
+            {tanim.altSecim === "arama" && KATALOG_SINIFI[ana] !== undefined && (
+              <SembolArama
+                key={ana}
+                sinifi={KATALOG_SINIFI[ana]}
+                etiket={ana === "hisse" ? "Sembol" : "Fon kodu"}
+                placeholder={ana === "hisse" ? "THYAO, Türk Hava…" : "TP2, Ak Portföy…"}
+                sec={altSec}
+              />
             )}
           </Adim>
         )}
@@ -321,6 +320,8 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
                       inputMode="decimal"
                       placeholder="0"
                       className="flex-1"
+                      value={miktar}
+                      onChange={(o) => setMiktar(o.target.value)}
                       autoComplete="off"
                       autoFocus
                     />
@@ -342,14 +343,10 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
                       degistir={setIslemTarihi}
                       className="flex-1"
                     />
-                    {(ana === "hisse" || ana === "fon") && (
-                      <ParaGirdi
-                        etiket="Komisyon"
-                        deger={komisyon}
-                        degistir={setKomisyon}
-                        className="flex-1"
-                      />
-                    )}
+                    {/* Komisyon alanı KALDIRILDI (12 Ağu 2026 kullanıcı kararı):
+                        kafa karıştırıyordu. Şemadaki `yatirim_islemleri.komisyon`
+                        kolonu duruyor — ileride gerekirse alan geri gelir, veri
+                        modeli bozulmadı. */}
                     {ana === "doviz" && (
                       <Girdi
                         etiket="Kurum"
@@ -360,11 +357,16 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
                     )}
                   </div>
 
-                  {ana === "hisse" && (
-                    <Girdi etiket="Aracı kurum" placeholder="İş Yatırım" autoComplete="off" />
-                  )}
-                  {ana === "fon" && (
-                    <Girdi etiket="Kurum" placeholder="İş Portföy" autoComplete="off" />
+                  {/* 🔴 Serbest metin "Aracı kurum" alanı KALDIRILDI: yazılan
+                      hiçbir yere gitmiyordu. Şema her yatırım işlemini bir
+                      hesaba bağlıyor (`hesap_id not null`), o yüzden burada
+                      gerçek bir seçici olmak zorunda. */}
+                  {katalogSinifi !== undefined && (
+                    <YatirimHesapSecici
+                      sinif={katalogSinifi}
+                      deger={hesapId}
+                      degistir={setHesapId}
+                    />
                   )}
                 </>
               )}
@@ -418,6 +420,12 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
       </Sihirbaz>
 
       <div className="pt-4">
+        {kayitHatasi !== null && (
+          /* Hata TEK SATIR ve butonun ÜSTÜNDE — alanların altına ayrı ayrı
+             yazmak hangi alanın yanlış olduğunu ele verirdi ve zaten sunucu
+             tek bir sebep döndürüyor. */
+          <p className="mb-3 text-footnote text-[var(--red-metin)]">{kayitHatasi}</p>
+        )}
         {/*
           Kaydettikten sonra Portföy'e gidiliyor (kullanici-akislari.md §4:
           "H → /portfoy — pozisyon güncel"). Sheet'i kapatıp kullanıcıyı
@@ -425,16 +433,8 @@ export function YatirimEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => 
           göstermeyen sessiz bir son olurdu; hangi ekrandan açılırsa açılsın
           akış aynı yerde bitiyor.
         */}
-        <Buton
-          boy="lg"
-          className="w-full"
-          disabled={!hazir}
-          onClick={() => {
-            kapat();
-            router.push("/portfoy");
-          }}
-        >
-          Yatırımı kaydet
+        <Buton boy="lg" className="w-full" disabled={!hazir || kaydediliyor} onClick={kaydet}>
+          {kaydediliyor ? "Kaydediliyor…" : "Yatırımı kaydet"}
         </Buton>
       </div>
     </Sheet>

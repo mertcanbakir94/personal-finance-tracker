@@ -810,6 +810,7 @@ Code identifiers and file names are Turkish by project convention (see
 | EmptyState | `bos-durum.tsx` | calm tone |
 | **SortableList** | `siralanabilir-liste.tsx` | drag + ▲▼ + arrow keys. HIG *"Offer alternative ways to accomplish drag-and-drop actions"* and WCAG 2.2 SC 2.5.7 both require a non-drag path; keyboard alone does **not** satisfy 2.5.7. Pointer Events, no library (0 KB) |
 | Input (password) | `sifre-girdi.tsx` | show/hide toggle, shares `GIRDI_SINIF` with `girdi.tsx` |
+| **SearchField** | `arama-girdi.tsx` | **Capsule**, not the 12px radius of `girdi.tsx` — the shape itself declares "find" vs "type". Leading magnifier · trailing clear button (44×44 target, 17px glyph) · h-44 · 17px text. Loading = magnifier **pulses**; a spinning `refresh` glyph would read as a refresh button and this flow has none. `type="search"` for the iOS "search" key, with WebKit's own cancel button suppressed so there aren't two. Clearing preserves input focus (`onMouseDown` prevented). Two-stage Escape at the call site: first closes the list, second clears the text (Safari behaviour) |
 | **NavBar** | `../layout/ust-bar.tsx` | large title ↔ inline collapse, scroll edge effect |
 | **Sheet** | `sheet.tsx` | native `<dialog>`, grabber 58×4, radius 28 → desktop modal |
 | **ChartCard** | `../grafik/grafik-kart.tsx` | `price_date` freshness badge, fixed min-height |

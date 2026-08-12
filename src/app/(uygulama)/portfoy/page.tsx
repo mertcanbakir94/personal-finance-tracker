@@ -1,3 +1,4 @@
+import { portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
 import { type PortfoyDurum, type PortfoyGorunum, PortfoyIcerik } from "./portfoy-icerik";
 
 export const metadata = { title: "Portföy" };
@@ -24,5 +25,16 @@ export default async function PortfoySayfasi({
   const gecerliGorunum: PortfoyGorunum = gorunum === "lotlar" ? "lotlar" : "pozisyonlar";
   const gecerliDurum: PortfoyDurum = durum === "bos" || durum === "yukleniyor" ? durum : "dolu";
 
-  return <PortfoyIcerik gorunum={gecerliGorunum} durum={gecerliDurum} />;
+  /* Veri SUNUCUDA çekiliyor, istemciye hesaplanmış hâliyle iniyor (AGENTS §5).
+     RLS kapsamı çizdiği için ayrıca `user_id` süzmesi yok. */
+  const { pozisyonlar, lotlar } = await portfoyVerisiniGetir();
+
+  return (
+    <PortfoyIcerik
+      gorunum={gecerliGorunum}
+      durum={gecerliDurum}
+      pozisyonlar={pozisyonlar}
+      lotlar={lotlar}
+    />
+  );
 }
