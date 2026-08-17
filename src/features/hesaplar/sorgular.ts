@@ -2,6 +2,7 @@ import type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
 import { hesapPozisyonDegerleri, portfoyDegerSerisi } from "@/features/yatirimlar/sorgular";
 import type { DegerNoktasi } from "@/lib/deger-serisi";
 import { supabaseSunucu } from "@/lib/supabase/server";
+import { okumayiYenidenDene } from "@/lib/yeniden-dene";
 import type { HesapKaydi } from "./tipler";
 
 /**
@@ -78,25 +79,43 @@ function ozet(noktalar: readonly SnapshotNoktasi[], acilis: SnapshotNoktasi) {
 export async function hesaplariGetir(): Promise<HesapKaydi[]> {
   const supabase = await supabaseSunucu();
 
-  const { data: satirlar, error } = await supabase
-    .from("hesaplar")
-    .select(
-      "id, ad, tip, grup, para_birimi, net_degere_dahil, acilis_bakiyesi, acilis_tarihi, kurum_anahtari",
-    )
-    .eq("aktif", true)
-    .order("created_at", { ascending: true });
+  /* 🔴 GEÇİCİ HATADA TEKRAR DENE, KALICI HATADA FIRLAT (17 Ağu 2026).
+     `JWT issued at future` bu ekranı komple hata ekranına çeviriyordu; teşhis
+     `lib/yeniden-dene.ts` başında — saat de token de bağlantı da sağlamdı,
+     hata token tazelendikten sonraki saniye altı pencerede doğup kendiliğinden
+     geçiyordu. Aşağıdaki `throw` yerinde duruyor ve gerekçesi de (okuma hatası
+     meşru bir "boş" hâli değildir) değişmedi; yalnızca artık bir kerelik
+     takılmalar oraya ulaşmıyor. Yeniden deneme SADECE okumada — yazmada çift
+     kayıt üretirdi. */
+  const { data: satirlar, error } = await okumayiYenidenDene(
+    () =>
+      supabase
+        .from("hesaplar")
+        .select(
+          "id, ad, tip, grup, para_birimi, net_degere_dahil, acilis_bakiyesi, acilis_tarihi, kurum_anahtari",
+        )
+        .eq("aktif", true)
+        .order("created_at", { ascending: true }),
+    "hesaplar",
+  );
 
   if (error) throw new Error(`Hesaplar okunamadı: ${error.message}`);
   if (!satirlar || satirlar.length === 0) return [];
 
-  const { data: snapshotlar, error: snapshotHatasi } = await supabase
-    .from("bakiye_snapshotlari")
-    .select("hesap_id, tarih, tl_karsiligi")
-    .in(
-      "hesap_id",
-      satirlar.map((s) => s.id),
-    )
-    .order("tarih", { ascending: true });
+  /* İkinci sorgu da aynı korumayı alıyor: ilki geçtikten sonra kopan bir
+     bağlantı, ekranı yine komple hata ekranına çevirirdi. */
+  const { data: snapshotlar, error: snapshotHatasi } = await okumayiYenidenDene(
+    () =>
+      supabase
+        .from("bakiye_snapshotlari")
+        .select("hesap_id, tarih, tl_karsiligi")
+        .in(
+          "hesap_id",
+          satirlar.map((s) => s.id),
+        )
+        .order("tarih", { ascending: true }),
+    "bakiye_snapshotlari",
+  );
 
   if (snapshotHatasi) throw new Error(`Bakiye geçmişi okunamadı: ${snapshotHatasi.message}`);
 
