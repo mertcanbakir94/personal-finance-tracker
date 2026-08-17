@@ -124,17 +124,210 @@ document.getElementById("sfBtn")?.addEventListener("click", (e) => {
   btn.replaceChildren(ikonYap(gorunur ? "eye" : "eye-crossed", 18));
 });
 
-/* ── Sheet — native <dialog> ──
+/* ── Hareket fiziği — `src/lib/yay.ts`in doküman karşılığı ──────────────
+   Aynı denklem, aynı sabitler. Buradaki kopya dokümanın bağımsız açılabilmesi
+   için var (klasik script, import yok); sayı değişirse İKİSİ birden değişir.
+
+   Apple fizik üçlüsünü iki tasarımcı parametresine indirdi:
+     sönüm (damping) 1,0 → taşma yok · <1 → taşar
+     tepki (response, sn) → hedefe ne kadar çabuk varıldığı. SÜRE DEĞİL. */
+const YAY_SHEET = { sonum: 0.8, tepki: 0.3 };
+
+/** Kaydırmanın nerede duracağını hızdan kestir — Apple'ın üstel sönüm biçimi. */
+function izdusum(hiz, yavaslama = 0.998) {
+  return ((hiz / 1000) * yavaslama) / (1 - yavaslama);
+}
+
+/** Sınırın ötesinde artan direnç — iOS rubber-band'i. */
+function lastik(tasma, olcu, sabit = 0.55) {
+  return (tasma * olcu * sabit) / (olcu + sabit * Math.abs(tasma));
+}
+
+/** Tek eksende yay; iptal fonksiyonu döndürür (kesilebilirlik bunun için). */
+function yayla(baslangic, hedef, uygula, ayar, bitti) {
+  const omega = (2 * Math.PI) / ayar.tepki;
+  let x = baslangic - hedef;
+  let v = ayar.hiz ?? 0;
+  let onceki = 0;
+  let kare = 0;
+  let iptal = false;
+
+  const adim = (zaman) => {
+    if (iptal) return;
+    if (onceki === 0) {
+      onceki = zaman;
+      kare = requestAnimationFrame(adim);
+      return;
+    }
+    // Sekme arka plandayken kareler arası saniyeler olabiliyor; sınırsız
+    // bırakılırsa entegrasyon patlar ve öğe ekrandan fırlar.
+    const dt = Math.min((zaman - onceki) / 1000, 1 / 30);
+    onceki = zaman;
+    const ivme = -omega * omega * x - 2 * ayar.sonum * omega * v;
+    v += ivme * dt;
+    x += v * dt;
+    if (Math.abs(x) < 0.5 && Math.abs(v) < 10) {
+      uygula(hedef);
+      bitti?.();
+      return;
+    }
+    uygula(hedef + x);
+    kare = requestAnimationFrame(adim);
+  };
+
+  kare = requestAnimationFrame(adim);
+  return () => {
+    iptal = true;
+    if (kare !== 0) cancelAnimationFrame(kare);
+  };
+}
+
+const hareketKisitli = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ── Sheet — native <dialog> + sürükleyip kapatma ──
    ⚠️ id "sheet" DEĞİL: o, bölümün çapası olarak kullanılıyor ve aynı id
-   iki kez geçerse getElementById yanlış düğümü döndürür. */
+   iki kez geçerse getElementById yanlış düğümü döndürür.
+
+   🔴 GRABBER ARTIK BİR SÖZ DEĞİL. iOS'ta o çubuk "beni aşağı çek" demek;
+   dokümanda da uygulamada da yalnızca çiziliydi. Jest `ui/sheet.tsx` ile
+   birebir aynı: 1:1 takip, üst sınırda rubber-band, bırakışta momentum
+   izdüşümü, yaya hız devri ve her an kesilebilirlik. */
 const sheet = document.getElementById("islem-sheet");
 if (sheet) {
-  document.getElementById("sheetAc")?.addEventListener("click", () => sheet.showModal());
-  document.getElementById("sheetKapat")?.addEventListener("click", () => sheet.close());
+  const ESIK = 10; // yön kararı öncesi histerezis
+  const CIKIS_PAYI = 16;
+  const KAPANIS_ORANI = 0.5;
+  const PERDE_TAM = 0.4;
+  const HIZ_PENCERESI = 100;
+
+  let yayIptal = null;
+  let surukle = null;
+  let kapaniyor = false;
+
+  const anlikY = (el) => {
+    const d = getComputedStyle(el).transform;
+    return d === "none" ? 0 : new DOMMatrixReadOnly(d).m42;
+  };
+
+  const yaz = (y, tamYol) => {
+    sheet.style.transform = `translate3d(0, ${y}px, 0)`;
+    // Perde jestle birlikte SÜREKLİ sönüyor: geri bildirim sonda değil,
+    // hareketin her karesinde. Vazgeçilirse geri koyulaşıyor.
+    const oran = tamYol > 0 ? Math.min(1, Math.max(0, y / tamYol)) : 0;
+    sheet.style.setProperty("--perde", String(PERDE_TAM * (1 - oran)));
+  };
+
+  const ac = () => {
+    kapaniyor = false;
+    yayIptal?.();
+    yayIptal = null;
+    sheet.style.transform = "";
+    sheet.style.setProperty("--perde", String(PERDE_TAM));
+    sheet.showModal();
+  };
+
+  /* Giriş ve çıkış AYNI YOLDAN. Tek kod yolu hem "kapat düğmesi" (hız 0) hem
+     "aşağı fırlatıldı" (hız parmaktan) durumunu çözüyor. */
+  const kapanisiBaslat = (hiz = 0) => {
+    if (kapaniyor) return;
+    kapaniyor = true;
+    if (hareketKisitli()) {
+      sheet.close();
+      return;
+    }
+    const suanY = anlikY(sheet);
+    const dinlenmeUst = sheet.getBoundingClientRect().top - suanY;
+    const hedef = window.innerHeight - dinlenmeUst + CIKIS_PAYI;
+    yayIptal?.();
+    yayIptal = yayla(
+      suanY,
+      hedef,
+      (y) => yaz(y, hedef),
+      { ...YAY_SHEET, hiz },
+      () => sheet.close(),
+    );
+  };
+
+  document.getElementById("sheetAc")?.addEventListener("click", ac);
+  document.getElementById("sheetKapat")?.addEventListener("click", () => kapanisiBaslat());
+
   // <dialog>'un backdrop'u ayrı düğüm değil; tıklama dialog'un kendisine gelir
   sheet.addEventListener("click", (e) => {
-    if (e.target === sheet) sheet.close();
+    if (e.target === sheet) kapanisiBaslat();
   });
+
+  // Esc tarayıcıdan devralınıyor: varsayılan davranış dialog'u o karede
+  // kapatıyor, yani çıkış hareketi hiç oynamıyordu.
+  sheet.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    kapanisiBaslat();
+  });
+
+  const tutamak = sheet.querySelector(".sheet-tutamak");
+  tutamak?.addEventListener("pointerdown", (e) => {
+    if (kapaniyor || e.target.closest("button")) return;
+    // Giriş animasyonu İPTAL EDİLİYOR, bitmesi beklenmiyor: kullanıcı sheet
+    // hâlâ yukarı kayarken onu yakalayabilmeli. Yakalanan değer EKRANDAN
+    // okunuyor, hedeften değil.
+    const ofset = anlikY(sheet);
+    for (const h of sheet.getAnimations()) h.cancel();
+    yayIptal?.();
+    yayIptal = null;
+    sheet.style.transform = `translate3d(0, ${ofset}px, 0)`;
+    tutamak.setPointerCapture(e.pointerId);
+    surukle = {
+      isaretci: e.pointerId,
+      baslangicY: e.clientY,
+      ofset,
+      karar: false,
+      gecmis: [{ y: e.clientY, t: e.timeStamp }],
+    };
+  });
+
+  tutamak?.addEventListener("pointermove", (e) => {
+    if (!surukle || e.pointerId !== surukle.isaretci) return;
+    const dy = e.clientY - surukle.baslangicY;
+    surukle.gecmis.push({ y: e.clientY, t: e.timeStamp });
+    while (surukle.gecmis.length > 2 && e.timeStamp - surukle.gecmis[0].t > HIZ_PENCERESI) {
+      surukle.gecmis.shift();
+    }
+    if (!surukle.karar) {
+      if (Math.abs(dy) < ESIK) return;
+      surukle.karar = true;
+    }
+    const ham = surukle.ofset + dy;
+    // Yukarı çekiş sınırda: sert durdurmak yerine artan direnç.
+    yaz(ham >= 0 ? ham : -lastik(-ham, sheet.offsetHeight), window.innerHeight);
+  });
+
+  const birak = (e) => {
+    if (!surukle || e.pointerId !== surukle.isaretci) return;
+    const s = surukle;
+    surukle = null;
+    if (tutamak.hasPointerCapture(e.pointerId)) tutamak.releasePointerCapture(e.pointerId);
+    if (!s.karar) return;
+
+    // Hız son örneklerin EĞİMİNDEN: tek nokta bırakma titremesini hız sanıyor.
+    const ilk = s.gecmis[0];
+    const son = s.gecmis.at(-1);
+    const sure = son.t - ilk.t;
+    const hiz = sure > 0 ? ((son.y - ilk.y) / sure) * 1000 : 0;
+
+    const suanY = anlikY(sheet);
+    // Karar bırakma noktasına değil momentumun GÖTÜRECEĞİ noktaya bakıyor.
+    if (suanY + izdusum(hiz) > sheet.offsetHeight * KAPANIS_ORANI) {
+      kapanisiBaslat(hiz); // hız devri: yay parmağın hızıyla DEVAM ediyor
+      return;
+    }
+    if (hareketKisitli()) {
+      yaz(0, window.innerHeight);
+      return;
+    }
+    yayIptal?.();
+    yayIptal = yayla(suanY, 0, (y) => yaz(y, window.innerHeight), { ...YAY_SHEET, hiz });
+  };
+  tutamak?.addEventListener("pointerup", birak);
+  tutamak?.addEventListener("pointercancel", birak);
 }
 
 /* ── Bildirim demosu — `layout/bildirimler.tsx`in doküman karşılığı ──
@@ -193,7 +386,138 @@ if (bildirimDugmeleri.length) {
     kart.append(yuva, metin);
 
     const kapat = () => kart.remove();
-    kart.addEventListener("click", kapat);
+
+    /* ── Yukarı kaydırıp kapatma — `ui/bildirim.tsx` ile aynı fizik ──
+       Apple'ın banner'ında ayrı bir kapat düğmesi yoktur çünkü banner
+       "kendiliğinden gider, dokununca açılır, YUKARI KAYDIRINCA KAPANIR".
+       İlk ikisi vardı, üçüncüsü yoktu — gerekçe uygulanmamış bir davranışa
+       yaslanıyordu. */
+    const ESIK = 10;
+    const CIKIS_PAYI = 16;
+    const KAPANIS_ORANI = 0.5;
+    const HIZ_PENCERESI = 100;
+    /* Yavaşlama sheet'in 0,998'i DEĞİL: o katsayı hızı 499 katına çıkarıyor ve
+       bir sayfa kaydırmasının ölçeğine göre ayarlanmış. 70px'lik kartta 20px'lik
+       yavaş bir itiş bile eşiği aşıp bildirimi uçuruyordu (ölçüldü). 0,99 çarpanı
+       99'a indiriyor; gerçek bir fiske hâlâ rahatça kapatıyor. */
+    const YAVASLAMA = 0.99;
+    const GIRIS = new Set(["bildirim-in", "bildirim-belir"]);
+
+    let yayIptal = null;
+    let surukle = null;
+    let kapaniyor = false;
+    let suruklendi = false;
+
+    const anlikY = (el) => {
+      const d = getComputedStyle(el).transform;
+      return d === "none" ? 0 : new DOMMatrixReadOnly(d).m42;
+    };
+    const yaz = (y, tamYol) => {
+      kart.style.transform = `translate3d(0, ${y}px, 0)`;
+      kart.style.opacity = String(1 - (tamYol > 0 ? Math.min(1, Math.abs(y) / tamYol) : 0));
+    };
+    /* Ömür sayacı parmağın altındayken durur: CSS `:hover`/`:focus-within` için
+       zaten duraklatıyor (WCAG 2.2.1) ama dokunmatikte hover yok. */
+    const omur = (calissin) => {
+      for (const h of kart.getAnimations()) {
+        if (h.animationName !== "bildirim-omur") continue;
+        if (calissin) h.play();
+        else h.pause();
+      }
+    };
+
+    const kapanisiBaslat = (hiz = 0) => {
+      if (kapaniyor) return;
+      kapaniyor = true;
+      if (hareketKisitli()) {
+        kapat();
+        return;
+      }
+      const suanY = anlikY(kart);
+      // Geldiği yerden gidiyor: giriş ve çıkış aynı yol (yukarı).
+      const hedef = -(kart.getBoundingClientRect().bottom - suanY + CIKIS_PAYI);
+      yayIptal?.();
+      yayIptal = yayla(suanY, hedef, (y) => yaz(y, Math.abs(hedef)), { ...YAY_SHEET, hiz }, kapat);
+    };
+
+    kart.addEventListener("pointerdown", (e) => {
+      if (kapaniyor) return;
+      /* Giriş animasyonu İPTAL (inline transform'u ezerdi), ömür sayacı
+         DURAKLAT (iptal edilseydi kart ölümsüz kalırdı). */
+      const ofset = anlikY(kart);
+      for (const h of kart.getAnimations()) {
+        if (GIRIS.has(h.animationName)) h.cancel();
+      }
+      omur(false);
+      yayIptal?.();
+      yayIptal = null;
+      kart.style.transform = `translate3d(0, ${ofset}px, 0)`;
+      kart.setPointerCapture(e.pointerId);
+      suruklendi = false;
+      surukle = {
+        isaretci: e.pointerId,
+        baslangicY: e.clientY,
+        ofset,
+        karar: false,
+        gecmis: [{ y: e.clientY, t: e.timeStamp }],
+      };
+    });
+
+    kart.addEventListener("pointermove", (e) => {
+      if (!surukle || e.pointerId !== surukle.isaretci) return;
+      const dy = e.clientY - surukle.baslangicY;
+      surukle.gecmis.push({ y: e.clientY, t: e.timeStamp });
+      while (surukle.gecmis.length > 2 && e.timeStamp - surukle.gecmis[0].t > HIZ_PENCERESI) {
+        surukle.gecmis.shift();
+      }
+      if (!surukle.karar) {
+        if (Math.abs(dy) < ESIK) return;
+        surukle.karar = true;
+        suruklendi = true;
+      }
+      const ham = surukle.ofset + dy;
+      // Aşağı çekiş sınırda: sert durmak yerine artan direnç.
+      yaz(ham <= 0 ? ham : lastik(ham, kart.offsetHeight), window.innerHeight);
+    });
+
+    const birak = (e) => {
+      if (!surukle || e.pointerId !== surukle.isaretci) return;
+      const s = surukle;
+      surukle = null;
+      if (kart.hasPointerCapture(e.pointerId)) kart.releasePointerCapture(e.pointerId);
+      if (!s.karar) {
+        omur(true);
+        return;
+      }
+      const ilk = s.gecmis[0];
+      const son = s.gecmis.at(-1);
+      const sure = son.t - ilk.t;
+      const hiz = sure > 0 ? ((son.y - ilk.y) / sure) * 1000 : 0;
+      const suanY = anlikY(kart);
+      // Karar bırakma noktasına değil momentumun götüreceği noktaya bakıyor.
+      if (suanY + izdusum(hiz, YAVASLAMA) < -kart.offsetHeight * KAPANIS_ORANI) {
+        kapanisiBaslat(hiz);
+        return;
+      }
+      omur(true);
+      if (hareketKisitli()) {
+        yaz(0, window.innerHeight);
+        return;
+      }
+      yayIptal?.();
+      yayIptal = yayla(suanY, 0, (y) => yaz(y, window.innerHeight), { ...YAY_SHEET, hiz });
+    };
+    kart.addEventListener("pointerup", birak);
+    kart.addEventListener("pointercancel", birak);
+
+    // Sürüklemeden sonraki tıklamayı yut — jest iptal edilebilir olmalı.
+    kart.addEventListener("click", () => {
+      if (suruklendi) {
+        suruklendi = false;
+        return;
+      }
+      kapat();
+    });
     // Yalnızca ömür animasyonu kapatır; giriş animasyonu da aynı düğümden gelir.
     kart.addEventListener("animationend", (e) => {
       if (e.animationName === "bildirim-omur") kapat();

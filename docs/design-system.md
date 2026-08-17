@@ -244,6 +244,13 @@ iPhone and Mac render **real SF Pro** — no font files are distributed, so no l
 
 ### 2.3 Tailwind v4 tokens
 
+🔴 **Tracking is per-size — one value is wrong somewhere.** Every style ships
+three numbers, not two: size, line-height **and** tracking. Until 17 Aug 2026
+only four styles carried a tracking token here; the other seven inherited the
+body's `−0.43pt`, so an 11px tab-bar label was drawn with tightening computed
+for 17px text. The correct value at 13px is `−0.08pt` — one fifth of what it
+was inheriting. Conversion: `em = pt ÷ size`.
+
 ```css
 @theme {
   --text-large-title: 2.125rem;   /* 34 */
@@ -252,8 +259,11 @@ iPhone and Mac render **real SF Pro** — no font files are distributed, so no l
   --text-large-title--font-weight: 700;
 
   --text-title-1: 1.75rem;   --text-title-1--line-height: 2.125rem;
+  --text-title-1--letter-spacing: 0.0129em;     /* +0.36pt @28 → still positive */
   --text-title-2: 1.375rem;  --text-title-2--line-height: 1.75rem;
+  --text-title-2--letter-spacing: -0.0118em;    /* −0.26pt @22 → turns negative */
   --text-title-3: 1.25rem;   --text-title-3--line-height: 1.5625rem;
+  --text-title-3--letter-spacing: -0.0225em;    /* −0.45pt @20 → tightest of the ramp */
 
   --text-headline: 1.0625rem;
   --text-headline--line-height: 1.375rem;
@@ -265,16 +275,24 @@ iPhone and Mac render **real SF Pro** — no font files are distributed, so no l
   --text-body--letter-spacing: -0.0253em;
 
   --text-callout: 1rem;      --text-callout--line-height: 1.3125rem;
+  --text-callout--letter-spacing: -0.0194em;    /* −0.31pt @16 */
 
   --text-subhead: 0.9375rem;
   --text-subhead--line-height: 1.25rem;
   --text-subhead--letter-spacing: -0.0153em;    /* −0.23pt @15 */
 
   --text-footnote: 0.8125rem;  --text-footnote--line-height: 1.125rem;
+  --text-footnote--letter-spacing: -0.0062em;   /* −0.08pt @13 → nearly neutral */
   --text-caption-1: 0.75rem;   --text-caption-1--line-height: 1rem;
+  --text-caption-1--letter-spacing: 0em;        /* neutral — the ramp's turning point */
   --text-caption-2: 0.6875rem; --text-caption-2--line-height: 0.8125rem;
+  --text-caption-2--letter-spacing: 0.0055em;   /* +0.06pt @11 → opens up again */
 }
 ```
+
+The ramp travels **+0.4 → −0.45 → +0.06**: it tightens as type grows, peaks
+around 20px, then opens back up as type shrinks. Caption 1 (12px) is exactly
+neutral.
 
 ### 2.4 🔴 Tabular figures — non-negotiable
 
@@ -310,6 +328,34 @@ Apple defines this in Figma as **numeric variables** — no guessing needed:
 | `Liquid Glass/Opacity` | **25** | Material opacity |
 | `Scroll Edge Effect/Blur Radius` | **10** | Blur that appears when content scrolls under glass |
 
+### 3.0 🔴 Material weight carries hierarchy
+
+Two rules decide which frost a surface gets — and they are about the surface,
+not the class name:
+
+1. **Bigger surfaces read as thicker.** A sheet covering half the screen cannot
+   wear the same frost as a notification chip.
+2. **What's *underneath* counts too.** Over busy or text-heavy content a surface
+   needs heavier material to separate; over a plain fill it doesn't.
+
+Shipped mapping (17 Aug 2026):
+
+| Surface | Class | Frost | Why |
+|---|---|---|---|
+| Sidebar, notification, login card, theme switch | `glass` | 6 | Small-to-medium chrome over plain ground |
+| **Sheet** | `glass glass-medium` | **16** | Rule 1 — largest surface in the app |
+| **Tooltip** | `glass-medium` | **16** | Rule 2 — lands on charts and number columns |
+| Tab bar capsule | `glass-nav` | blur 14 | Figma reference 233:170, no border |
+| Top bar band | `scroll-edge-ust` | blur 28 | Its own recipe, not a glass class |
+
+> ⚠️ This mapping was **inverted in code until 17 Aug 2026**: the sheet wore
+> `glass` (Frost 6) while the 11px tooltip wore `glass-medium` (Frost 16) — the
+> largest surface had the thinnest material. This document already said
+> "sheet/modal frost = 16"; the code disagreed with it.
+
+> 🔴 **Never stack a light translucent surface on another** — legibility
+> collapses. That is why the menu layer inside a sheet is flat `--bg-card`.
+
 ### 3.1 Web equivalent
 
 ```css
@@ -324,7 +370,8 @@ Apple defines this in Figma as **numeric variables** — no guessing needed:
     0 1px 24px rgb(0 0 0 / .14);
 }
 
-/* Medium glass — sheet, modal (Frost 16) */
+/* Medium glass — sheet, modal (Frost 16). Written ALONGSIDE `.glass`, never
+   alone: it only raises fill + blur; border, rim and shadow come from `.glass`. */
 .glass--medium {
   background: light-dark(rgb(255 255 255 / .82), rgb(30 30 30 / .82));
   backdrop-filter: blur(40px) saturate(180%);
@@ -340,6 +387,28 @@ Apple defines this in Figma as **numeric variables** — no guessing needed:
 
 > 🔴 **The band's fill is the page background (`--bg-grouped`), not a lighter
 > surface colour.** The shipped version is `scroll-edge-ust` in `globals.css`.
+
+### 3.2 🔴 Glass must have an off switch — three preference signals
+
+Reduce Motion is not the only accessibility switch. iOS and macOS expose three,
+independently togglable, and the last two aim squarely at what this system leans
+on hardest. Someone who turns transparency off usually does it because they
+**can't read** through it: content moving behind glass makes patterns under text.
+
+| Signal | Effect |
+|---|---|
+| `prefers-reduced-motion` | All durations → `0.01ms`. Springs are skipped entirely, the end state is applied directly. **Exception:** the notification's lifetime counter is a timer, not motion — it is preserved, otherwise the message would close on the frame it was born. |
+| `prefers-reduced-transparency` | Blur off, fill becomes `--glass-opak`, rim light removed (it described the material's *thickness* — meaningless on a solid). A plain separating shadow replaces it. The top band's mask **stays**: that is a transition, not a transparency effect. |
+| `prefers-contrast: more` | Transparency off (contrast ratio is undefined over a translucent fill — it depends on whatever is behind it) plus a defined edge. Alpha-based tokens collapse to opaque: `--label-2`/`--label-3` → `--label`, separators → `--kontur-guclu`. |
+
+Implementation notes:
+
+- Rules live **at the end of `globals.css`, unlayered.** Tailwind utilities sit
+  in `@layer utilities`; an unlayered rule beats every layered one in the
+  cascade, so `.glass` is overridden without `!important`.
+- The edge is drawn with `outline`, **not `border`** — `.glass` already carries a
+  0.5px border and thickening it would change the box and shift layout.
+  `outline` is out of flow.
 >
 > It was briefly switched to `--bg-card` (dark `#2c2c2e`): visible everywhere,
 > but it read as a grey plate sitting on top of the page. **Rejected.**

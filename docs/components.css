@@ -47,15 +47,29 @@
   --label-vib: light-dark(#1a1a1a, #f5f5f5);
   --label-vib-2: light-dark(#727272, #999999);
 
-  /* Zemin — grouped inversiyonu */
-  --bg: light-dark(#ffffff, #000000);
-  --bg-grouped: light-dark(#f2f2f7, #000000);
-  --bg-card: light-dark(#ffffff, #1c1c1e);
+  /* Zemin — grouped inversiyonu.
+     ⚠️ Dark tarafta Apple'ın **elevated** grouped seti kullanılır, base seti
+     değil: base zemini saf siyah yapar, bu iOS'ta OLED için doğru ama masaüstü
+     penceresinde yanlış. System Settings ve App Store pencerelerindeki tonlar
+     bu settir — zemin #1C1C1E, kart #2C2C2E.
+     🔴 Bu blok 17 Ağu 2026'ya kadar BAYATTI: dokümanda hâlâ base set (#000 /
+     #1C1C1E) duruyordu, yani doküman koyu temada uygulamadan başka bir renk
+     gösteriyordu. */
+  --bg: light-dark(#ffffff, #1c1c1e);
+  --bg-grouped: light-dark(#f2f2f7, #1c1c1e);
+  --bg-card: light-dark(#ffffff, #2c2c2e);
 
   --fill-2: light-dark(#78788029, #78788052);
   --fill-3: light-dark(#7676801f, #7676803d);
-  --separator: light-dark(#c6c6c8, #38383a);
-  --separator-v: light-dark(#e6e6e6, #2c2c2e);
+  --separator: light-dark(#c6c6c8, #48484a);
+  /* Kart zemini #2C2C2E'ye çıkınca eski #2c2c2e ayırıcı görünmez kalıyordu —
+     elevated sette kart içi ayırıcı bir basamak yukarı, #3A3A3C. */
+  --separator-v: light-dark(#e6e6e6, #3a3a3c);
+
+  /* Camın opak karşılığı ve yüksek kontrast konturu — aşağıdaki
+     `prefers-reduced-transparency` / `prefers-contrast` blokları okuyor. */
+  --glass-opak: light-dark(#ffffff, #2c2c2e);
+  --kontur-guclu: light-dark(#000000, #ffffff);
   --segment-secili: light-dark(#ffffff, #636366);
   --anahtar-kapali: light-dark(#3c3c434d, #78788052);
 
@@ -72,30 +86,46 @@
   --glass-rim-alt: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
   --glass-rim-yan: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.09));
 
-  /* Tipografi — iOS ölçeği */
+  /* Tipografi — iOS ölçeği.
+     Üç değer bir arada gelir: boy + satır yüksekliği + **tracking**.
+     🔴 Tracking boya özgüdür; tek bir değer her boyda yanlıştır. Ölçek
+     +0,4pt'den −0,45pt'ye iniyor ve caption'da tekrar pozitife dönüyor.
+     Dönüşüm: `em = pt / boy`. (17 Ağu 2026'ya kadar dokümanda hiç tracking
+     token'ı yoktu; gövdenin −0,0253em'i bütün ölçeğe miras kalıyordu.) */
   --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
   --text-large-title: 2.125rem;
   --lh-large-title: 2.5625rem;
+  --ls-large-title: 0.0118em; /* +0.4pt */
   --text-title-1: 1.75rem;
   --lh-title-1: 2.125rem;
+  --ls-title-1: 0.0129em; /* +0.36pt */
   --text-title-2: 1.375rem;
   --lh-title-2: 1.75rem;
+  --ls-title-2: -0.0118em; /* −0.26pt */
   --text-title-3: 1.25rem;
   --lh-title-3: 1.5625rem;
+  --ls-title-3: -0.0225em; /* −0.45pt */
   --text-headline: 1.0625rem;
   --lh-headline: 1.375rem;
+  --ls-headline: -0.0253em; /* −0.43pt */
   --text-body: 1.0625rem;
   --lh-body: 1.375rem;
+  --ls-body: -0.0253em; /* −0.43pt */
   --text-callout: 1rem;
   --lh-callout: 1.3125rem;
+  --ls-callout: -0.0194em; /* −0.31pt */
   --text-subhead: 0.9375rem;
   --lh-subhead: 1.25rem;
+  --ls-subhead: -0.0153em; /* −0.23pt */
   --text-footnote: 0.8125rem;
   --lh-footnote: 1.125rem;
+  --ls-footnote: -0.0062em; /* −0.08pt */
   --text-caption-1: 0.75rem;
   --lh-caption-1: 1rem;
+  --ls-caption-1: 0em; /* nötr */
   --text-caption-2: 0.6875rem;
   --lh-caption-2: 0.8125rem;
+  --ls-caption-2: 0.0055em; /* +0.06pt */
 
   --radius-ios-sm: 8px;
   --radius-ios-md: 12px;
@@ -127,9 +157,73 @@ body {
   font-family: var(--font-ui);
   font-size: var(--text-body);
   line-height: var(--lh-body);
-  letter-spacing: -0.0253em;
+  letter-spacing: var(--ls-body);
   -webkit-font-smoothing: antialiased;
   font-synthesis-weight: none;
+}
+
+/* Tipografi ölçeğinin üç değeri TEK PARÇA uygulanır — boy, satır ve tracking
+   birlikte. Ayrı ayrı yazıldığında biri unutuluyor ve o stil gövdenin
+   tracking'ini miras alıyor; uygulamada tam olarak bu olmuştu. */
+.tip {
+  font-size: var(--tip-boy);
+  line-height: var(--tip-satir);
+  letter-spacing: var(--tip-ls);
+}
+.tip--large-title {
+  --tip-boy: var(--text-large-title);
+  --tip-satir: var(--lh-large-title);
+  --tip-ls: var(--ls-large-title);
+}
+.tip--title-1 {
+  --tip-boy: var(--text-title-1);
+  --tip-satir: var(--lh-title-1);
+  --tip-ls: var(--ls-title-1);
+}
+.tip--title-2 {
+  --tip-boy: var(--text-title-2);
+  --tip-satir: var(--lh-title-2);
+  --tip-ls: var(--ls-title-2);
+}
+.tip--title-3 {
+  --tip-boy: var(--text-title-3);
+  --tip-satir: var(--lh-title-3);
+  --tip-ls: var(--ls-title-3);
+}
+.tip--headline {
+  --tip-boy: var(--text-headline);
+  --tip-satir: var(--lh-headline);
+  --tip-ls: var(--ls-headline);
+}
+.tip--body {
+  --tip-boy: var(--text-body);
+  --tip-satir: var(--lh-body);
+  --tip-ls: var(--ls-body);
+}
+.tip--callout {
+  --tip-boy: var(--text-callout);
+  --tip-satir: var(--lh-callout);
+  --tip-ls: var(--ls-callout);
+}
+.tip--subhead {
+  --tip-boy: var(--text-subhead);
+  --tip-satir: var(--lh-subhead);
+  --tip-ls: var(--ls-subhead);
+}
+.tip--footnote {
+  --tip-boy: var(--text-footnote);
+  --tip-satir: var(--lh-footnote);
+  --tip-ls: var(--ls-footnote);
+}
+.tip--caption-1 {
+  --tip-boy: var(--text-caption-1);
+  --tip-satir: var(--lh-caption-1);
+  --tip-ls: var(--ls-caption-1);
+}
+.tip--caption-2 {
+  --tip-boy: var(--text-caption-2);
+  --tip-satir: var(--lh-caption-2);
+  --tip-ls: var(--ls-caption-2);
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -342,6 +436,7 @@ code {
   color: var(--orange-metin);
   font-size: var(--text-footnote);
   line-height: var(--lh-footnote);
+  letter-spacing: var(--ls-footnote);
   margin: 0 0 16px;
 }
 .ipucu-ikon {
@@ -654,7 +749,25 @@ code {
   font-size: var(--text-subhead);
   color: var(--label-2);
   white-space: nowrap;
-  transition: color var(--sure-hizli);
+  transition:
+    color var(--sure-hizli),
+    transform var(--sure-hizli) var(--ease-ios);
+}
+/* 🔴 Görselde 32, dokunma hedefinde 44. iOS'un kendi segmented control'ü de
+   32pt — görseli büyütmek onu Apple olmaktan çıkarır. HIG'in 44×44 eşiği
+   ölçüyü değil İSABET ALANINI bağlıyor.
+   ⚠️ Taşma 8px, 6 DEĞİL: tıklanan öğe kap değil `<label>` ve o kabın içinde —
+   32 − 2×2 dolgu = 28px. 6px taşma 40'ta kalıyordu (ölçüldü), 8px ile 44 oluyor.
+   ⚠️ Taşma yalnızca dikey: yanlara taşırmak komşu segmentin tıklamasını çalar. */
+.segment label::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+/* Geri bildirim BASIŞTA, bırakışta değil: parmak değdiği an bir şey olmazsa
+   kontrol ölü hissedilir. */
+.segment label:active {
+  transform: scale(0.97);
 }
 .segment label:hover {
   color: var(--label);
@@ -717,6 +830,10 @@ code {
      64'ünden yüksek — aynı yarıçap burada daha baskın okunuyor). */
   border-radius: 24px;
   text-align: left;
+  /* Kart sayfanın üstünde yüzüyor ve dikey jest, altındaki sayfanın
+     kaydırmasıyla yarışıyor. Olmadan tarayıcı hareketi kendi kaydırmasına
+     kaptırıyor ve "yukarı kaydırıp kapat" hiç başlamıyor. */
+  touch-action: none;
 }
 
 /* 38px + 10px yarıçap: Apple'ın uygulama ikonu yuvasının oranı (≈0,22×kenar).
@@ -1333,23 +1450,35 @@ code {
   clip-path: inset(50%);
 }
 
-/* Sheet */
+/* Sheet — HAVADA DURAN KART, kenara yapışan bottom sheet DEĞİL.
+   🔴 17 Ağu 2026'ya kadar doküman eski kurguyu gösteriyordu: tam genişlik,
+   kenara yapışık, yalnızca üst köşeleri yuvarlak, düz `--bg-grouped` zemin.
+   Uygulama Ağustos'ta iOS 26'nın yüzen yüzey diline geçmişti (dört köşe
+   yuvarlak, kenardan 12px, Liquid Glass) — tab bar ve sidebar da aynı dili
+   konuşuyor. Doküman geride kalmıştı. */
 dialog.sheet {
   position: fixed;
-  inset: auto 0 0;
-  width: 100%;
+  inset: auto 12px 12px;
+  width: auto;
   max-width: 520px;
   margin: 0 auto;
   padding: 0;
   border: 0;
   max-height: 82svh;
+  overflow: hidden;
   color: var(--label);
-  background: var(--bg-grouped);
-  border-radius: var(--radius-ios-xl) var(--radius-ios-xl) 0 0;
+  border-radius: var(--radius-ios-xl);
   animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
 }
+/* Perde opaklığını JS sürüyor: sheet aşağı sürüklendikçe arkadaki ekran geri
+   geliyor. Yedek 0.4 — değişken yazılmazsa eski sabit davranış. */
 dialog.sheet::backdrop {
-  background: rgb(0 0 0 / 0.4);
+  background: rgb(0 0 0 / var(--perde, 0.4));
+}
+/* Başlık bölgesi sürükleme tutamağı: `touch-action: none` olmadan tarayıcı
+   dikey hareketi kendi kaydırmasına kaptırır ve jest hiç başlamaz. */
+.sheet-tutamak {
+  touch-action: none;
 }
 @keyframes sheet-yukari {
   from {
@@ -1649,4 +1778,50 @@ dialog.sheet::backdrop {
 }
 .tema-anahtar-orn--koyu .tema-orn-knob {
   transform: translateX(14px);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Görüntüleme tercihleri — hareketin YANINDA iki sinyal daha
+   (uygulamada `src/app/globals.css` sonundaki blokların aynısı)
+   ══════════════════════════════════════════════════════════════
+
+   iOS ve macOS üç ayrı anahtar sunuyor, üçü de ayrı ayrı açılabiliyor:
+     Reduce Motion       → prefers-reduced-motion        (yukarıda)
+     Reduce Transparency → prefers-reduced-transparency
+     Increase Contrast   → prefers-contrast: more
+
+   17 Ağu 2026'ya kadar yalnızca birincisi karşılanıyordu. Kalan ikisi tam da
+   bu sistemin en çok yaslandığı şeyi hedefliyor: Liquid Glass. Saydamlığı
+   kapatan kullanıcı bunu genellikle OKUYAMADIĞI için kapatıyor — camın
+   arkasındaki hareketli içerik metnin altında desen üretiyor.
+
+   ⚠️ Kenar `outline`, `border` DEĞİL: `.glass` 0,5px kenarlık taşıyor,
+   kalınlaştırmak kutu ölçüsünü değiştirip düzeni oynatırdı. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    outline: 1px solid var(--kontur-guclu);
+    outline-offset: -1px;
+  }
+  :root {
+    --separator: var(--kontur-guclu);
+    --separator-v: var(--kontur-guclu);
+    --label-2: var(--label);
+    --label-3: var(--label);
+  }
 }

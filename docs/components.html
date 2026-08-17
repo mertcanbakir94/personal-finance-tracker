@@ -23,6 +23,8 @@
   <a href="#materyal" data-ikon="eye" data-boy="16">Materyal</a>
   <a href="#ikonlar" data-ikon="search" data-boy="16">İkonlar</a>
 
+  <a href="#erisilebilirlik" data-ikon="info" data-boy="16">Erişilebilirlik</a>
+
   <h4>Bileşenler — Aksiyon</h4>
   <a href="#buton" data-ikon="plus" data-boy="16">Buton</a>
 
@@ -68,6 +70,16 @@
   Rakamlar <strong>örnektir</strong>, gerçek finansal veri değildir.
   Üstteki düğme temayı değiştirir.
 </p>
+<p class="aciklama">
+  <strong>Son gözden geçirme: 17 Ağustos 2026.</strong> Bu turda dört şey değişti —
+  tipografi ölçeği <a href="#tipografi">tam tracking tablosuna</a> kavuştu (yedi stil
+  gövdenin değerini miras alıyordu), cam yüzeyler
+  <a href="#erisilebilirlik">saydamlık ve kontrast tercihlerine</a> karşılık vermeye başladı,
+  <a href="#materyal">materyal ağırlığı</a> eşlemesi düzeltildi (sheet ile araç ipucu tersti) ve
+  sheet'e <a href="#hareket">yay tabanlı jest fiziği</a> eklendi.
+  Ayrıca dokümanın kendi token kopyası bayattı: koyu tema zeminleri Apple'ın base setini
+  gösteriyordu, uygulama aylardır elevated seti kullanıyor.
+</p>
 
 <!-- ─────────── TEMELLER ─────────── -->
 <section class="bolum" id="renk">
@@ -112,9 +124,19 @@
   <div class="ornek">
     <h3>Label ve zemin</h3>
     <p class="not">
-      <strong>Grouped inversiyonu:</strong> light'ta zemin gri / kart beyaz; dark'ta zemin siyah /
-      kart <code>#1C1C1E</code>. iOS'un imza hissi bu — yanlış yaparsan hemen "web sitesi" gibi durur.
+      <strong>Grouped inversiyonu:</strong> light'ta zemin gri (<code>#F2F2F7</code>) / kart beyaz;
+      dark'ta zemin <code>#1C1C1E</code> / kart <code>#2C2C2E</code>.
+      iOS'un imza hissi bu — yanlış yaparsan hemen "web sitesi" gibi durur.
       Label alfaları Apple'ın değerlerinden yükseltildi (light %75 / %62, dark %60 / %50).
+    </p>
+    <p class="not">
+      🔴 <strong>Dark tarafta Apple'ın <em>elevated</em> grouped seti kullanılır, base seti değil</strong>
+      (doküman 17 Ağu 2026'ya kadar base seti gösteriyordu: <code>#000</code> zemin /
+      <code>#1C1C1E</code> kart). Base set zemini saf siyah yapar; bu iOS'ta OLED için doğru ama
+      masaüstü penceresinde yanlış — macOS'un pencere zemini gridir. System Settings ve App Store
+      pencerelerinde görülen tonlar bu setin ta kendisi. Uydurma bir ara ton değil, Apple'ın ikinci
+      resmî grouped paleti. Kart içi ayırıcı da bir basamak yukarı çıkar (<code>#3A3A3C</code>),
+      yoksa <code>#2C2C2E</code> kartın üstünde görünmez kalır.
     </p>
     <div class="izgara">
       <div class="swatch"><i style="background:var(--label)"></i><div><b>--label</b><br><span>Ana metin</span></div></div>
@@ -134,22 +156,41 @@
     iOS ölçeği her genişlikte geçerli (gövde 17/22).
     Vurgulu ağırlık <strong>590</strong> — SF Pro'nun değişken ekseninde "Semibold", klasik 600 değil.
     Bölüm başlıkları <strong>BÜYÜK HARF DEĞİL</strong>: iOS 26'da ALL CAPS kaldırıldı.
+    Her stil <strong>üç değerle birlikte</strong> gelir: boy, satır yüksekliği ve <strong>tracking</strong>.
   </p>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="triangle-warning" data-boy="16"></span>
+    <div><strong>Tracking boya özgüdür — tek bir değer her boyda yanlıştır.</strong>
+      SF Pro optik boyutlandırılmıştır: harfler büyüdükçe aradaki boşluk göze fazla gelir
+      (negatif tracking gerekir), küçüldükçe harfler birbirine girer (pozitif gerekir).
+      17 Ağustos 2026'ya kadar ölçeğin yalnızca dördünde tracking token'ı vardı; kalan yedisi
+      gövdenin <code>−0,43pt</code>'sini <em>miras alıyordu</em>. En çok kullanılan iki stilde
+      hata gözle görülür ölçüdeydi: 13px footnote'un doğru değeri <code>−0,08pt</code>, miras
+      alınan <code>−0,43pt</code> onun beş katı. Artık on bir stilin on birinde de tanımlı.</div>
+  </div>
+
   <div class="ornek">
-    <h3>iOS ölçeği</h3>
+    <h3>iOS ölçeği — boy / satır / tracking</h3>
+    <p class="not">Sağdaki değer <code>pt</code>; token'da <code>em</code> olarak durur (<code>em = pt ÷ boy</code>).</p>
     <div style="display:grid;gap:10px">
-      <div style="font-size:var(--text-large-title);line-height:var(--lh-large-title);font-weight:700;letter-spacing:.0118em">Large Title 34/41 · Net Servet</div>
-      <div style="font-size:var(--text-title-1);line-height:var(--lh-title-1);font-weight:700">Title 1 28/34 · Ağustos Özeti</div>
-      <div style="font-size:var(--text-title-2);line-height:var(--lh-title-2);font-weight:700">Title 2 22/28 · Portföy Dağılımı</div>
-      <div style="font-size:var(--text-title-3);line-height:var(--lh-title-3);font-weight:590">Title 3 20/25 · Hesaplar</div>
-      <div style="font-size:var(--text-headline);line-height:var(--lh-headline);font-weight:590">Headline 17/22 · Ziraat Vadesiz</div>
-      <div style="font-size:var(--text-body);line-height:var(--lh-body)">Body 17/22 · Bu ay market kategorisinde 3.400,00 ₺ harcadın.</div>
-      <div style="font-size:var(--text-callout);line-height:var(--lh-callout)">Callout 16/21 · Delta rakamları bu boyutta</div>
-      <div style="font-size:var(--text-subhead);line-height:var(--lh-subhead);color:var(--label-2)">Subheadline 15/20 · Son güncelleme 19:30</div>
-      <div style="font-size:var(--text-footnote);line-height:var(--lh-footnote);color:var(--label-2)">Footnote 13/18 · Kur işlem anında donduruldu</div>
-      <div style="font-size:var(--text-caption-1);line-height:var(--lh-caption-1);color:var(--label-2)">Caption 1 12/16 · 5 Ağustos 2026</div>
-      <div style="font-size:var(--text-caption-2);line-height:var(--lh-caption-2);color:var(--label-2)">Caption 2 11/13 · Tab bar etiketi (10/12)</div>
+      <div class="tip tip--large-title" style="font-weight:700">Large Title 34/41 <span class="oran">+0,4pt</span> · Net Servet</div>
+      <div class="tip tip--title-1" style="font-weight:700">Title 1 28/34 <span class="oran">+0,36pt</span> · Ağustos Özeti</div>
+      <div class="tip tip--title-2" style="font-weight:700">Title 2 22/28 <span class="oran">−0,26pt</span> · Portföy Dağılımı</div>
+      <div class="tip tip--title-3" style="font-weight:590">Title 3 20/25 <span class="oran">−0,45pt</span> · Hesaplar</div>
+      <div class="tip tip--headline" style="font-weight:590">Headline 17/22 <span class="oran">−0,43pt</span> · Ziraat Vadesiz</div>
+      <div class="tip tip--body">Body 17/22 <span class="oran">−0,43pt</span> · Bu ay market kategorisinde 3.400,00 ₺ harcadın.</div>
+      <div class="tip tip--callout">Callout 16/21 <span class="oran">−0,31pt</span> · Delta rakamları bu boyutta</div>
+      <div class="tip tip--subhead" style="color:var(--label-2)">Subheadline 15/20 <span class="oran">−0,23pt</span> · Son güncelleme 19:30</div>
+      <div class="tip tip--footnote" style="color:var(--label-2)">Footnote 13/18 <span class="oran">−0,08pt</span> · Kur işlem anında donduruldu</div>
+      <div class="tip tip--caption-1" style="color:var(--label-2)">Caption 1 12/16 <span class="oran">0</span> · 5 Ağustos 2026</div>
+      <div class="tip tip--caption-2" style="color:var(--label-2)">Caption 2 11/13 <span class="oran">+0,06pt</span> · Tab bar etiketi (10/12)</div>
     </div>
+    <p class="not" style="margin-top:12px">
+      Eğri ölçek boyunca <strong>+0,4 → −0,45 → +0,06</strong> yolunu izliyor: büyükte sıkışır,
+      20px civarında en sıkı hâlini alır, küçükte tekrar açılır. Caption 1 (12px) tam nötr —
+      ölçeğin dönüm noktası.
+    </p>
   </div>
   <div class="ornek">
     <h3>Tabular rakamlar — pazarlık dışı</h3>
@@ -171,9 +212,35 @@
     <div class="izgara">
       <div><strong>Radius</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">sm 8 · md 12 · <strong>lg 18</strong> (kart) · xl 28 (sheet, tab bar)</span></div>
       <div><strong>Boşluk</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">4pt tabanlı · varsayılan kenar 16 · kart içi 20 · bölüm arası 24</span></div>
-      <div><strong>Dokunma hedefi</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">Mobil min 44×44 · masaüstü 24 (işaretçi hassas)</span></div>
-      <div><strong>Satır yüksekliği</strong><br><span style="color:var(--label-2);font-size:var(--text-subhead)">min 44 (alt başlıklı 58)</span></div>
+      <div><strong>Dokunma hedefi</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">Mobil min 44×44 · masaüstü 24 (işaretçi hassas)</span></div>
+      <div><strong>Satır yüksekliği</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">min 44 (alt başlıklı 58)</span></div>
     </div>
+  </div>
+  <div class="ornek">
+    <h3>Görsel ölçü ≠ dokunma hedefi</h3>
+    <p class="not">
+      HIG'in 44×44 eşiği <strong>isabet alanını</strong> bağlar, çizilen kutuyu değil. iOS'un kendi
+      segmented control'ü 32pt, kapat düğmesi 32pt daire — bunları büyütmek onları Apple olmaktan
+      çıkarır. Doğru çözüm görünmez bir <code>::after</code> katmanıyla hedefi genişletmek:
+    </p>
+    <div class="izgara">
+      <div><code>buton · sm</code><br><span class="tip tip--subhead" style="color:var(--label-2)">görsel 32 → hedef 44 (dikey ±6)</span></div>
+      <div><code>segmentli kontrol</code><br><span class="tip tip--subhead" style="color:var(--label-2)">etiket 28 → hedef 44 (dikey ±8)</span></div>
+      <div><code>sheet · kapat</code><br><span class="tip tip--subhead" style="color:var(--label-2)">görsel 32 → hedef 44 (dört yön ±6)</span></div>
+      <div><code>araç ipucu</code><br><span class="tip tip--subhead" style="color:var(--label-2)">görsel 24 → hedef 44</span></div>
+    </div>
+    <p class="not" style="margin-top:12px">
+      ⚠️ Taşma yönü keyfî değil: segmentli kontrolde ve <code>sm</code> butonda <strong>yalnızca
+      dikey</strong>, çünkü yanlara taşmak komşu kontrolün tıklamasını çalar. Sheet'in kapat
+      düğmesinde dört yöne birden, çünkü sağında ve altında başka kontrol yok.
+    </p>
+    <p class="not">
+      ⚠️ Taşma miktarı da kopyalanamaz — <strong>tıklanan öğenin</strong> gerçek yüksekliğinden
+      hesaplanır. Segmentli kontrolde tıklanan şey kap değil içindeki <code>&lt;label&gt;</code>
+      ve o 32 değil <strong>28px</strong> (32 − 2×2 dolgu); ±6 kopyalansaydı hedef 40'ta kalır,
+      eşiği geçmiş sayılırdı ama geçmezdi. Bu tam olarak 17 Ağustos 2026'da tarayıcıda ölçülerek
+      yakalandı.
+    </p>
   </div>
   <div class="ornek">
     <h3>Concentric radius kuralı</h3>
@@ -224,6 +291,48 @@
       <button type="button" class="btn btn--duz">Ve ben</button>
     </div>
   </div>
+
+  <div class="ornek">
+    <h3>Jest fiziği — eğri değil <em>yay</em></h3>
+    <p class="not">
+      Yukarıdaki üç süre <strong>kendiliğinden</strong> olan hareketler içindir. Parmakla
+      sürüklenen bir şey (sheet) sabit süreli eğriyle çözülemez: eğri yarıda yakalanamaz —
+      kullanıcı kapanmakta olan sheet'i tekrar tuttuğunda ya bitmesini bekler ya da yeni bir
+      geçişle değişir, o an hız sıfırlanır ve ekranda <em>duvara çarpma</em> olarak okunur.
+      Yay her karede <strong>çözülen bir denklemdir</strong>: hedefi değiştirmek hareketi kesmez,
+      yalnızca yöneldiği yeri değiştirir, hız korunur.
+      Kod: <code>src/lib/yay.ts</code> (doküman kopyası <code>docs/components.js</code>).
+    </p>
+    <div class="izgara">
+      <div><strong>Sönüm <code>0,8</code></strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Taşma miktarı. <code>1,0</code> = kritik sönüm, taşma yok.
+        Taşma yalnızca hareketi başlatan şey parmağın momentumuysa doğrudur —
+        kendiliğinden açılan bir menüde oyuncak gibi durur.</span></div>
+      <div><strong>Tepki <code>0,3 sn</code></strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Hedefe ne kadar çabuk varıldığı. <strong>Süre değil</strong>: yayın sabit süresi yoktur,
+        oturma zamanı parametrelerden doğar. Apple'ın kendi değerleri: taşıma 1,0/0,4 ·
+        döndürme 0,8/0,4 · <strong>çekmece 0,8/0,3</strong>.</span></div>
+      <div><strong>Momentum izdüşümü</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        <code>(v÷1000)·d ÷ (1−d)</code>, <code>d = 0,998</code>. Karar bırakma noktasına değil
+        hızın <em>götüreceği</em> noktaya bakar. Fizik kitabındaki <code>v²/2a</code> değil;
+        iOS'un kaydırma yavaşlamasının ta kendisi bu.</span></div>
+      <div><strong>Rubber-band</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        <code>(t·h·0,55) ÷ (h + 0,55·|t|)</code>. Sınırda sert durmak "donmuş" okunur;
+        giderek artan direnç "duyarlı, ama burası son" okunur.</span></div>
+      <div><strong>Hız devri</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Yay parmağın bırakma hızıyla <em>devam eder</em>, sıfırdan başlamaz.
+        Sürükleme ile animasyon arasındaki dikiş burada kaybolur — "akıcı" ile "iyi"yi
+        ayıran ayrıntı budur.</span></div>
+      <div><strong>Kesilebilirlik</strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Giriş animasyonu <code>cancel()</code> ile iptal edilir ve öğe <em>ekrandaki</em>
+        değerinden yakalanır — hedef değerinden değil. Hedeften başlamak görünür bir sıçrama üretir.</span></div>
+    </div>
+    <p class="not" style="margin-top:12px">
+      Yeni bağımlılık yok: bundle bütçesi ~130 KB gzip ve tek ihtiyaç tek eksende bir yay —
+      denklem otuz satır. Canlı örnek: <a href="#sheet">Sheet</a> bölümünde sheet'i başlığından
+      tutup aşağı sürükle.
+    </p>
+  </div>
 </section>
 
 <section class="bolum" id="materyal">
@@ -234,15 +343,89 @@
     içerik alanında asla. Gerçek refraction (<code>feDisplacementMap</code>) sadece Chromium'da
     çalışır — Safari desteklemez, yani iPhone'da çalışmaz; denenmedi.
   </p>
+  <p class="aciklama">
+    <strong>Ağırlık hiyerarşi taşır.</strong> Büyük yüzey kalın okunmalı: ekranın yarısını kaplayan
+    bir sheet, bir bildirim çipiyle aynı incelikte olamaz. İkinci ölçüt yüzeyin
+    <em>altında ne olduğu</em>: kalabalık ya da metinli bir zeminin üstünde ayrım için daha kalın
+    malzeme gerekir.
+    <strong>Açık bir yarı saydam yüzeyi başka bir açık yarı saydamın üstüne asla koyma</strong> —
+    okunabilirlik çöker; bu yüzden sheet içindeki menü katmanı düz <code>--bg-card</code>.
+  </p>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="triangle-warning" data-boy="16"></span>
+    <div><strong>17 Ağustos 2026 — eşleme tersine dönmüştü.</strong> Doküman "sheet = Frost 16"
+      diyordu ama kod sheet'e ince camı (<code>glass</code>, blur 24), 11px'lik araç ipucuna ise
+      kalın camı (<code>glass-medium</code>, blur 40) veriyordu. Yani en büyük yüzey en ince,
+      en küçük yüzey en kalın malzemeyi taşıyordu. Sheet kalın cama yükseltildi; araç ipucu
+      <em>bilinçli olarak</em> kalın kaldı, çünkü grafik ve tablo üstüne düşüyor — ikisinin
+      gerekçesi farklı, sonucu aynı.</div>
+  </div>
+
   <div class="ornek" style="background:linear-gradient(135deg,var(--indigo),var(--cyan));padding:32px">
     <div class="satir">
       <div class="glass" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
-        <strong>.glass</strong> — üst bar (Frost 6)</div>
-      <div class="glass-medium" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
-        <strong>.glass-medium</strong> — sheet (Frost 16)</div>
+        <strong>.glass</strong> — Frost 6, blur 24<br>
+        <span class="tip tip--caption-1">sidebar · bildirim · giriş kartı · tema anahtarı</span></div>
+      <div class="glass glass-medium" style="padding:16px 20px;border-radius:var(--radius-ios-lg);color:var(--label-vib)">
+        <strong>.glass&nbsp;+&nbsp;.glass-medium</strong> — Frost 16, blur 40<br>
+        <span class="tip tip--caption-1">sheet (büyük yüzey) · araç ipucu (kalabalık zemin)</span></div>
       <div class="glass-nav" style="padding:16px 20px;border-radius:999px;color:var(--label-vib)">
-        <strong>.glass-nav</strong> — tab bar (blur 14 + kontur)</div>
+        <strong>.glass-nav</strong> — blur 14, <strong>kontursuz</strong><br>
+        <span class="tip tip--caption-1">tab bar kapsülü</span></div>
     </div>
+  </div>
+  <p class="not">
+    <code>.glass-medium</code> tek başına kullanılmaz: yalnızca zemin ve bulanıklığı yükseltir,
+    kontur/rim/gölge <code>.glass</code>tan gelir — ikisi birlikte yazılır.
+    <code>.glass-nav</code>'da <strong>kontur yok</strong>: kenarı gri bir çizgi değil camın kendi
+    specular rim'i çizer (Light Angle 0 ışığı üstten verir, üst kenar parlak, alt kenar sönük).
+    Üst bar bunların hiçbirini kullanmaz — kendi <code>scroll-edge-ust</code> bandı var.
+  </p>
+</section>
+
+<section class="bolum" id="erisilebilirlik">
+  <h2>Erişilebilirlik tercihleri</h2>
+  <p class="aciklama">
+    İşletim sistemi <strong>üç ayrı anahtar</strong> sunuyor ve üçü birbirinden bağımsız açılabiliyor.
+    Sistem 17 Ağustos 2026'ya kadar yalnızca birincisini karşılıyordu — oysa kalan ikisi tam da bu
+    sistemin en çok yaslandığı şeyi hedefliyor: Liquid Glass. Saydamlığı kapatan kullanıcı bunu
+    genellikle <em>okuyamadığı</em> için kapatıyor; camın arkasındaki hareketli içerik metnin
+    altında desen üretiyor.
+  </p>
+  <div class="ornek">
+    <div class="izgara">
+      <div><strong><code>prefers-reduced-motion</code></strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Tüm süreler <code>0,01ms</code>'ye iner (<code>!important</code> — bileşen içi animasyonları
+        ezmesi gerekiyor). Yay hareketleri hiç çalıştırılmaz, sonuca doğrudan gidilir.
+        <strong>İstisna:</strong> bildirimin ömür sayacı bir hareket değil zamanlayıcıdır ve
+        korunur; yoksa bildirim doğduğu karede kapanır ve kullanıcı mesajı hiç göremezdi.</span></div>
+      <div><strong><code>prefers-reduced-transparency</code></strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Cam kapanır: bulanıklık sıfırlanır, zemin <code>--glass-opak</code> olur, kenar ışığı (rim)
+        gider — o ışık camın <em>kalınlığını</em> anlatıyordu, katı yüzeyde anlamsız. Yerine yüzeyi
+        zeminden ayıran sade bir gölge kalır. Üst bandın maskesi <em>durur</em>: o bir saydamlık
+        efekti değil, bandın içerikle çarpışmadan bitmesini sağlayan geçiş.</span></div>
+      <div><strong><code>prefers-contrast: more</code></strong><br><span class="tip tip--subhead" style="color:var(--label-2)">
+        Saydamlık kalkar (yarı saydam zeminde kontrast oranı tanımsızdır — arkasında ne varsa ona
+        bağlıdır) ve belirgin bir kenar eklenir. Alfa tabanlı token'lar opak karşılıklarına çekilir:
+        <code>--label-2</code>/<code>--label-3</code> → <code>--label</code>,
+        ayırıcılar → <code>--kontur-guclu</code>.</span></div>
+    </div>
+    <p class="not" style="margin-top:12px">
+      ⚠️ Kenar <code>outline</code> ile çizilir, <code>border</code> ile değil:
+      <code>.glass</code> zaten 0,5px kenarlık taşıyor ve onu kalınlaştırmak kutu ölçüsünü
+      değiştirip düzeni oynatırdı. <code>outline</code> akış dışıdır, hiçbir şeyi kaydırmaz.
+    </p>
+    <p class="not">
+      🔴 Kurallar stil sayfasının <strong>sonunda ve katmansız</strong> duruyor. Tailwind yardımcı
+      sınıfları <code>@layer utilities</code> içinde; katmansız bir kural kaskadda her katmanlı
+      kuralı yener, yani <code>!important</code> gerekmeden <code>.glass</code>ı ezerler.
+    </p>
+    <p class="not">
+      macOS'ta denemek için: <em>Sistem Ayarları › Erişilebilirlik › Ekran</em> →
+      "Saydamlığı azalt" / "Kontrastı artır". Bu doküman da aynı kuralları taşıyor, yani
+      anahtarı açınca yukarıdaki <a href="#materyal">Materyal</a> örneği gözünüzün önünde katılaşır.
+    </p>
   </div>
 </section>
 
@@ -429,6 +612,22 @@
     display an error message.”</em> Kullanıcının düzeltmesi gereken form hataları alanın yanında,
     satır içinde kalır; <code>hata</code> tonu yalnızca <em>eylem tamamlanamadı</em> haberi için.
   </p>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div><strong>Kartı yukarı kaydırıp kapat.</strong> Apple'ın banner'ında ayrı bir “X” düğmesi
+      yoktur çünkü banner <em>kendiliğinden gider, dokununca açılır, yukarı kaydırınca kapanır</em>.
+      Bu bileşenin “düğme yok” gerekçesi de buydu — ama üçüncü davranış 17 Ağustos 2026'ya kadar
+      <em>yazılmamıştı</em>: gerekçe, uygulanmamış bir jeste yaslanıyordu. Fizik sheet'le aynı
+      (<code>src/lib/yay.ts</code>): 1:1 takip, aşağı çekişte lastik, bırakışta momentum izdüşümü,
+      yaya hız devri. Aşağı düğmelerden birine basıp kartı yukarı sürükle.
+      <br><br>
+      İki ayrıntı: <b>(1)</b> izdüşümün yavaşlama katsayısı sheet'in <code>0,998</code>'i değil
+      <code>0,99</code> — 70px'lik bir kartta 499× çarpan, 20px'lik yavaş bir itişi bile kapanışa
+      çeviriyordu (ölçüldü). <b>(2)</b> Ömür sayacı jest boyunca <em>duraklar</em>: CSS zaten
+      <code>:hover</code>/<code>:focus-within</code> için duraklatıyordu (WCAG 2.2.1) ama
+      dokunmatikte hover yok — kart parmağın altındayken kaybolamaz.</div>
+  </div>
 
   <div class="ornek">
     <div class="bildirim bildirim--basari glass">
@@ -854,6 +1053,15 @@
     <h3>Kurallar</h3>
     <ul class="kural-liste">
       <li><b>Çizgi/alan 0'dan başlamaz, bar başlar.</b> Biri değişimi, diğeri miktarı okutur.</li>
+      <li><b>Y ekseni etiketleri yuvarlaktır, aralıklar eşittir.</b> Alan veriye sıkı kalır
+        (yukarıdaki kural), tick'ler onun <em>içindeki</em> yuvarlak değerlere düşer —
+        <code>50 B · 100 B · 150 B · 200 B</code>. 17 Ağu 2026'ya kadar alan ham veriden
+        bölünüyordu ve eksen <code>40,9 · 90,9 · 140,9 · 190,9 · 230,6 B</code> yazıyordu:
+        hiçbiri yuvarlak değil, üstelik son aralık da bozuk (50 · 50 · 50 · <b>39,7</b>),
+        çünkü kütüphane son tick'i alan sınırına kırpıyor.
+        Hesap <code>src/lib/eksen.ts</code>'te; <code>tickCount</code> bir <em>dilek</em>,
+        <code>ticks</code> ise karar — ikincisi kullanılır. Izgara da <code>syncWithTicks</code>
+        ile tick listesine kilitlenir, yoksa alanın uçlarına etiketsiz iki çizgi daha ekler.</li>
       <li><b>Renk asla tek sinyal değil.</b> Her seri lejantta ad + tutar + pay taşır (WCAG 1.4.1).</li>
       <li><b>Seri rengi <code>--seri-*</code>'dan gelir</b>, ham <code>--blue/--green</code>'den değil.</li>
       <li><b>Grafik alanına her zaman sabit yükseklik ver.</b> Recharts'ın kabı ilk render'da 0px döner, CLS yapar.</li>
@@ -1019,13 +1227,28 @@
   <p class="aciklama">
     Native <code>&lt;dialog&gt;</code> + <code>showModal()</code>: odak tuzağı, Esc ile kapanma ve arka
     planın inert olması tarayıcıdan gelir; elle kurulan focus trap'ler bunlardan en az birini kaçırır.
-    Grabber 58×4, üst köşe radius 28 — ikisi de Apple Figma ölçüsü.
-    Masaüstünde ortalanmış modale döner.
+    <strong>Havada duran kart</strong> — kenara yapışan bottom sheet değil: kenardan 12px,
+    dört köşe de radius 28, Liquid Glass. Tab bar ve sidebar da aynı dili konuşuyor.
+    Grabber 58×4 (Apple Figma ölçüsü). Masaüstünde ortalanmış modale döner.
   </p>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div><strong>Başlıktan tutup aşağı sürükle.</strong> Grabber bugüne kadar bir <em>sözdü</em>:
+      iOS'ta o çubuk "beni aşağı çek" demek, burada yalnızca çiziliydi. Artık jest var —
+      parmağı 1:1 takip ediyor, yukarı çekişte direniyor, bırakınca momentumun götüreceği
+      yere bakıp ya kapanıyor ya geri oturuyor. Perde sürükleme boyunca sönüyor.
+      Kısa ama sert bir fiske de kapatır; yavaşça yarıya çekip bırakmak geri döndürür.
+      Ayrıntı: <a href="#hareket">Hareket › Jest fiziği</a>.</div>
+  </div>
+
   <div class="ornek">
     <button type="button" class="btn btn--dolgulu" id="sheetAc" data-ikon="plus" data-boy="18">İşlem Ekle sheet'ini aç</button>
-    <dialog class="sheet" id="islem-sheet" aria-label="İşlem ekle">
-      <div class="glass-medium">
+    <dialog class="sheet glass glass-medium" id="islem-sheet" aria-label="İşlem ekle">
+      <!-- Sürükleme tutamağı: grabber + başlık satırı. Gövde kaydırılabilir
+           olduğu için jest oradan başlatılmıyor — aynı parmak hareketi hem
+           listeyi kaydırmak hem sheet'i kapatmak anlamına gelirdi. -->
+      <div class="sheet-tutamak">
         <span class="sheet-tut" aria-hidden="true"></span>
         <div class="sheet-basi"><h4>İşlem Ekle</h4>
           <button type="button" class="sheet-kapat" id="sheetKapat" data-ikon="cross" data-boy="14" aria-label="Kapat"></button></div>
