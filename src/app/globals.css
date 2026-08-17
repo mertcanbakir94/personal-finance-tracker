@@ -225,6 +225,24 @@
   animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
 }
 
+/* Sheet perdesi — opaklığı JS sürüyor, sabit değil.
+ *
+ * 🔴 `backdrop:bg-black/40` yerine bu sınıf var çünkü perde artık SÜRÜKLEMEYLE
+ * SÖNÜYOR: sheet aşağı çekildikçe arkadaki ekran geri geliyor, kullanıcı
+ * kapanmaya ne kadar yaklaştığını hareketin ortasında görüyor. Geri bildirim
+ * yalnızca sonda değil her karede (`ui/sheet.tsx › yaz`).
+ *
+ * ⚠️ Değişken dialog'un ÜSTÜNDE tanımlı, `::backdrop`ta değil. `::backdrop`
+ * bugün kendi öğesinden miras alıyor (Chrome 122+/Safari 17.4+, projenin
+ * Baseline hedefinin içinde). Miras alamayan bir tarayıcıda `var()`in yedeği
+ * devreye giriyor ve perde eski davranışa, sabit %40'a düşüyor — bozulmuyor.
+ */
+@utility sheet-perde {
+  &::backdrop {
+    background: rgb(0 0 0 / var(--perde, 0.4));
+  }
+}
+
 /* Kademeli wizard adımı — bir önceki adım cevaplanınca aşağıda beliren kart.
    Hareket süs değil, nedensellik anlatıyor: "az önceki seçimin BUNU açtı".
    Animasyonsuz hâlde adım sheet'in içinde birdenbire belirdiği için kullanıcı
@@ -246,6 +264,39 @@
 
 @utility adim-giris {
   animation: adim-belir var(--sure-normal) var(--ease-ios);
+}
+
+/* ── Açılır katman — tetikleyicisinden büyür ──────────────────────────
+   Bileşen: `ui/acilir-katman.tsx` · tüketiciler: `Secme`, `TarihGirdi`
+
+   🔴 ORİJİN MERKEZ DEĞİL. Katman şimdiye kadar hiç hareketsiz beliriyordu;
+   bir karede yoktu, bir karede vardı. Bu, mekânsal bağı okunmaz kılıyor:
+   kullanıcı menünün nereden çıktığını göremediği için onu kapattığında da
+   neye geri döndüğünü bilmiyor.
+
+   Ölçek tetikleyicinin YATAY MERKEZİNDEN ve katmanın ÜST kenarından
+   başlıyor. `--cipa-x`i `yerlestir()` her açılışta yazıyor; katman yatayda
+   ekran kenarına kenetlenmiş olsa bile orijin gerçek tetikleyicinin üstünde
+   kalıyor. Yedek `50%`: değişken bir sebeple yazılamazsa hareket merkezden
+   olur — yanlış ama bozuk değil.
+
+   0,94 ölçek bilinçli olarak küçük: katman bir kartın içinde açılıyor ve
+   daha büyük bir sıçrama "patlıyor" gibi duruyor. Yalnızca `transform` ve
+   `opacity` — ikisi de compositor'da. */
+@keyframes acilir-belir {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@utility acilir-giris {
+  transform-origin: var(--cipa-x, 50%) top;
+  animation: acilir-belir var(--sure-hizli) var(--ease-ios);
 }
 
 /* ── Bildirim — sağ üstten düşen geçici onay ─────────────────────
@@ -581,4 +632,82 @@ body:has(.giris-zemin) {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Görüntüleme tercihleri — hareketin YANINDA iki sinyal daha
+   ══════════════════════════════════════════════════════════════
+
+   Sistemde hareketi kısıtlamak tek erişilebilirlik ayarı değil. iOS ve macOS
+   üç ayrı anahtar sunuyor ve üçü ayrı ayrı açılabiliyor:
+
+     Reduce Motion       → `prefers-reduced-motion`   (zaten @layer base'te)
+     Reduce Transparency → `prefers-reduced-transparency`
+     Increase Contrast   → `prefers-contrast: more`
+
+   Bugüne kadar yalnızca birincisi karşılanıyordu. Kalan ikisi tam da bu
+   uygulamanın en çok yaslandığı şeyi hedefliyor: Liquid Glass. Saydamlığı
+   kapatan kullanıcı bunu genellikle OKUYAMADIĞI için kapatıyor — cam yüzeyin
+   arkasındaki hareketli içerik metnin altında desen üretiyor.
+
+   🔴 KURALLAR SON SIRADA VE KATMANSIZ. Tailwind yardımcı sınıfları
+   `@layer utilities` içinde; katmansız (unlayered) bir kural kaskadda her
+   katmanlı kuralı yener. Yani `.glass`ın kendi bildirimlerini `!important`
+   olmadan eziyorlar.
+
+   ⚠️ Kenar `outline`, `border` DEĞİL. `.glass` 0,5px kenarlık taşıyor ve onu
+   kalınlaştırmak kutu ölçüsünü değiştirip düzeni oynatırdı; `outline` akış
+   dışıdır, hiçbir şeyi kaydırmaz. */
+
+@media (prefers-reduced-transparency: reduce) {
+  /* Cam kapanır: bulanıklık kalkar, yüzey katılaşır. Kenar ışığı (rim) da
+     gider — o ışık camın KALINLIĞINI anlatıyordu, katı bir yüzeyde anlamsız;
+     yerine yüzeyi zeminden ayıran sade bir gölge kalıyor. */
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+  }
+
+  /* Üst bant: zeminin kendisi olur. Maske DURUYOR — o bir saydamlık efekti
+     değil, bandın içerikle çarpışmadan bitmesini sağlayan geçiş. */
+  .scroll-edge-ust {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  /* Yüksek kontrast saydamlığı da kaldırır (yarı saydam zeminde kontrast oranı
+     tanımsızdır — arkasında ne varsa ona bağlıdır) ve üstüne belirgin bir kenar
+     ekler. */
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    outline: 1px solid var(--kontur-guclu);
+    outline-offset: -1px;
+  }
+
+  .scroll-edge-ust {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Ayırıcılar ve ikincil metin: alfa tabanlı token'lar yüksek kontrastta
+     yetersiz kalıyor (light'ta ayırıcı 1,4:1), tam opak karşılıklarına
+     çekiliyorlar. Token'ı ezmek her tüketiciyi tek satırda kapsıyor. */
+  :root {
+    --separator: var(--kontur-guclu);
+    --separator-v: var(--kontur-guclu);
+    --label-2: var(--label);
+    --label-3: var(--label);
+  }
 }

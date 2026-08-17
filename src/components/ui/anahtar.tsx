@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { sinif } from "@/lib/sinif";
 
 interface AnahtarProps {
@@ -20,10 +21,43 @@ interface AnahtarProps {
  *   yol    22px (64 − 38 − 2·2 kenar boşluğu)
  *
  * Basılıyken knob 58×38'e büyür ve track'i taşar (Apple: x −8 → 14, yol yine
- * 22). Bu, iOS 26'nın "sıvı" his veren davranışı; boyut değişimi 38px'lik tek
- * bir öğede kaldığı için compositor-dışı özellik animasyonu bilinçli kabul
- * edildi — sayfa düzenine dokunmuyor.
+ * 22). Bu, iOS 26'nın "sıvı" his veren davranışı.
+ *
+ * 🔴 BÜYÜME `transform`LA, `width/height/left/top` İLE DEĞİL (17 Ağu 2026).
+ *
+ * Önceki sürüm dört layout özelliğini birden animasyonluyor ve bunu "38px'lik
+ * tek bir öğede kaldığı için" bilinçli kabul ediyordu. Kabule gerek yokmuş:
+ * aynı geometri merkez orijinli bir `scale` ile **birebir** üretiliyor, üstelik
+ * compositor'da — her karede yeniden düzen hesabı yok.
+ *
+ *   yatay  58 / 38 = 1,526 → merkez x = 2 + 19 = 21
+ *                            sol kenar = 21 − 19 × 1,526 = −8  ✅ Apple'ın değeri
+ *   dikey  38 / 24 = 1,583 → merkez y = 2 + 12 = 14
+ *                            üst kenar = 14 − 12 × 1,583 = −5  ✅ eski koddaki değer
+ *
+ * Açıkken `translateX(22px)` ile birleşiyor; ölçek merkezi kaydırmadığı için
+ * basılı hâlde sol kenar 14'e gidiyor — yine Apple'ın yayımladığı sayı.
+ *
+ * ⚠️ Yarıçap da ölçekleniyor: 12px → yatayda 18,3 / dikeyde 19. Basılı knob
+ * 38 yüksekliğinde, yani doğru yarıçapı zaten 19; iki eksen arasındaki 0,7px
+ * fark gözle ayırt edilmiyor ve kapsül biçimi korunuyor.
+ *
+ * 🔴 ÖTELEME VE ÖLÇEK TEK BİR `transform`TA, DEĞİŞKENLERLE BİRLEŞİYOR.
+ * İkisi ayrı yazılamaz: inline stil ile `group-active:` sınıfı aynı özelliği
+ * hedefler ve inline olan diğerini tümüyle ezer — basılı hâl hiç görünmez.
+ * Değişken kullanınca tek bir bildirim kalıyor; açık/kapalı durumu `--knob-x`i,
+ * basılı durum `--knob-sx/sy`yi değiştiriyor.
+ *
+ * ⚠️ Sıra önemli: `translateX` ÖNCE, `scale` SONRA. Ters yazılsaydı öteleme de
+ * ölçeklenir ve yol 22px yerine 33,6px olurdu.
  */
+
+/** Açık konumdaki yol: 64 − 38 − 2×2 kenar boşluğu. */
+const YOL_PX = 22;
+
+/** Öteleme + basılı büyüme; ölçek varsayılanı 1, yani normalde etkisiz. */
+const KNOB_TRANSFORM = "translateX(var(--knob-x)) scale(var(--knob-sx, 1), var(--knob-sy, 1))";
+
 export function Anahtar({ acik, degistir, etiket, devreDisi }: AnahtarProps) {
   return (
     <button
@@ -43,14 +77,20 @@ export function Anahtar({ acik, degistir, etiket, devreDisi }: AnahtarProps) {
       <span
         aria-hidden
         className={sinif(
-          "absolute left-0.5 top-0.5 h-6 w-[38px] rounded-full bg-white",
+          "absolute left-0.5 top-0.5 h-6 w-[38px] origin-center rounded-full bg-white",
           "shadow-[0_1px_4px_rgb(0_0_0/0.2)]",
-          "transition-[transform,width,height,left,top] duration-[var(--sure-hizli)] ease-ios",
-          // Basılı: 58×38, merkezden büyür (yatayda 10, dikeyde 7 taşar)
-          "group-active:not-disabled:-left-2 group-active:not-disabled:-top-[5px]",
-          "group-active:not-disabled:h-[38px] group-active:not-disabled:w-[58px]",
+          // Tek animasyonlanan özellik: transform. Compositor dostu.
+          "transition-transform duration-[var(--sure-hizli)] ease-ios",
+          // Basılı: 58×38. Sayıların türetimi bileşen başlığında.
+          "group-active:not-disabled:[--knob-sx:1.526]",
+          "group-active:not-disabled:[--knob-sy:1.583]",
         )}
-        style={{ transform: acik ? "translateX(22px)" : "translateX(0)" }}
+        style={
+          {
+            "--knob-x": `${acik ? YOL_PX : 0}px`,
+            transform: KNOB_TRANSFORM,
+          } as CSSProperties
+        }
       />
     </button>
   );

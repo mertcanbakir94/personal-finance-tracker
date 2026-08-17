@@ -288,7 +288,15 @@ export function TabBar({ aksiyonAc }: { aksiyonAc: () => void }) {
                 aria-current={aktif ? "page" : undefined}
                 className={sinif(
                   "relative z-10 flex flex-col items-center justify-center gap-px rounded-full pb-[7px] pt-1.5 text-[10px] leading-[12px] font-[590]",
-                  "transition-colors duration-[var(--sure-hizli)]",
+                  /* 🔴 Basma geri bildirimi (17 Ağu 2026). Sekmeler bugüne
+                     kadar yalnızca RENK değiştiriyordu, o da rota değiştikten
+                     sonra — yani parmak değdiği an ile ekranda bir şey olduğu
+                     an arasında navigasyonun tamamı vardı. Ayrık aksiyon
+                     butonunun `active:scale-95`i bu işi zaten yapıyor;
+                     sekmelerin ondan farklı davranması için sebep yok.
+                     `transform` compositor'da, düzene dokunmuyor. */
+                  "transition-[color,transform] duration-[var(--sure-hizli)] ease-ios",
+                  "active:scale-95",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
                   // Genişlik ve dolgu sekme sayısına bağlı — gerekçe SEKME_OLCUSU'nde
                   SEKME_OLCUSU,

@@ -1,8 +1,14 @@
 "use client";
 
-import type { AnimationEventHandler, CSSProperties } from "react";
+import {
+  type AnimationEventHandler,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  useRef,
+} from "react";
 import { Ikon, type IkonAdi } from "@/components/ikon";
 import { sinif } from "@/lib/sinif";
+import { hareketKisitli, izdusum, lastik, YAY_SHEET, yayla } from "@/lib/yay";
 
 /**
  * Bildirim — tamamlanan bir eylemin geçici onayı.
@@ -101,6 +107,61 @@ export interface BildirimProps {
   onAnimationEnd?: AnimationEventHandler<HTMLElement>;
 }
 
+/** Yön kararı öncesi histerezis — HIG'in ~10px eşiği. */
+const ESIK = 10;
+
+/** Kart ekrandan çıktıktan sonra bırakılan pay. */
+const CIKIS_PAYI = 16;
+
+/** Kapanışa dönmek için gereken oran — kart yüksekliğinin yarısı. */
+const KAPANIS_ORANI = 0.5;
+
+/** Hız ölçüm penceresi (ms). */
+const HIZ_PENCERESI = 100;
+
+/**
+ * İzdüşümün yavaşlama katsayısı — sheet'in 0,998'i DEĞİL.
+ *
+ * 🔴 Ölçüldü (17 Ağu 2026): 0,998 hızı 499 katına çıkarıyor ve bu, bir sayfa
+ * kaydırmasının ölçeğine göre ayarlanmış bir sayı. 70px'lik bir kartta aynı
+ * katsayı 20px'lik yavaş bir itişi bile (125 px/sn → 62px izdüşüm) kapanış
+ * eşiğinin ötesine taşıyordu; kullanıcı kartı hafifçe iteklediğinde bildirim
+ * uçuyordu.
+ *
+ * 0,99 çarpanı 99'a indiriyor: aynı yavaş itiş 12px'e düşüp geri oturuyor,
+ * gerçek bir fiske (≈1900 px/sn → 185px) hâlâ rahatça kapatıyor. Katsayı
+ * jestin ölçeğine göre seçilir — sheet ekran boyunda, bu kart bir çipin
+ * biraz üstünde.
+ */
+const YAVASLAMA = 0.99;
+
+/** Giriş hareketlerinin adları — sürüklerken iptal edilecek olanlar. */
+const GIRIS_ANIMASYONLARI = new Set(["bildirim-in", "bildirim-belir"]);
+
+/** Ömür sayacı — sürükleme boyunca duraklatılır, bırakılınca sürer. */
+const OMUR_ANIMASYONU = new Set(["bildirim-omur"]);
+
+/** Öğenin EKRANDAKİ dikey ötelemesi — hedef değeri değil, o anki değeri. */
+function anlikY(el: HTMLElement): number {
+  const d = getComputedStyle(el).transform;
+  if (d === "none") return 0;
+  return new DOMMatrixReadOnly(d).m42;
+}
+
+/**
+ * Öğenin CSS animasyonlarını ada göre süz.
+ *
+ * `instanceof CSSAnimation`, `"animationName" in h` kontrolünden iyi: ikincisi
+ * TypeScript'te adı `unknown` bırakıyor, ayrıca `element.animate()` ile kurulan
+ * script animasyonlarını da yanlışlıkla kapsayabilir — burada aranan şey
+ * yalnızca stil sayfasından gelen adlandırılmış animasyonlar.
+ */
+function animasyonlar(el: HTMLElement, adlar: ReadonlySet<string>): CSSAnimation[] {
+  return el
+    .getAnimations()
+    .filter((h): h is CSSAnimation => h instanceof CSSAnimation && adlar.has(h.animationName));
+}
+
 export function Bildirim({
   ton = "basari",
   baslik,
@@ -111,6 +172,167 @@ export function Bildirim({
   onAnimationEnd,
 }: BildirimProps) {
   const t = TON[ton];
+  const kartRef = useRef<HTMLOutputElement>(null);
+  const yayIptalRef = useRef<(() => void) | null>(null);
+  const kapaniyorRef = useRef(false);
+  /* Sürükleme gerçekleştiyse bırakıştan sonra gelen `click` yutulur — yoksa
+     kullanıcı kartı geri bıraktığı hâlde kart kapanırdı. */
+  const suruklendiRef = useRef(false);
+  const surukleRef = useRef<{
+    isaretci: number;
+    baslangicY: number;
+    ofset: number;
+    karar: boolean;
+    gecmis: { y: number; t: number }[];
+  } | null>(null);
+
+  const kapatRef = useRef(kapat);
+  kapatRef.current = kapat;
+
+  /* Ekrana yaz: öteleme + yukarı çıktıkça sönen opaklık. Geri bildirim
+     hareketin sonunda değil HER KARESİNDE — kullanıcı ne kadar yaklaştığını
+     görüyor, yarıda vazgeçerse kart geri koyulaşıyor. */
+  const yaz = (kart: HTMLElement, y: number, tamYol: number) => {
+    kart.style.transform = `translate3d(0, ${y}px, 0)`;
+    const oran = tamYol > 0 ? Math.min(1, Math.abs(y) / tamYol) : 0;
+    kart.style.opacity = `${1 - oran}`;
+  };
+
+  /* Ömür sayacını duraklat/sürdür. Kart parmağın altındayken kendiliğinden
+     kaybolamaz: CSS zaten `:hover` ve `:focus-within` için duraklatıyor
+     (WCAG 2.2.1) ama dokunmatikte hover yok — jest kendi duraklatmasını
+     getirmek zorunda. */
+  const omur = (kart: HTMLElement, calissin: boolean) => {
+    for (const h of animasyonlar(kart, OMUR_ANIMASYONU)) {
+      if (calissin) h.play();
+      else h.pause();
+    }
+  };
+
+  const kapanisiBaslat = (hiz = 0) => {
+    const kart = kartRef.current;
+    if (!kart || kapaniyorRef.current) return;
+    kapaniyorRef.current = true;
+
+    if (hareketKisitli()) {
+      kapatRef.current?.();
+      return;
+    }
+    const suanY = anlikY(kart);
+    /* Hedef: kartın alt kenarı görünen alanın üstüne çıksın. Geldiği yerden
+       (yukarıdan) gidiyor — giriş ve çıkış aynı yol. */
+    const dinlenmeAlt = kart.getBoundingClientRect().bottom - suanY;
+    const hedef = -(dinlenmeAlt + CIKIS_PAYI);
+
+    yayIptalRef.current?.();
+    yayIptalRef.current = yayla(
+      suanY,
+      hedef,
+      (y) => yaz(kart, y, Math.abs(hedef)),
+      { ...YAY_SHEET, hiz },
+      () => kapatRef.current?.(),
+    );
+  };
+
+  /* ── Yukarı kaydırıp kapatma ────────────────────────────────────────
+   *
+   * Bu bileşenin "ayrı X düğmesi yok" gerekçesi (yukarıdaki yorum) zaten
+   * Apple'ın banner davranışına dayanıyordu: *"kendiliğinden gider, dokununca
+   * açılır, YUKARI KAYDIRINCA KAPANIR"*. İlk ikisi vardı, üçüncüsü yoktu —
+   * yani gerekçe uygulanmamış bir davranışa yaslanıyordu.
+   *
+   * Fizik sheet'le aynı (`lib/yay.ts`): 1:1 takip, ters yönde rubber-band,
+   * bırakışta momentum izdüşümü, yaya hız devri, her an kesilebilirlik.
+   */
+  const tutuldu = (olay: ReactPointerEvent<HTMLElement>) => {
+    const kart = kartRef.current;
+    if (!kart || kapaniyorRef.current || !kapat) return;
+
+    /* 🔴 Giriş animasyonu İPTAL, ömür sayacı DURAKLAT. İkisi aynı elemanda
+       ama işleri farklı: biri hareket, diğeri zamanlayıcı. Hepsini birden
+       iptal etmek kartı ölümsüz yapardı; hiçbirine dokunmamak ise inline
+       transform'un çalışmamasına yol açardı — animasyon inline stili ezer. */
+    const ofset = anlikY(kart);
+    for (const h of animasyonlar(kart, GIRIS_ANIMASYONLARI)) h.cancel();
+    omur(kart, false);
+    yayIptalRef.current?.();
+    yayIptalRef.current = null;
+    kart.style.transform = `translate3d(0, ${ofset}px, 0)`;
+
+    olay.currentTarget.setPointerCapture(olay.pointerId);
+    suruklendiRef.current = false;
+    surukleRef.current = {
+      isaretci: olay.pointerId,
+      baslangicY: olay.clientY,
+      ofset,
+      karar: false,
+      gecmis: [{ y: olay.clientY, t: olay.timeStamp }],
+    };
+  };
+
+  const surukleniyor = (olay: ReactPointerEvent<HTMLElement>) => {
+    const s = surukleRef.current;
+    const kart = kartRef.current;
+    if (!s || !kart || olay.pointerId !== s.isaretci) return;
+
+    const dy = olay.clientY - s.baslangicY;
+    s.gecmis.push({ y: olay.clientY, t: olay.timeStamp });
+    while (s.gecmis.length > 2 && olay.timeStamp - (s.gecmis[0]?.t ?? 0) > HIZ_PENCERESI) {
+      s.gecmis.shift();
+    }
+
+    if (!s.karar) {
+      if (Math.abs(dy) < ESIK) return;
+      s.karar = true;
+      suruklendiRef.current = true;
+    }
+
+    const ham = s.ofset + dy;
+    /* Aşağı çekiş SINIRDA: kart zaten en üstte duruyor, aşağısı yok. Sert
+       durdurmak yerine artan direnç. */
+    const y = ham <= 0 ? ham : lastik(ham, kart.offsetHeight);
+    yaz(kart, y, window.innerHeight);
+  };
+
+  const birakildi = (olay: ReactPointerEvent<HTMLElement>) => {
+    const s = surukleRef.current;
+    const kart = kartRef.current;
+    if (!s || !kart || olay.pointerId !== s.isaretci) return;
+    surukleRef.current = null;
+    if (olay.currentTarget.hasPointerCapture(olay.pointerId)) {
+      olay.currentTarget.releasePointerCapture(olay.pointerId);
+    }
+    if (!s.karar) {
+      omur(kart, true);
+      return;
+    }
+
+    const ilk = s.gecmis[0];
+    const son = s.gecmis.at(-1);
+    const sure = ilk && son ? son.t - ilk.t : 0;
+    const hiz = ilk && son && sure > 0 ? ((son.y - ilk.y) / sure) * 1000 : 0;
+
+    const suanY = anlikY(kart);
+    /* Karar bırakma noktasına değil momentumun GÖTÜRECEĞİ noktaya bakıyor:
+       kısa ama sert bir fiske de kapatır. */
+    const varis = suanY + izdusum(hiz, YAVASLAMA);
+
+    if (varis < -kart.offsetHeight * KAPANIS_ORANI) {
+      kapanisiBaslat(hiz);
+      return;
+    }
+
+    omur(kart, true);
+    if (hareketKisitli()) {
+      yaz(kart, 0, window.innerHeight);
+      return;
+    }
+    yayIptalRef.current?.();
+    yayIptalRef.current = yayla(suanY, 0, (y) => yaz(kart, y, window.innerHeight), {
+      ...YAY_SHEET,
+      hiz,
+    });
+  };
 
   return (
     /*
@@ -127,13 +349,30 @@ export function Bildirim({
      */
     // biome-ignore lint/a11y/useKeyWithClickEvents: klavye yolu belge seviyesinde Esc — kart bilerek odaklanabilir değil (canlı bölge sekme sırasına girmemeli)
     <output
+      ref={kartRef}
       role={ton === "hata" ? "alert" : "status"}
       aria-live={ton === "hata" ? "assertive" : "polite"}
-      onClick={kapat}
+      /* Sürüklemeden sonraki tıklamayı yut: kullanıcı kartı geri bıraktığı
+         hâlde kapanması, jestin iptal edilemez olduğu anlamına gelirdi. */
+      onClick={() => {
+        if (suruklendiRef.current) {
+          suruklendiRef.current = false;
+          return;
+        }
+        kapat?.();
+      }}
+      onPointerDown={tutuldu}
+      onPointerMove={surukleniyor}
+      onPointerUp={birakildi}
+      onPointerCancel={birakildi}
       style={style}
       onAnimationEnd={onAnimationEnd}
       className={sinif(
         "glass pointer-events-auto flex min-h-16 w-full select-none items-center gap-2.5 p-3.5 text-left",
+        /* `touch-none`: bu kart sayfanın üstünde yüzüyor ve dikey jest,
+           altındaki sayfanın kaydırmasıyla yarışıyor. Olmadan tarayıcı
+           hareketi kendi kaydırmasına kaptırıyor ve jest hiç başlamıyor. */
+        kapat && "touch-none",
         /* Yarıçap FIGMA'NIN DEĞERİ: 24px.
            Bir ara `rounded-ios-xl` (28) kullanıldı çünkü ölçeğimizde 24 yok
            (8/12/18/28) ve komşuya yuvarlamak ölçeği bozmuyordu. Ekranda fazla

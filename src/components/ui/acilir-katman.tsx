@@ -9,6 +9,7 @@ import {
   useRef,
 } from "react";
 import { kaydirmaKabi, kaydirmayiKilitle } from "@/lib/kaydirma-kilidi";
+import { sinif } from "@/lib/sinif";
 
 /** Tetikleyici ile katman arası dikey boşluk. */
 const BOSLUK = 8;
@@ -114,11 +115,29 @@ export function AcilirKatman({
       if (genislik >= 2 * KENAR_PAYI) panel.style.width = `${genislik}px`;
     }
 
-    const p = panel.getBoundingClientRect();
-    const sol = Math.max(KENAR_PAYI, Math.min(t.left, window.innerWidth - p.width - KENAR_PAYI));
+    /* 🔴 `offsetWidth`, `getBoundingClientRect().width` DEĞİL. İkisi normalde
+       aynı sayıyı verir ama biri TRANSFORM'DAN ETKİLENİR: giriş hareketi
+       katmanı `scale(0.94)` ile başlattığı için rect ölçümü genişliği %6 eksik
+       okur ve sağ kenara yakın bir tetikleyicide kenetleme yanlış hesaplanır.
+       `offsetWidth` düzen genişliğidir, transform onu değiştirmez. */
+    const genislik = panel.offsetWidth;
+    const sol = Math.max(KENAR_PAYI, Math.min(t.left, window.innerWidth - genislik - KENAR_PAYI));
 
     panel.style.top = `${t.bottom + BOSLUK}px`;
     panel.style.left = `${sol}px`;
+
+    /* ── Katman TETİKLEYİCİSİNDEN büyür ──────────────────────────────────
+     *
+     * WWDC'nin kuralı: bir yüzey onu açan şeye çıpalanmalı, yoksa "bu menü
+     * neyin menüsü" sorusu her açılışta yeniden soruluyor. Ölçek merkezden
+     * başlarsa katman hiçbir yerden gelmiyormuş gibi belirir; tetikleyicinin
+     * hizasından başlarsa ondan doğuyormuş gibi.
+     *
+     * Değer YÜZDE değil piksel: katman yatayda kenetlenebiliyor (`sol`), yani
+     * tetikleyicinin ekrandaki x'i ile katmanın x'i her zaman eşit değil. Fark
+     * kadar kaydırmak orijini gerçek tetikleyicinin üstünde tutuyor. Dikeyde
+     * her zaman `top` — yön sabit aşağı. */
+    panel.style.setProperty("--cipa-x", `${t.left + t.width / 2 - sol}px`);
 
     /* Yön sabit aşağı olduğu için taşma yükseklikle kapatılıyor: katman altta
        kalan yere sığdırılıyor, sığmayan kısmı İÇERİDEN kayıyor. Kullanıcının
@@ -244,7 +263,10 @@ export function AcilirKatman({
       id={id}
       popover="auto"
       style={{ position: "fixed", margin: 0, inset: "auto" }}
-      className={className}
+      /* `acilir-giris` orijini `--cipa-x`ten okuyor (globals.css); değişkeni
+         `yerlestir()` yazıyor, yani sınıfın tek başına anlamı yok — ikisi
+         birlikte çalışıyor. */
+      className={sinif("acilir-giris", className)}
     >
       {acik && children}
     </div>

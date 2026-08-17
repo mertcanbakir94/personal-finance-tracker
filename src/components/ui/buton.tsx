@@ -98,9 +98,33 @@ export function Buton({
       className={sinif(
         "inline-flex shrink-0 select-none items-center justify-center gap-2 font-[590]",
         // transform + background: ikisi de compositor dostu; layout'a dokunmaz
-        "transition-[background-color,transform,box-shadow] duration-[var(--sure-hizli)] ease-ios",
-        "hover:-translate-y-px hover:shadow-[0_2px_8px_rgb(0_0_0/0.16)]",
-        "active:translate-y-0 active:scale-[0.97] active:shadow-none active:opacity-80",
+        "transition-[background-color,transform] duration-[var(--sure-hizli)] ease-ios",
+        /*
+         * 🔴 BUTON HOVER'DA HAVALANMIYOR (17 Ağu 2026).
+         *
+         * Eski hâli `hover:-translate-y-px hover:shadow-[0_2px_8px_rgb(0_0_0/0.16)]`
+         * idi: imleç üstüne gelince buton bir piksel yükselip altına gölge
+         * bırakıyordu. Bu **Material Design'ın "elevation" idiyomu**, Apple'ın
+         * değil — ne iOS'ta ne macOS'ta sıradan bir kontrol imleçle sayfadan
+         * kalkar. Apple'da yüzeyin yükselmesi bir HİYERARŞİ ifadesidir (sheet,
+         * popover, menü içerikten kopar); onu her düğmeye dağıtmak o dili
+         * anlamsızlaştırıyor. Kartın içindeki "Bakiye güncelle" düğmesi kartın
+         * üstüne çıkmamalı — kartın parçası.
+         *
+         * Yerine `scale`: Apple'ın modern platformlarında imleç bir kontrolün
+         * üstündeyken kontrol yüzeyden ayrılmaz, olduğu yerde hafifçe büyür.
+         *
+         * ⚠️ Bu aynı zamanda dark mode'daki hover geri bildirimini KORUYOR.
+         * Dolgu renkleri dark'ta değişmiyor (her açılma adayı beyaz metni AA
+         * altına düşürüyor — tokens.css) ve oradaki tek geri bildirim
+         * hareketti; öteleme yerine bir şey konmasaydı dark mode'da hover
+         * tümüyle sessizleşirdi.
+         *
+         * 1,02 bilinçli olarak küçük: 44px'lik bir düğmede bir pikselin altı
+         * — komşusuna değmiyor, metni bulanıklaştırmıyor.
+         */
+        "hover:scale-[1.02]",
+        "active:scale-[0.97] active:opacity-80",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
         "disabled:pointer-events-none disabled:opacity-40",
         GORUNUM[gorunum],

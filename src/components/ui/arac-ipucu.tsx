@@ -138,6 +138,14 @@ export function AracIpucu({ metin, ton = "bilgi", className }: AracIpucuProps) {
         className={sinif(
           // Popover varsayılanı `margin:auto` + `inset:0`; ikisi de sıfırlanmalı,
           // yoksa hesapladığımız left/top hiç uygulanmaz.
+          /* ⚠️ `glass-medium` (Frost 16) KASITLI — "küçük yüzey ince cam"
+             kuralının bilinçli istisnası. HIG materyal ağırlığını yalnızca
+             yüzeyin boyuna değil, ALTINDA ne olduğuna da bağlıyor: kalabalık
+             ya da metinli bir zeminin üstünde ayrım için daha kalın malzeme
+             gerekiyor. Bu balon grafiklerin, tabloların ve sayı sütunlarının
+             üstüne düşüyor ve taşıdığı metin 11px.
+             Sheet de Frost 16 kullanıyor ama gerekçesi başka: orada belirleyici
+             olan yüzeyin kendi büyüklüğü. */
           "glass-medium pointer-events-none fixed m-0 max-w-[min(280px,calc(100vw-24px))]",
           "inset-auto rounded-[6px] border-0 px-1.5 pt-[3px] pb-[2px]",
           "text-[11px] leading-[13px] font-[510] text-[var(--label)]",

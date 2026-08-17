@@ -32,10 +32,24 @@ export function IlerlemeCubugu({ oran, hedefOran, etiket, className }: IlerlemeC
       aria-valuetext={`%${yuzdeGercek}`}
       className={sinif("relative h-1 overflow-hidden rounded-full bg-[var(--fill-3)]", className)}
     >
+      {/*
+        🔴 `scaleX`, `width` DEĞİL (17 Ağu 2026). Genişlik animasyonu her karede
+        yeniden düzen hesabı (layout) tetikliyor; `transform` compositor'da
+        kalıyor. Kural projenin her yerinde aynı: yalnızca `transform` ve
+        `opacity` animasyonlanır.
+
+        ⚠️ Ölçek sağdaki yuvarlak ucu da eziyor — ama çubuk 4px yüksek, yani
+        yarıçap 2px; %10'a inen bir dolguda bile sapma yarım pikselin altında.
+        Kap `overflow-hidden rounded-full` olduğu için sol uç zaten kabın kendi
+        köşesinden kesiliyor.
+
+        `origin-left`: ölçek soldan büyüyor. Varsayılan merkez olsaydı dolgu
+        iki yana birden açılırdı.
+      */}
       <div
-        className="h-full rounded-full transition-[width]"
+        className="h-full w-full origin-left rounded-full transition-transform duration-[var(--sure-normal)] ease-ios"
         style={{
-          width: `${Math.min(oran, 1) * 100}%`,
+          transform: `scaleX(${Math.min(oran, 1)})`,
           background: asim ? "var(--red)" : uyari ? "var(--orange)" : "var(--blue)",
         }}
       />

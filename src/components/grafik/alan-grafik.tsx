@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { eksenSayisi, kompakt } from "@/lib/bicimle";
+import { eksenAlani, TICK_SAYISI } from "@/lib/eksen";
 import { Ipucu } from "./ipucu";
 import { GRAFIK_YUKSEKLIK, Y_EKSEN_GENISLIK } from "./seri";
 
@@ -80,8 +81,6 @@ const EN_COK_ETIKET = 12;
  * `11.386,86`yı `11.38…` yapardı; genişleme yalnızca gerçekten gerektiğinde
  * oluyor, normal aralıklarda hizalama bozulmuyor.
  */
-/** Normal aralıkta ızgara çizgisi sayısı — Recharts varsayılanı. */
-const TICK_SAYISI = 5;
 /**
  * Dar aralıkta ızgara çizgisi sayısı.
  *
@@ -92,33 +91,64 @@ const TICK_SAYISI = 5;
  */
 const DAR_TICK_SAYISI = 3;
 
+/**
+ * Ekseni kur: alan, tick'ler, biçim ve genişlik.
+ *
+ * 🔴 TICK'LER YUVARLAK DEĞERLERE OTURUYOR (17 Ağu 2026). Önceki kurgu alanı
+ * ham veriden veriyordu (`domain={[enAz − pay, enCok + pay]}`) ve bölmeyi
+ * Recharts'a bırakıyordu; ekranda çıkan şey `40,9 B · 90,9 B · 140,9 B ·
+ * 190,9 B · 230,6 B` idi. Hiçbiri yuvarlak değil, üstelik ritim de bozuk
+ * (50 · 50 · 50 · **39,7**) çünkü Recharts son tick'i alan sınırına kırpıyor.
+ *
+ * Artık alanı `lib/eksen.ts` yuvarlak adımın katlarına genişletiyor, tick'leri
+ * de biz veriyoruz. Y'nin 0'dan başlamama kuralı korunuyor — yuvarlanan şey
+ * alanın kendisi değil ADIM.
+ *
+ * 🔴 BİÇİM KARARI DA ARTIK ADIMDAN. Eskiden ham aralıktan türüyordu; adım
+ * yuvarlandığı için ikisi ayrışabiliyordu. Tek doğru soru şu: iki komşu tick'i
+ * ayırmak için kaç hane gerekiyor — cevabı adımın kendisi veriyor.
+ */
 function eksenOlcegi(
   enAzTl: number,
   enCokTl: number,
-): { bicimle: (v: number) => string; genislik: number; tickSayisi: number } {
-  const aralik = enCokTl - enAzTl;
+): {
+  bicimle: (v: number) => string;
+  genislik: number;
+  alt: number;
+  ust: number;
+  tickler: number[];
+} {
   const buyukluk = Math.max(Math.abs(enAzTl), Math.abs(enCokTl));
   /* Kompakt biçim hangi birimde yazacaksa adım da o birimde ölçülmeli:
      "2,85 Mn"de bir ondalık 100 bin ₺, "11,3 B"de 100 ₺ demek. */
   const birim = buyukluk >= 1e9 ? 1e9 : buyukluk >= 1e6 ? 1e6 : buyukluk >= 1e3 ? 1e3 : 1;
-  const adim = aralik / birim / (TICK_SAYISI - 1);
 
-  /* Kompakt biçimin ayrıştırabildiği en küçük adım: iki ondalık = birimin
-     yüzde biri. Bunun altında düz sayıya geçiliyor. */
-  const kompaktYeter = adim >= 0.01;
-  const tickSayisi = kompaktYeter ? TICK_SAYISI : DAR_TICK_SAYISI;
+  /* Önce beş tick'le dene. Adım kompakt biçimin ayrıştıramayacağı kadar küçük
+     kalıyorsa (birimin yüzde birinden az) hem düz sayıya hem üç tick'e
+     düşülüyor — ikisi aynı kararın parçası. */
+  const genisAlan = eksenAlani(enAzTl, enCokTl, PAY_ORANI, TICK_SAYISI);
+  const kompaktYeter = genisAlan.adim / birim >= 0.01;
+  const alan = kompaktYeter ? genisAlan : eksenAlani(enAzTl, enCokTl, PAY_ORANI, DAR_TICK_SAYISI);
 
   /* Düz sayıda ondalık, tick adımından: adım 1 ₺'nin üstündeyse kuruş hanesi
      bilgi taşımıyor, altındaysa iki tick'i ayıran tek şey o. */
-  const duzBasamak = aralik / (DAR_TICK_SAYISI - 1) >= 1 ? 0 : 2;
+  const duzBasamak = alan.adim >= 1 ? 0 : 2;
 
   const bicimle = kompaktYeter
-    ? (v: number) => kompakt(v / 100, adim >= 0.1 ? 1 : 2)
+    ? (v: number) => kompakt(v / 100, alan.adim / birim >= 0.1 ? 1 : 2)
     : (v: number) => eksenSayisi(v / 100, duzBasamak);
 
-  /* `bicimle` kuruş bekliyor; ölçüm için TL değerleri geri kuruşa çevriliyor. */
-  const enUzun = Math.max(bicimle(enAzTl * 100).length, bicimle(enCokTl * 100).length);
-  return { bicimle, genislik: Math.max(Y_EKSEN_GENISLIK, enUzun * KARAKTER_PX + 10), tickSayisi };
+  /* Genişlik BÜTÜN tick'lerden ölçülüyor, yalnızca uçlardan değil: yuvarlanmış
+     alanda en uzun etiket ortada olabiliyor. `bicimle` kuruş bekliyor, TL
+     değerleri ölçüm için geri kuruşa çevriliyor. */
+  const enUzun = Math.max(...alan.tickler.map((t) => bicimle(t * 100).length));
+  return {
+    bicimle,
+    genislik: Math.max(Y_EKSEN_GENISLIK, enUzun * KARAKTER_PX + 10),
+    alt: alan.alt,
+    ust: alan.ust,
+    tickler: alan.tickler,
+  };
 }
 
 interface AlanGrafikProps {
@@ -179,14 +209,15 @@ export function AlanGrafik({
   const degerler = veri.map((n) => n.deger);
   const enAz = Math.min(...degerler);
   const enCok = Math.max(...degerler);
-  const pay = (enCok - enAz || Math.abs(enCok) || 1) * PAY_ORANI;
 
   /* Y ekseni önce hesaplanıyor: genişliği X ekseninin sığan etiket sayısını da
      belirliyor (çizim alanı = kap − Y ekseni − sağ pay). */
   const {
     bicimle: eksenBicimi,
     genislik: yEkseni,
-    tickSayisi,
+    alt: eksenAlt,
+    ust: eksenUst,
+    tickler,
   } = eksenOlcegi(enAz / 100, enCok / 100);
 
   /*
@@ -257,8 +288,15 @@ export function AlanGrafik({
               </linearGradient>
             </defs>
 
-            {/* Yalnızca yatay ızgara — dikey çizgiler veriyle yarışıyor */}
-            <CartesianGrid vertical={false} stroke="var(--grafik-izgara)" />
+            {/* Yalnızca yatay ızgara — dikey çizgiler veriyle yarışıyor.
+
+                🔴 `syncWithTicks` ŞART. Recharts varsayılanda ızgarayı tick'lerden
+                BAĞIMSIZ üretiyor ve alanın iki ucuna birer çizgi daha ekliyor:
+                ölçüldü, dört etiketin yanında altı çizgi vardı ve uçlardaki
+                aralıklar 14px ile 47px'e düşüyordu (diğerleri 77px). Etiketsiz,
+                ritmi bozan iki çizgi — ızgaranın işi veriyi okutmak, kendini
+                göstermek değil. Bu bayrak ızgarayı tick listesine kilitliyor. */}
+            <CartesianGrid vertical={false} stroke="var(--grafik-izgara)" syncWithTicks />
             <XAxis
               dataKey="etiket"
               tickLine={false}
@@ -267,13 +305,26 @@ export function AlanGrafik({
               interval={atlama}
               dy={6}
             />
+            {/*
+              🔴 `ticks` AÇIKÇA VERİLİYOR, `tickCount` DEĞİL. `tickCount` bir
+              DİLEK: Recharts alanı kendi bölüyor ve son tick'i sınıra kırpıyor,
+              o yüzden hem yuvarlak olmayan hem eşit aralıklı olmayan bir eksen
+              çıkıyordu (`40,9 · 90,9 · 140,9 · 190,9 · 230,6 B`).
+
+              Alan veriye SIKI kalıyor (Y 0'dan başlamaz — AGENTS), tick'ler
+              onun İÇİNDEKİ yuvarlak değerlere düşüyor. Bu yüzden en üstteki
+              tick alanın tam tepesinde değil; olması da gerekmiyor — Apple'ın
+              Stocks grafiğinde de ızgara uçlara değil yuvarlak değerlere oturur.
+
+              Değerler kuruş — alan TL hesaplanıp burada geri çevriliyor.
+            */}
             <YAxis
               width={yEkseni}
-              domain={[enAz - pay, enCok + pay]}
+              domain={[eksenAlt * 100, eksenUst * 100]}
+              ticks={tickler.map((t) => t * 100)}
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--grafik-eksen)", fontSize: 12 }}
-              tickCount={tickSayisi}
               tickFormatter={eksenBicimi}
             />
             <Tooltip
