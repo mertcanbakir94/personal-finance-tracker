@@ -58,6 +58,24 @@ export interface OzetWidget {
    * bozardı) — ayar ekranı durumu rozetle önceden söylüyor.
    */
   tamGenislik?: true;
+  /**
+   * Widget henüz gösterilmiyor — özet ekranında da, sıralama ayarında da yok.
+   *
+   * 🔴 SATIR SİLİNMİYOR, BAYRAKLANIYOR. Kaydı silmek `OzetWidgetId`'den
+   * kimliği düşürür, `ozet-icerik.tsx`teki eşlemeyi ve boş durum metnini de
+   * götürürdü; geri açmak o zaman "hatırlamak" işi olurdu. Bayrakla geri
+   * açmak tek satır: `gizli` kaldırılır.
+   *
+   * Desen navigasyondan geliyor (`config/navigasyon.ts`): gelmemiş sekme
+   * **gizlenir**, pasifleştirilmez — HIG "Don't disable a tab". Aynı mantık
+   * widget'ta da geçerli: gösterilmeyecek bir kartı sıralama listesinde
+   * bırakmak kullanıcıya taşıyabileceği ama hiç göremeyeceği bir satır verirdi.
+   *
+   * ⚠️ Kimliği çerezinde duran kullanıcı için ayrıca iş yapmaya gerek yok:
+   * `siraCoz()` geçerli kimlik kümesini bu bayraktan sonra kuruyor, yani eski
+   * çerezdeki kimlik bilinmeyen kimlik gibi elenip düşüyor.
+   */
+  gizli?: true;
 }
 
 /**
@@ -118,6 +136,15 @@ export const OZET_WIDGETLARI: readonly OzetWidget[] = [
     tile: "var(--green-metin)",
     bosBaslik: "Reel getiri için geçmiş gerekiyor",
     bosAciklama: "Getirini TÜFE ile düzeltmek için en az iki aylık kayıt biriktirmen gerekiyor.",
+    /* ⛔ ŞİMDİLİK GİZLİ (17 Ağu 2026, kullanıcı kararı: *"Bu grafiği gizle
+       şimdilik."*). Kart gerçek veriyle hiç dolmuyor — reel getiri en az iki
+       aylık TÜFE geçmişi istiyor, o birikene kadar özet ekranının ortasında
+       kalıcı bir boş kart duruyordu. Boş durum "neden boş"u doğru anlatıyor
+       ama kullanıcının yapabileceği bir şey yok; beklemekten başka eylemi
+       olmayan bir kart yer kaplamamalı.
+       Geri açmak: bu satırı sil. Kart, metinleri ve `ozet-icerik.tsx`teki
+       eşlemesi olduğu gibi duruyor. */
+    gizli: true,
   },
   {
     id: "hesaplar",
@@ -151,7 +178,17 @@ export const OZET_WIDGETLARI: readonly OzetWidget[] = [
   },
 ];
 
-export const VARSAYILAN_SIRA: readonly OzetWidgetId[] = OZET_WIDGETLARI.map((w) => w.id);
+/**
+ * Gösterilen widget'lar — `gizli` işaretliler dışarıda.
+ *
+ * 🔴 Süzme TEK YERDE. `VARSAYILAN_SIRA` ve `siraCoz()`in geçerli kimlik kümesi
+ * ikisi de buradan türüyor; ayrı ayrı süzülselerdi biri gizlemeyi unutunca
+ * widget ekranda görünmez ama sıralama listesinde durur ve kullanıcı
+ * taşıyamadığı bir satırla uğraşırdı.
+ */
+export const GORUNEN_WIDGETLAR: readonly OzetWidget[] = OZET_WIDGETLARI.filter((w) => !w.gizli);
+
+export const VARSAYILAN_SIRA: readonly OzetWidgetId[] = GORUNEN_WIDGETLAR.map((w) => w.id);
 
 /** Çerez adı — sunucu hem `/` hem `/ayarlar/ozet` için buradan okuyor. */
 export const SIRA_COOKIE = "ozet-sirasi";
@@ -166,8 +203,10 @@ const GECERLI = new Set<string>(VARSAYILAN_SIRA);
  *
  * Üç savunma birden gerekiyor, üçü de gerçek senaryoya karşılık geliyor:
  *
- * 1. **Bilinmeyen id atılır** — çerez elle düzenlenebilir; ayrıca ileride bir
- *    widget kaldırılırsa kimliği eski çerezlerde kalır.
+ * 1. **Bilinmeyen id atılır** — çerez elle düzenlenebilir; ayrıca bir widget
+ *    kaldırılır ya da `gizli` işaretlenirse kimliği eski çerezlerde kalır.
+ *    Küme `VARSAYILAN_SIRA`dan türediği için gizleme burada bedava çalışıyor:
+ *    gizlenen kimlik bilinmeyen kimlikle aynı dala düşüp eleniyor.
  * 2. **Tekrar elenir** — aynı id iki kez gelirse iki kardeş aynı React `key`ini
  *    taşır ve ağaç sessizce bozulur.
  * 3. **Eksikler varsayılan sırayla SONA eklenir** — en önemlisi bu. Yeni bir
