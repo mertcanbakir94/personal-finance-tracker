@@ -224,22 +224,21 @@ export function PiyasaKart({
       baslikYeri="kartta"
       dipnot={dipnot}
       aksiyon={<YenileButonu yukleniyor={yukleniyor} bas={yenile} />}
-      // Listeler hug eder, grafik kartları uzar (ozet-icerik.tsx'teki karar)
       /*
        * `@container` ŞART: satırdaki zaman damgası kısaltması `@sm:` ile kartın
        * kendi genişliğine bakıyor. Bu sınıf olmadan kap hiç kurulmuyor, `@sm:`
        * hiçbir zaman eşleşmiyor ve 418px'lik kartta bile kısa biçim çıkıyordu
        * (ölçüldü: `container-type: normal`).
        *
-       * 🔴 `self-start` YALNIZCA `md`den itibaren. Mobilde kap `flex-col`,
-       * yani çapraz eksen YATAY: `self-start` genişliği içeriğe bağlıyor.
+       * 🔴 `self-start` KALDIRILDI — kart ızgarada yanındaki kadar uzuyor,
+       * fazlalığı `ListeGrup` kendi içinde yutuyor (`ozet-icerik.tsx`teki
+       * karar). Geri konulacaksa `md:` öneki ŞART: mobilde kap `flex-col`,
+       * çapraz eksen YATAY, orada `self-start` genişliği içeriğe bağlıyor;
        * `container-type: inline-size` ise içeriği tam da o hesaptan çıkarıyor —
-       * ikisi birlikte kartı SIFIR genişliğe çökertti ve mobilde Piyasa
-       * kartının yeri bomboş kaldı (ölçüldü: kart 0px, satırlar 60–186px
-       * taşıyor). `self-start` zaten masaüstü ızgarası için vardı: orada
-       * listeler hug ediyor, grafik kartları uzuyor.
+       * ikisi birlikte kartı SIFIR genişliğe çökertmişti (ölçüldü: kart 0px,
+       * satırlar 60–186px taşıyor).
        */
-      className={sinif("@container md:self-start", className)}
+      className={sinif("@container", className)}
     >
       {sonuc.kalemler.map((kalem) => (
         <Satir key={kalem.anahtar} kalem={kalem} />

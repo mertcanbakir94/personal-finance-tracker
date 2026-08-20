@@ -398,28 +398,26 @@ export function OzetIcerik({
       ),
 
     /*
-     * Liste kartları `self-start`: 5 satırlık Pozisyonlar'ı 8 satırlık
-     * Hesaplar'a kadar uzatmak altında kocaman bir ölü alan bırakırdı, listeyi
-     * dikeyde ortalamak da yanlış olurdu. Grafik kartları uzuyor (fazlalığı
-     * gövdelerinde ortalıyorlar), listeler hug ediyor.
+     * 🔴 HİÇBİR KART `self-start` DEĞİL — satırdaki iki kart aynı yerde bitiyor.
+     * Liste kartları eskiden hug ediyordu: 3 satırlık Hesaplar yanındaki boş
+     * Pozisyonlar kartından kısa kalınca satırın altında ızgara boşluğu
+     * görünüyordu (canlıda ölçüldü). Izgaranın varsayılanı `stretch`; fazlalık
+     * artık kartın İÇİNDE değerlendiriliyor: `ListeGrup` gövdeyi `flex-1` yapıp
+     * dipnotu dibe yapıştırıyor, `GrafikKart` fazlalığı gövdenin üstüne ve
+     * altına eşit dağıtıyor. İkisi de altında ölü alan bırakmıyor.
      *
-     * 🔴 AMA YALNIZCA `md`DEN İTİBAREN. Mobilde kap `md:grid` değil düz
-     * `flex-col`, yani çapraz eksen **yatay**: orada `self-start` dikey germeyi
-     * değil GENİŞLİĞİ kapatıyor ve kart min-content'ine shrink-wrap ediyor.
-     * Satırın min-content'i `truncate` (`white-space: nowrap`) yüzünden metnin
-     * tam genişliği — ölçüldü: kart 369px, kabı 272px, sayfa 320px'te 74px,
-     * 375px'te 18px yatay taşıyordu. Taşma sheet'lere de sıçrıyordu: `fixed`
-     * öğenin kapsayıcı bloğu genişleyince "Ekle" sheet'i 320px'lik ekranda
-     * 323px oluyordu (düzeltmeden sonra 296px).
-     *
-     * Aynı hata `components/piyasa/piyasa-kart.tsx`te de vardı ve orada
-     * `md:self-start` ile çözülmüştü; buradaki dört kart atlanmış.
+     * ⚠️ `self-start` geri konulacaksa `md:` önekiyle konulmak zorunda: mobilde
+     * kap `md:grid` değil düz `flex-col`, çapraz eksen **yatay** — orada
+     * `self-start` dikey germeyi değil GENİŞLİĞİ kapatıyor ve kart
+     * min-content'ine shrink-wrap ediyor. `truncate` (`white-space: nowrap`)
+     * yüzünden min-content metnin tam genişliği: 320px'lik sayfada 74px yatay
+     * taşma ölçülmüştü ve taşma `fixed` sheet'lere de sıçrıyordu.
      */
     hesaplar:
       gorunenHesaplar.length === 0 ? (
         <BosKart
           id="hesaplar"
-          className="md:self-start md:col-span-12 xl:col-span-6"
+          className="md:col-span-12 xl:col-span-6"
           eylem={
             <Buton gorunum="renkli" onClick={() => ac("hesap")}>
               <Ikon ad="plus" />
@@ -433,7 +431,7 @@ export function OzetIcerik({
           // Pano kartı: başlık içeride kalıyor, yanındaki `GrafikKart` ile aynı hizada
           baslikYeri="kartta"
           dipnot="Rakam gerçekle uyuşmuyorsa mutabakat yap — hesabın satırına dokun."
-          className="md:self-start md:col-span-12 xl:col-span-6"
+          className="md:col-span-12 xl:col-span-6"
         >
           {gorunenHesaplar.map((h) => {
             const hd = delta(h.fark);
@@ -483,7 +481,7 @@ export function OzetIcerik({
       gorunenPozisyonlar.length === 0 ? (
         <BosKart
           id="pozisyonlar"
-          className="md:self-start md:col-span-12 xl:col-span-6"
+          className="md:col-span-12 xl:col-span-6"
           eylem={
             <Buton gorunum="renkli" onClick={() => ac("yatirim")}>
               <Ikon ad="plus" />
@@ -496,7 +494,7 @@ export function OzetIcerik({
           baslik="Pozisyonlar"
           baslikYeri="kartta"
           dipnot="Fiyatı çekilemeyen satır boş bırakılır — 1:1 veya sıfır varsayılmaz."
-          className="md:self-start md:col-span-12 xl:col-span-6"
+          className="md:col-span-12 xl:col-span-6"
         >
           {gorunenPozisyonlar.map((p) => {
             const pd = p.kz === null ? null : delta(p.kz);

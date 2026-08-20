@@ -62,10 +62,23 @@ export function ListeGrup({
 
   if (baslikYeri === "kartta") {
     return (
-      <section className={sinif(KART, className)}>
-        {baslikBloku && <div className="px-5 pb-3 pt-5">{baslikBloku}</div>}
-        {children}
-        {dipnot && <p className="px-5 pb-5 pt-3 text-footnote text-[var(--label-2)]">{dipnot}</p>}
+      /*
+       * 🔴 KART GERİLİYOR, İÇİ HUG EDİYOR. Izgara kartı satırın en uzun kartına
+       * kadar uzattığında fazla yükseklik `flex-1` gövdeye gidiyor: satırlar
+       * üstte kalıyor, dipnot kartın dibine yapışıyor, ALTINDA ölü boşluk
+       * kalmıyor. `GrafikKart`ta da aynı kural var — yan yana duran iki kart bu
+       * sayede aynı yerde bitiyor.
+       *
+       * Önceki çözüm kartın kendisini `self-start` ile hug ettiriyordu; o zaman
+       * kısa liste yanındaki uzun karta göre eksik kalıyor ve satır altında
+       * ızgara boşluğu görünüyordu (Özet'te Hesaplar ↔ Pozisyonlar).
+       */
+      <section className={sinif(KART, "flex flex-col", className)}>
+        {baslikBloku && <div className="shrink-0 px-5 pb-3 pt-5">{baslikBloku}</div>}
+        <div className="flex-1">{children}</div>
+        {dipnot && (
+          <p className="shrink-0 px-5 pb-5 pt-3 text-footnote text-[var(--label-2)]">{dipnot}</p>
+        )}
       </section>
     );
   }
