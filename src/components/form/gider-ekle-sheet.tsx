@@ -238,11 +238,17 @@ export function GiderEkleSheet({
     }
 
     kapat();
-    bildir({
-      ton: "basari",
-      baslik: "Gider kaydedildi",
-      aciklama: `${kategori?.ad ?? "Gider"} · ${tl(kurus)}`,
-    });
+    /* `uyari` doluysa ton değişiyor — gerekçe `gelir-ekle-sheet.tsx`teki
+       ikizinde: kayıt başarılı ama geçmiş tarih yüzünden bakiye değişmedi. */
+    bildir(
+      sonuc.uyari !== undefined
+        ? { ton: "uyari", baslik: "Gider kaydedildi", aciklama: sonuc.uyari }
+        : {
+            ton: "basari",
+            baslik: "Gider kaydedildi",
+            aciklama: `${kategori?.ad ?? "Gider"} · ${tl(kurus)}`,
+          },
+    );
   };
 
   return (

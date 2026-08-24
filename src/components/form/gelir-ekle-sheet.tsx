@@ -180,12 +180,20 @@ export function GelirEkleSheet({
     kapat();
     /* 🔴 ONAY BİLDİRİMİ ŞART. Bu akışın sonucu başka bir ekranda bir sayının
        değişmesi; sheet sessizce kapanınca kullanıcı kaydolup kaydolmadığını
-       anlamıyor — bu özelliğin ilk hâlindeki şikâyet tam olarak buydu. */
-    bildir({
-      ton: "basari",
-      baslik: "Gelir kaydedildi",
-      aciklama: `${kategori?.ad ?? "Gelir"} · ${tl(kurus)}`,
-    });
+       anlamıyor — bu özelliğin ilk hâlindeki şikâyet tam olarak buydu.
+
+       `uyari` doluysa ton değişiyor: kayıt başarılı ama bakiye değişmedi
+       (geçmiş tarih + daha yeni bakiye kaydı). Başarı yeşiliyle gösterilseydi
+       kullanıcı bakiyenin neden aynı kaldığını arıza sanırdı. */
+    bildir(
+      sonuc.uyari !== undefined
+        ? { ton: "uyari", baslik: "Gelir kaydedildi", aciklama: sonuc.uyari }
+        : {
+            ton: "basari",
+            baslik: "Gelir kaydedildi",
+            aciklama: `${kategori?.ad ?? "Gelir"} · ${tl(kurus)}`,
+          },
+    );
   };
 
   return (

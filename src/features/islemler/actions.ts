@@ -251,5 +251,28 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
   /* TÜM ağaç tazeleniyor: yeni işlem Özet'in net servetini, Cüzdan'ı ve hesap
      detayını aynı anda değiştiriyor (`features/hesaplar/actions.ts › tazele`). */
   revalidatePath("/", "layout");
+
+  /*
+   * Geçmiş tarihli işlem + daha yeni snapshot: hareket kaydedildi ama görünen
+   * bakiye (her zaman EN SON snapshot) değişmedi. Yukarıdaki kural gereği
+   * sonraki kayıtlar ellenmiyor; sessiz kalınsaydı kullanıcı bunu arıza
+   * sanırdı (QA'de ölçüldü: "Gelir kaydedildi" dedi, net servet kıpırdamadı).
+   * Kayıt başarılı — bu bir `hata` değil, tonu "uyarı" olan bir bilgi.
+   */
+  const { data: sonrakiSnapshot } = await supabase
+    .from("bakiye_snapshotlari")
+    .select("tarih")
+    .eq("hesap_id", girdi.hesapId)
+    .gt("tarih", girdi.tarih)
+    .limit(1)
+    .maybeSingle();
+
+  if (sonrakiSnapshot) {
+    return {
+      uyari:
+        "Geçmiş tarihli kayıt: o tarihten sonra daha yeni bir bakiye kaydı olduğu için bugünkü bakiye değişmedi. Gerekirse hesabın bakiyesini güncelle.",
+    };
+  }
+
   return {};
 }

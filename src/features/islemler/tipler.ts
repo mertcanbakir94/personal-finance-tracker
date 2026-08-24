@@ -52,6 +52,15 @@ export interface IslemGirdisi {
  */
 export interface IslemSonucu {
   hata?: string;
+  /**
+   * Kayıt BAŞARILI ama kullanıcının bilmesi gereken bir durum var — ör. geçmiş
+   * tarihli işlem, daha yeni bir bakiye kaydı olduğu için bugünkü bakiyeyi
+   * değiştirmedi. `hata` ile birlikte dönmez; sheet bunu başarı bildirimini
+   * "uyari" tonuyla göstererek iletir. Sessiz bırakılsaydı kullanıcı "kaydettim
+   * ama bakiye değişmedi"yi arıza sanırdı (ölçüldü: QA testinde net servet
+   * kıpırdamadı ve bunun bir açıklaması ekranda yoktu).
+   */
+  uyari?: string;
 }
 
 /** `islemler.not_metni` üst sınırı — serbest metin, sınırsız değil. */
