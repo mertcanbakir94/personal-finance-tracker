@@ -1,20 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Adim, Sihirbaz } from "@/components/form/adim";
 import { CipGrup, SecimListesi, type SecimSecenegi } from "@/components/form/secim";
 import { Tekrar } from "@/components/form/tekrar";
-import { useGercekHesaplar, useOrnekVeri } from "@/components/layout/kabuk";
+import { useBildirim } from "@/components/layout/bildirimler";
+import { useGercekHesaplar } from "@/components/layout/kabuk";
 import { Alan } from "@/components/ui/alan";
 import { Buton } from "@/components/ui/buton";
 import { ParaGirdi } from "@/components/ui/para-girdi";
 import { Sheet } from "@/components/ui/sheet";
 import { TarihGirdi } from "@/components/ui/tarih-girdi";
-import { bankaAdi } from "@/config/bankalar";
 import { HESAP_TIPI_IKONU } from "@/config/taksonomi";
 import { kayittanHesap } from "@/features/hesaplar/tipler";
+import { islemKaydet } from "@/features/islemler/actions";
+import { EN_UZUN_NOT } from "@/features/islemler/tipler";
 import { bugunIso, tl } from "@/lib/bicimle";
-import { cuzdanlar, type Hesap, kategoriler, krediKartlari } from "@/lib/ornek-veri";
+import { type Hesap, kategoriler } from "@/lib/ornek-veri";
+import { paraKurusa } from "@/lib/para-girisi";
 
 /**
  * Gider ekle — üç adım: **harcama türü → nasıl ödedin → detaylar**.
@@ -60,7 +63,7 @@ const GIDER_TURLERI: readonly SecimSecenegi<string>[] = kategoriler
  * kullanıcıya yöneticinin cüzdanları ve kredi kartları seçenek olarak
  * sunuluyordu. Fonksiyona dönüştüler; bileşen kendi listesini kuruyor.
  */
-const cuzdanSecenekleriUret = (liste: typeof cuzdanlar): readonly SecimSecenegi<string>[] =>
+const cuzdanSecenekleriUret = (liste: readonly Hesap[]): readonly SecimSecenegi<string>[] =>
   liste.map((c) => ({
     deger: c.id,
     etiket: c.ad,
@@ -69,14 +72,12 @@ const cuzdanSecenekleriUret = (liste: typeof cuzdanlar): readonly SecimSecenegi<
     sagMetin: tl(c.bakiye),
   }));
 
-const kartSecenekleriUret = (liste: typeof krediKartlari): readonly SecimSecenegi<string>[] =>
-  liste.map((k) => ({
-    deger: k.id,
-    etiket: k.ad,
-    aciklama: `${bankaAdi(k.banka)} · ekstre ayın ${k.kesimGunu}'i`,
-    ikon: "credit-card",
-    sagMetin: tl(k.guncelBorc),
-  }));
+/*
+ * ⛔ `kartSecenekleriUret` KALDIRILDI (20 Ağu 2026). Tek işi örnek kredi
+ * kartlarını (`krediKartlari`) seçenek listesine çevirmekti; gider artık
+ * gerçekten kaydedildiği için sahte kartlar seçilebilir olamaz — kimlikleri
+ * veritabanında yok. Geriye yalnızca `gercekKartSecenekleri` kalıyor.
+ */
 
 /**
  * Gerçek kartların seçenekleri.
@@ -120,25 +121,25 @@ export function GiderEkleSheet({
    *
    * Örnek veri yine yalnızca yöneticiye ve yalnızca hiç gerçek hesap yokken.
    */
-  const ornekVeri = useOrnekVeri();
+  /*
+   * 🔴 ÖRNEK HESAPLAR ARTIK SEÇENEK DEĞİL (20 Ağu 2026). Kayıt gerçekten
+   * yazılmaya başlayınca sahte cüzdan ve kartlar seçilebilir olamaz:
+   * kimlikleri (`h-vadesiz`, `h-kart` …) veritabanında yok, seçilseydi kayıt
+   * "hesap bulunamadı" ile düşerdi. Listeler boş kalınca aşağıdaki
+   * çıkmaz-sokak önleyicileri devreye giriyor ve kullanıcıyı ekleme akışına
+   * götürüyor — doğru cevap zaten o.
+   */
   const gercekHesaplar = useGercekHesaplar();
-  const gercekCuzdanlar = gercekHesaplar.filter((k) => k.grup === "cuzdan").map(kayittanHesap);
+  const gorunenCuzdanlar = gercekHesaplar.filter((k) => k.grup === "cuzdan").map(kayittanHesap);
   const gercekKartlar = gercekHesaplar.filter((k) => k.tip === "kredi_karti").map(kayittanHesap);
 
-  const gorunenCuzdanlar =
-    gercekCuzdanlar.length > 0 ? gercekCuzdanlar : ornekVeri ? cuzdanlar : [];
   const cuzdanSecenekleri = cuzdanSecenekleriUret(gorunenCuzdanlar);
-
-  /* Kartların iki ayrı üreticisi var: gerçek kartta ekstre kesim günü
-     bulunmuyor (yukarıdaki nota bakınız). */
-  const kartSecenekleri =
-    gercekKartlar.length > 0
-      ? gercekKartSecenekleri(gercekKartlar)
-      : kartSecenekleriUret(ornekVeri ? krediKartlari : []);
+  const kartSecenekleri = gercekKartSecenekleri(gercekKartlar);
 
   /* Boş durum dallarının koşulu: gerçek ya da örnek, hiç kart var mı. */
   const kartSayisi = kartSecenekleri.length;
 
+  const bildir = useBildirim();
   const [aktif, setAktif] = useState(1);
   const [kategoriId, setKategoriId] = useState<string | null>(null);
   const [kaynakTipi, setKaynakTipi] = useState<KaynakTipi | null>(null);
@@ -149,6 +150,16 @@ export function GiderEkleSheet({
   const [tarih, setTarih] = useState(bugunIso);
   const [tekrarAcik, setTekrarAcik] = useState(false);
   const [tekrarGunu, setTekrarGunu] = useState(VARSAYILAN_TEKRAR_GUNU);
+  /* Not ARTIK STATE'TE: `Alan` bağlanmamıştı, yani yazılan açıklama hiçbir yere
+     gitmiyordu. Kayıt gerçek olunca bu da kaydedilmeli. */
+  const [not, setNot] = useState("");
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+  /* Çift dokunuş kilidi REF'TE, state'te değil: mobilde iki hızlı dokunuş aynı
+     render'ın içine düşebiliyor ve ikisi de `kaydediliyor === false` okuyor —
+     `disabled` ancak İKİNCİ render'da devreye giriyor. Ref senkron; ilk dokunuş
+     kilidi o anda kapatıyor, aynı gider iki kez yazılamıyor. */
+  const kaydetKilidi = useRef(false);
 
   const kategori = kategoriler.find((k) => k.id === kategoriId);
   /* Kart adı seçenek listesinden okunuyor: gerçek ve örnek kartlar iki ayrı
@@ -178,6 +189,61 @@ export function GiderEkleSheet({
   };
 
   const hazir = kategoriId !== null && kaynakId !== null && tutar.trim() !== "";
+
+  /*
+   * 🔴 20 Ağu 2026'ya kadar bu buton `onClick={kapat}` idi — sheet kapanıyor,
+   * hiçbir şey yazılmıyordu (`gelir-ekle-sheet.tsx` ile aynı hikâye).
+   *
+   * `odemeYontemi` gönderiliyor: nakit cüzdandan düşüyor, kart borcu artırıyor.
+   * Bakiye hesabı sunucuda tek çıkarmayla çözülüyor — kartın bakiyesi zaten
+   * negatif durduğu için aynı işlem borcu büyütüyor (`features/islemler`).
+   */
+  const kaydet = async () => {
+    if (kaydetKilidi.current) return;
+    if (kategoriId === null || kaynakId === null || kaynakTipi === null) return;
+
+    const kurus = paraKurusa(tutar);
+    if (kurus === null || kurus <= 0n) {
+      setHata("Tutar geçerli değil.");
+      return;
+    }
+
+    kaydetKilidi.current = true;
+    setKaydediliyor(true);
+    setHata(null);
+
+    const sonuc = await islemKaydet({
+      tip: "gider",
+      kategoriId,
+      hesapId: kaynakId,
+      kurusMetni: kurus.toString(),
+      tarih,
+      odemeYontemi: kaynakTipi,
+      /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
+         "tekrarlamaz" demek, ikinci bir bayrak yok.
+
+         🔴 `Number()` YOK — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde:
+         `"son"` sayıya çevrilince `NaN` oluyor ve doğrulamayı geçiyordu. */
+      tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
+      not: not.trim() === "" ? undefined : not,
+    });
+
+    kaydetKilidi.current = false;
+    setKaydediliyor(false);
+
+    /* Hata sheet'in İÇİNDE kalıyor — düzeltme burada yapılacak. */
+    if (sonuc.hata !== undefined) {
+      setHata(sonuc.hata);
+      return;
+    }
+
+    kapat();
+    bildir({
+      ton: "basari",
+      baslik: "Gider kaydedildi",
+      aciklama: `${kategori?.ad ?? "Gider"} · ${tl(kurus)}`,
+    });
+  };
 
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Gider ekle">
@@ -272,8 +338,18 @@ export function GiderEkleSheet({
             ac={() => setAktif(3)}
           >
             <div className="flex flex-col gap-4">
-              {/* Etikette "(₺)" YOK — işaret artık alanın kendi sağında. */}
-              <ParaGirdi etiket="Tutar" deger={tutar} degistir={setTutar} autoFocus />
+              {/* Etikette "(₺)" YOK — işaret artık alanın kendi sağında.
+                  Tutar düzeltilince eski "Tutar geçerli değil." mesajı da
+                  gidiyor — bayat hata, düzeltilmiş alanın yanında duruyordu. */}
+              <ParaGirdi
+                etiket="Tutar"
+                deger={tutar}
+                degistir={(v) => {
+                  setTutar(v);
+                  setHata(null);
+                }}
+                autoFocus
+              />
 
               <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
 
@@ -289,15 +365,24 @@ export function GiderEkleSheet({
                 placeholder="Hatırlatma ya da not"
                 ipucu="İsteğe bağlı. Örneğin: Ağustos elektrik faturası."
                 autoComplete="off"
+                maxLength={EN_UZUN_NOT}
+                value={not}
+                onChange={(o) => setNot(o.target.value)}
               />
             </div>
           </Adim>
         )}
       </Sihirbaz>
 
-      <div className="pt-4">
-        <Buton boy="lg" className="w-full" disabled={!hazir} onClick={kapat}>
-          Gideri kaydet
+      <div className="flex flex-col gap-2 pt-4">
+        {hata !== null && <p className="text-footnote text-[var(--red-metin)]">{hata}</p>}
+        <Buton
+          boy="lg"
+          className="w-full"
+          disabled={!hazir || kaydediliyor}
+          onClick={() => void kaydet()}
+        >
+          {kaydediliyor ? "Kaydediliyor…" : "Gideri kaydet"}
         </Buton>
       </div>
     </Sheet>

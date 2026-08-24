@@ -12,6 +12,7 @@
  *   `hesaplar`             → hesap ekleme/okuma (`features/hesaplar`)
  *   `bakiye_snapshotlari`  → hesabın bakiyesi burada yaşıyor, hesap satırında değil
  *   `kredi_karti_detay`    → kartın ekstre günleri ve limiti
+ *   `islemler`             → gelir/gider akışı (`features/islemler`)
  *
  * Genel `Record<string, …>` fallback'i BİLEREK yok: kesişim tipi Supabase'in
  * select çözümlemesini bozuyor ve sorgu `never`e düşüyordu. Burada olmayan bir
@@ -162,6 +163,32 @@ type YatirimIslemTipiDb =
   | "split"
   | "fon_birlesme";
 
+/** `islemler` — gelir/gider akışı (`20260820120000_islemler.sql`). */
+type IslemRow = {
+  id: string;
+  user_id: string;
+  hesap_id: string;
+  tip: "gelir" | "gider";
+  /** `lib/ornek-veri.ts › kategoriler` kimliği, ör. `k-market`. FK değil. */
+  kategori: string;
+  /** ISO `YYYY-MM-DD` */
+  tarih: string;
+  /** bigint kuruş, HER ZAMAN pozitif — yön `tip`ten okunur (şemada `check`). */
+  tutar: number;
+  /** Yalnızca giderde dolu; gelirde null (şemada `check`). */
+  odeme_yontemi: "nakit" | "kredi_karti" | null;
+  /**
+   * Tekrar günü: `"1"`…`"31"` ya da `"son"` (ayın son günü); null = tekrarlamaz.
+   *
+   * 🔴 SAYI DEĞİL METİN. Alanın 32 değeri var, 31 değil: "ayın son günü" bir
+   * sayıya karşılık gelmiyor, aya göre kayıyor. `form/tekrar.tsx › SON_GUN`
+   * ile aynı küme.
+   */
+  tekrar_gunu: string | null;
+  not_metni: string | null;
+  created_at: string;
+};
+
 type YatirimIslemiRow = {
   id: string;
   user_id: string;
@@ -226,6 +253,13 @@ export type Database = {
         Row: EnstrumanRow;
         Insert: Partial<EnstrumanRow> & Pick<EnstrumanRow, "sembol" | "sinif" | "ad">;
         Update: Partial<EnstrumanRow>;
+        Relationships: [];
+      };
+      islemler: {
+        Row: IslemRow;
+        Insert: Partial<IslemRow> &
+          Pick<IslemRow, "user_id" | "hesap_id" | "tip" | "kategori" | "tarih" | "tutar">;
+        Update: Partial<IslemRow>;
         Relationships: [];
       };
       yatirim_islemleri: {

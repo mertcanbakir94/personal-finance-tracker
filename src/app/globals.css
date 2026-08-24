@@ -243,6 +243,82 @@
   }
 }
 
+/* ── Uyarı katmanı — kararın önüne çıkan alert ────────────────────────
+   Bileşen: `ui/uyari.tsx`
+
+   🔴 SHEET GİBİ KAYMIYOR, YERİNDE MADDELEŞİYOR. Sheet aşağıdan yukarı geliyor
+   çünkü bir YERE gidiyor: ekranın altındaki katmandan çıkıp oraya dönüyor.
+   Alert'in böyle bir yeri yok — bir gezinme adımı değil, akışın kesilmesi.
+   Mekânsal bir yol uydurmak (yukarıdan düşmek, yandan girmek) kullanıcıya
+   olmayan bir hiyerarşi anlatırdı.
+
+   Onun yerine ölçek + opaklık BİRLİKTE: yüzey yaklaşarak yoğunlaşıyor, düz bir
+   fade değil. HIG'in "materialize, don't just fade" kuralı — cam bir malzeme
+   olarak geliyor, bir katman olarak yanıp sönmüyor.
+
+   1,08 bilinçli olarak küçük: 300px'lik bir yüzeyde daha büyük bir sıçrama
+   "patlama" gibi okunuyor ve alert'in sakin olması gerekiyor — kullanıcı zaten
+   geri alınamaz bir kararın önünde. (`acilir-giris` de aynı sebeple 0,94.)
+
+   🔴 GİRİŞ VE ÇIKIŞ AYNI YOLDAN (WWDC: "if something disappears one way, we
+   expect it to emerge from where it came"). Tek bir kapalı durum tanımlı,
+   geçiş iki yönde de onu kullanıyor: 1,08'den gelip 1,08'e dönüyor.
+
+   ⚠️ ÇIKIŞ `allow-discrete` OLMADAN OYNAMAZ. `dialog.close()` `display:none`u
+   ANINDA uyguluyor; `display` ve `overlay` ayrık geçiş olarak listelenmezse
+   kapanış bir karede bitiyor ve yalnızca açılış animasyonlu kalıyor. Sheet bu
+   sorunu JS yayıyla çözmüştü (orada sürükleme hızını taşımak da gerekiyordu);
+   burada jest yok, CSS yetiyor.
+
+   `@starting-style` açılışın BAŞLANGIÇ karesini veriyor — o olmadan tarayıcı
+   ilk boyamada geçilecek bir değer bulamıyor ve giriş de atlanıyor.
+
+   prefers-reduced-motion sıfırlaması @layer base'te: süre 0,01ms'ye düşüyor,
+   alert anında belirip anında kayboluyor. Ayrık geçişler o sürede de
+   çalıştığı için kapanış bozulmuyor. */
+@utility uyari-katman {
+  opacity: 0;
+  transform: scale(1.08);
+  transition:
+    opacity var(--sure-normal) var(--ease-ios),
+    transform var(--sure-normal) var(--ease-ios),
+    overlay var(--sure-normal) allow-discrete,
+    display var(--sure-normal) allow-discrete;
+
+  &[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @starting-style {
+    &[open] {
+      opacity: 0;
+      transform: scale(1.08);
+    }
+  }
+
+  /* Perde: karartma var, BULANIKLIK YOK. Alert'in kendi camı arkasındakini
+     zaten bulanıklaştırıyor; perdeye ikinci bir blur koymak iki saydam yüzeyi
+     üst üste bindirirdi — HIG'in açıkça yasakladığı şey. */
+  &::backdrop {
+    background: rgb(0 0 0 / 0);
+    transition:
+      background-color var(--sure-normal) var(--ease-ios),
+      overlay var(--sure-normal) allow-discrete,
+      display var(--sure-normal) allow-discrete;
+  }
+
+  &[open]::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  @starting-style {
+    &[open]::backdrop {
+      background: rgb(0 0 0 / 0);
+    }
+  }
+}
+
 /* Kademeli wizard adımı — bir önceki adım cevaplanınca aşağıda beliren kart.
    Hareket süs değil, nedensellik anlatıyor: "az önceki seçimin BUNU açtı".
    Animasyonsuz hâlde adım sheet'in içinde birdenbire belirdiği için kullanıcı

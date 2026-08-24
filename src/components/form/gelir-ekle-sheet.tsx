@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Adim, Sihirbaz } from "@/components/form/adim";
 import { CipGrup, SecimListesi, type SecimSecenegi } from "@/components/form/secim";
 import { Tekrar } from "@/components/form/tekrar";
-import { useGercekHesaplar, useOrnekVeri } from "@/components/layout/kabuk";
+import { useBildirim } from "@/components/layout/bildirimler";
+import { useGercekHesaplar } from "@/components/layout/kabuk";
 import { Alan } from "@/components/ui/alan";
 import { Buton } from "@/components/ui/buton";
 import { ParaGirdi } from "@/components/ui/para-girdi";
@@ -12,8 +13,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { TarihGirdi } from "@/components/ui/tarih-girdi";
 import { HESAP_TIPI_IKONU } from "@/config/taksonomi";
 import { kayittanHesap } from "@/features/hesaplar/tipler";
+import { islemKaydet } from "@/features/islemler/actions";
+import { EN_UZUN_NOT } from "@/features/islemler/tipler";
 import { bugunIso, tl } from "@/lib/bicimle";
-import { cuzdanlar, kategoriler } from "@/lib/ornek-veri";
+import { kategoriler } from "@/lib/ornek-veri";
+import { paraKurusa } from "@/lib/para-girisi";
 
 /**
  * Gelir ekle — üç adım: **tür → hangi hesap → detaylar**.
@@ -68,12 +72,17 @@ export function GelirEkleSheet({
    * Yalnızca `cuzdan` grubu: gelir cüzdana girer, hisse portföyüne değil
    * (yukarıdaki karar).
    */
-  const ornekVeri = useOrnekVeri();
-  const gercekCuzdanlar = useGercekHesaplar()
+  /*
+   * 🔴 ÖRNEK CÜZDANLAR ARTIK SEÇENEK DEĞİL (20 Ağu 2026). Kayıt gerçekten
+   * yazılmaya başlayınca sahte hesaplar seçilebilir olamaz: `cuzdanlar`
+   * kimlikleri (`h-vadesiz` …) veritabanında yok, seçilseydi kayıt "hesap
+   * bulunamadı" ile düşerdi. Liste boş kalınca aşağıdaki çıkmaz-sokak
+   * önleyici devreye giriyor ve kullanıcıyı hesap ekleme akışına götürüyor —
+   * doğru cevap zaten o.
+   */
+  const gorunenCuzdanlar = useGercekHesaplar()
     .filter((k) => k.grup === "cuzdan")
     .map(kayittanHesap);
-  const gorunenCuzdanlar =
-    gercekCuzdanlar.length > 0 ? gercekCuzdanlar : ornekVeri ? cuzdanlar : [];
   const cuzdanSecenekleri: readonly SecimSecenegi<string>[] = gorunenCuzdanlar.map((c) => ({
     deger: c.id,
     etiket: c.ad,
@@ -82,6 +91,7 @@ export function GelirEkleSheet({
     sagMetin: tl(c.bakiye),
   }));
 
+  const bildir = useBildirim();
   const [aktif, setAktif] = useState(1);
   const [kategoriId, setKategoriId] = useState<string | null>(null);
   const [cuzdanId, setCuzdanId] = useState<string | null>(null);
@@ -91,6 +101,15 @@ export function GelirEkleSheet({
   const [tarih, setTarih] = useState(bugunIso);
   const [tekrarAcik, setTekrarAcik] = useState(false);
   const [tekrarGunu, setTekrarGunu] = useState(VARSAYILAN_TEKRAR_GUNU);
+  /* Not ARTIK STATE'TE: `Alan` bağlanmamıştı, yani kullanıcının yazdığı
+     açıklama hiçbir yere gitmiyordu. Kayıt gerçek olunca bu da kaydedilmeli. */
+  const [not, setNot] = useState("");
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+  /* Çift dokunuş kilidi REF'TE, state'te değil — gerekçe
+     `gider-ekle-sheet.tsx`teki ikizinde: iki hızlı dokunuş aynı render'a
+     düşünce `disabled` yetişemiyor, aynı gelir iki kez yazılırdı. */
+  const kaydetKilidi = useRef(false);
 
   const kategori = kategoriler.find((k) => k.id === kategoriId);
   const cuzdan = gorunenCuzdanlar.find((c) => c.id === cuzdanId);
@@ -111,6 +130,63 @@ export function GelirEkleSheet({
   };
 
   const hazir = kategoriId !== null && cuzdanId !== null && tutar.trim() !== "";
+
+  /*
+   * 🔴 20 Ağu 2026'ya kadar bu buton `onClick={kapat}` idi — sheet kapanıyor,
+   * hiçbir şey yazılmıyordu. Kullanıcı kaydedildiğini sanıyordu; sunucu
+   * logunda tek bir istek bile görünmüyordu. Sessiz başarısızlık.
+   */
+  const kaydet = async () => {
+    if (kaydetKilidi.current) return;
+    if (kategoriId === null || cuzdanId === null) return;
+
+    const kurus = paraKurusa(tutar);
+    if (kurus === null || kurus <= 0n) {
+      setHata("Tutar geçerli değil.");
+      return;
+    }
+
+    kaydetKilidi.current = true;
+    setKaydediliyor(true);
+    setHata(null);
+
+    const sonuc = await islemKaydet({
+      tip: "gelir",
+      kategoriId,
+      hesapId: cuzdanId,
+      kurusMetni: kurus.toString(),
+      tarih,
+      /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
+         "tekrarlamaz" demek, ikinci bir bayrak yok.
+
+         🔴 `Number()` YOK. Değer `"15"` olabileceği gibi `"son"` da olabiliyor
+         (`form/tekrar.tsx › SON_GUN`); `Number("son")` = `NaN` idi ve
+         sunucudaki aralık kontrolü `NaN`i geçirdiği için kayıt insert
+         hatasına düşüyordu. Değer olduğu gibi gidiyor. */
+      tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
+      not: not.trim() === "" ? undefined : not,
+    });
+
+    kaydetKilidi.current = false;
+    setKaydediliyor(false);
+
+    /* Hata sheet'in İÇİNDE kalıyor — kullanıcı düzeltmeyi burada yapacak
+       (HIG: hata mesajı kararın verildiği yerde durur). */
+    if (sonuc.hata !== undefined) {
+      setHata(sonuc.hata);
+      return;
+    }
+
+    kapat();
+    /* 🔴 ONAY BİLDİRİMİ ŞART. Bu akışın sonucu başka bir ekranda bir sayının
+       değişmesi; sheet sessizce kapanınca kullanıcı kaydolup kaydolmadığını
+       anlamıyor — bu özelliğin ilk hâlindeki şikâyet tam olarak buydu. */
+    bildir({
+      ton: "basari",
+      baslik: "Gelir kaydedildi",
+      aciklama: `${kategori?.ad ?? "Gelir"} · ${tl(kurus)}`,
+    });
+  };
 
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Gelir ekle">
@@ -180,7 +256,15 @@ export function GelirEkleSheet({
               {/* Adım açılınca klavye hazır gelsin: kademeli yapının eklediği
                   dokunuş burada geri kazanılıyor.
                   Etikette "(₺)" YOK — işaret artık alanın kendi sağında. */}
-              <ParaGirdi etiket="Tutar" deger={tutar} degistir={setTutar} autoFocus />
+              <ParaGirdi
+                etiket="Tutar"
+                deger={tutar}
+                degistir={(v) => {
+                  setTutar(v);
+                  setHata(null);
+                }}
+                autoFocus
+              />
 
               {/* Varsayılan bugün: en sık durum sıfır tıklamalı olsun */}
               <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
@@ -197,6 +281,9 @@ export function GelirEkleSheet({
                 placeholder="Hatırlatma ya da not"
                 ipucu="İsteğe bağlı. Örneğin: Eylülde zam gelecek."
                 autoComplete="off"
+                maxLength={EN_UZUN_NOT}
+                value={not}
+                onChange={(o) => setNot(o.target.value)}
               />
             </div>
           </Adim>
@@ -204,9 +291,15 @@ export function GelirEkleSheet({
       </Sihirbaz>
 
       {/* Yapışkan değil: cam zeminin üstüne opak bant materyali bölüyordu */}
-      <div className="pt-4">
-        <Buton boy="lg" className="w-full" disabled={!hazir} onClick={kapat}>
-          Geliri kaydet
+      <div className="flex flex-col gap-2 pt-4">
+        {hata !== null && <p className="text-footnote text-[var(--red-metin)]">{hata}</p>}
+        <Buton
+          boy="lg"
+          className="w-full"
+          disabled={!hazir || kaydediliyor}
+          onClick={() => void kaydet()}
+        >
+          {kaydediliyor ? "Kaydediliyor…" : "Geliri kaydet"}
         </Buton>
       </div>
     </Sheet>

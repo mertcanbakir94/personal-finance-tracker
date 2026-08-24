@@ -1,7 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { AlanGrafik } from "@/components/grafik/alan-grafik";
 import { Ikon } from "@/components/ikon";
+import { useBildirim } from "@/components/layout/bildirimler";
 import { useAksiyon } from "@/components/layout/kabuk";
 import { Sayfa } from "@/components/layout/sayfa";
 import { Buton } from "@/components/ui/buton";
@@ -9,7 +12,9 @@ import { Kart } from "@/components/ui/kart";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
+import { Uyari } from "@/components/ui/uyari";
 import { GRUP_ADI } from "@/config/taksonomi";
+import { hesapArsivle } from "@/features/hesaplar/actions";
 import { type HesapKaydi, kayittanHesap } from "@/features/hesaplar/tipler";
 import { delta, tarihUzun, tl, tlIsaretli } from "@/lib/bicimle";
 import { hesapSerisi, hesapSnapshotlari } from "@/lib/hesap-serisi";
@@ -36,6 +41,11 @@ const DELTA_RENK = {
  */
 export function HesapIcerik({ kayit }: { kayit: HesapKaydi }) {
   const ac = useAksiyon();
+  const bildir = useBildirim();
+  const router = useRouter();
+  const [onayAcik, setOnayAcik] = useState(false);
+  const [arsivleniyor, setArsivleniyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
   /*
    * Hesap SUNUCUDAN geliyor, burada aranmıyor. Eskiden `hesaplar.find(id)` ile
    * sentetik listeden çekiliyordu; artık kayıt Supabase'ten okunup prop olarak
@@ -44,6 +54,35 @@ export function HesapIcerik({ kayit }: { kayit: HesapKaydi }) {
    * (`features/hesaplar/tipler.ts`).
    */
   const hesap = kayittanHesap(kayit);
+
+  /*
+   * 🔴 BAŞARIDAN SONRA LİSTEYE DÖNÜLÜYOR. Arşivlenen hesap sorgudan düşüyor
+   * (`aktif = true` süzgeci), yani bu sayfada kalmak kullanıcıyı `notFound()`a
+   * ya da bir sonraki yenilemede ölü bir 404'e bırakırdı. Aynı gerekçe
+   * `form/lot-eylem-sheet.tsx › silindi` geri çağrısında da yazılı.
+   */
+  const arsivle = async () => {
+    setArsivleniyor(true);
+    setHata(null);
+    const sonuc = await hesapArsivle(hesap.id, true);
+    setArsivleniyor(false);
+
+    /* Hata uyarının İÇİNDE kalıyor — karar burada veriliyor. */
+    if (sonuc.hata !== undefined) {
+      setHata(sonuc.hata);
+      return;
+    }
+
+    setOnayAcik(false);
+    router.push("/ayarlar/hesaplar");
+    /* Ton "uyarı", "başarı" değil: iş istendiği gibi bitti ama sonuç bir kayıp
+       değil bir kapanış — ve geri alma yolunu söylemek zorunda. */
+    bildir({
+      ton: "uyari",
+      baslik: "Hesap arşivlendi",
+      aciklama: `${hesap.ad} listelerden düştü. Arşiv bölümünden geri alabilirsin.`,
+    });
+  };
 
   const seri = hesapSerisi(hesap);
   /* En yeni üstte: kullanıcı "son ne yazdım" diye bakıyor. Türetim kronolojik,
@@ -244,8 +283,50 @@ export function HesapIcerik({ kayit }: { kayit: HesapKaydi }) {
               </span>
             </ListeSatir>
           </ListeGrup>
+
+          {/*
+            🔴 ARŞİVLE, SİL DEĞİL (kullanıcı kararı 10 Ağu 2026 — gerekçe
+            `features/hesaplar/actions.ts › hesapArsivle`). Hesap listelerden ve
+            net servetten düşüyor, `bakiye_snapshotlari` satırları duruyor;
+            geçmiş net servet eğrisi bozulmuyor.
+
+            Yeri hesabın KENDİ sayfası: bir hesabı kapatma kararı o hesaba
+            bakarken veriliyor, ayarlar listesinde gezerken değil. Geri alma
+            ayarlardaki Arşiv bölümünde — yıkıcı yön burada, kurtarma orada.
+          */}
+          <ListeGrup
+            baslik="Hesabı kapat"
+            dipnot="Arşivlenen hesap listelerden ve net servetten düşer. Bakiye geçmişi silinmez, istediğin zaman geri alırsın."
+          >
+            {/* İKON YOK ve bu kasıtlı: ölçekte arşivi anlatan bir glif
+                bulunmuyor, `trash` ise düpedüz yanlış olurdu — çöp kutusu
+                "sil" demek ve arşivleme tam olarak silmemek. Yanlış metafor,
+                metaforsuzluktan pahalı. */}
+            <div className="px-5 py-4">
+              <Buton gorunum="yikici" disabled={arsivleniyor} onClick={() => setOnayAcik(true)}>
+                Arşivle
+              </Buton>
+            </div>
+          </ListeGrup>
         </div>
       </div>
+
+      <Uyari
+        acik={onayAcik}
+        kapat={() => {
+          setHata(null);
+          setOnayAcik(false);
+        }}
+        yikici
+        /* Somut sonuç, "emin misin?" değil — projedeki bütün onayların kuralı. */
+        baslik={`${hesap.ad} arşivlensin mi?`}
+        mesaj="Hesap listelerden ve net servetten düşer. Bakiye geçmişi silinmez; Ayarlar › Hesaplar'dan geri alabilirsin."
+        onayEtiketi="Arşivle"
+        calisiyorEtiketi="Arşivleniyor…"
+        calisiyor={arsivleniyor}
+        hata={hata}
+        onayla={() => void arsivle()}
+      />
     </Sayfa>
   );
 }

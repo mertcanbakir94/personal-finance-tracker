@@ -227,13 +227,17 @@ export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEy
 
         {mod === "sil" && (
           <div className="flex flex-col gap-4">
-            {/* Somut sonuç yazılıyor — "Emin misiniz?" hiçbir şey anlatmıyor. */}
+            {/* Somut sonuç yazılıyor — "Emin misiniz?" hiçbir şey anlatmıyor.
+                "Geri alamazsın" kalıbı projedeki üç yıkıcı onayda da birebir
+                aynı: mikro-copy'de tutarlılık cümle çeşitliliğinden önce gelir,
+                kullanıcı aynı sonucu her yerde aynı cümleden tanımalı
+                (`ayarlar/veri/sifirla-karti.tsx`, `ayarlar/kullanicilar`). */}
             <p className="text-footnote text-[var(--label)]">
-              Bu kayıt tamamen silinecek ve ortalama maliyetin yeniden hesaplanacak. Geri alınamaz.
+              Kayıt silinir ve ortalama maliyetin yeniden hesaplanır. Geri alamazsın.
             </p>
             <p className="text-footnote text-[var(--label-2)]">
-              Hisseyi gerçekten sattıysan silme — <span className="font-[590]">Sat</span>'ı kullan,
-              böylece kâr/zarar geçmişte kalır.
+              Hisseyi gerçekten sattıysan silme; bunun yerine{" "}
+              <span className="font-[590]">Sat</span>'a bas, kâr/zararın geçmişte kalsın.
             </p>
             <div className="flex gap-2">
               <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => setMod("menu")}>

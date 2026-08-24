@@ -350,3 +350,45 @@ export async function krediKartiOlustur(girdi: KartGirdisi): Promise<EylemSonucu
   tazele();
   return {};
 }
+
+/**
+ * Hesabı arşivler ya da arşivden geri alır — `hesaplar.aktif` bayrağı.
+ *
+ * 🔴 SİLME DEĞİL ARŞİVLEME (kullanıcı kararı 10 Ağu 2026; gerekçe
+ * `ayarlar/hesaplar/hesap-listesi.tsx` başlığında): bir hesabı silmek geçmiş
+ * hareketlerini de götürür, geçmiş net servet eğrisi o an geriye dönük değişir
+ * ve kullanıcı "dün 2 milyondu, bugün neden 1,8?" diye bakakalır. Arşivlenen
+ * hesap her listeden ve net servetten düşüyor ama `bakiye_snapshotlari`
+ * satırları yerinde kalıyor — geçmiş bozulmuyor.
+ *
+ * 🔴 BAYRAK ŞEMADA ZATEN VARDI (`20260806090000_v0_sema.sql`), okuma tarafı da
+ * `aktif = true` süzüyordu (`sorgular.ts`). Eksik olan tek şey bu fonksiyondu:
+ * kolon, sorgu ve ayarlar açıklaması ("Ekle, düzenle, arşivle") arşivlemeyi
+ * anlatıyor ama onu yapan kod hiç yazılmamıştı. Bayrağı çevirmek hesabı
+ * arayüzden tamamen kaldırmaya yetiyor; ikinci bir gizleme mantığı yok.
+ *
+ * ⚠️ GERİ ALINABİLİR, kasıtlı: yanlışlıkla arşivlenen hesap `Ayarlar ›
+ * Hesaplar › Arşiv` bölümünden tek dokunuşla dönüyor. Yıkıcı eylemde onay
+ * kutusu, geri alınabilir eylemde geri alma yolu — ikisi birden gerekmiyor.
+ */
+export async function hesapArsivle(hesapId: string, arsiv: boolean): Promise<EylemSonucu> {
+  const profil = await oturumProfili();
+  if (!profil) return { hata: YETKISIZ };
+
+  const supabase = await supabaseSunucu();
+
+  /* Kapsamı RLS çiziyor: başkasının hesabı `update`e hiç girmiyor. Dönen satırı
+     saymak şart — filtresi hiçbir şey tutmayan bir `update` hata vermiyor,
+     sessizce "başarılı" dönüyor ve kullanıcı arşivlendi sanıyordu. */
+  const { data, error } = await supabase
+    .from("hesaplar")
+    .update({ aktif: !arsiv })
+    .eq("id", hesapId)
+    .select("id");
+
+  if (error) return { hata: "Hesap güncellenemedi. Tekrar dene." };
+  if (data === null || data.length === 0) return { hata: "Hesap bulunamadı. Sayfayı yenile." };
+
+  tazele();
+  return {};
+}

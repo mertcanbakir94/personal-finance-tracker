@@ -73,8 +73,10 @@ function ozet(noktalar: readonly SnapshotNoktasi[], acilis: SnapshotNoktasi) {
  * verisini kaybettiğini düşündürür. Fırlatınca Next'in hata sınırı devreye
  * giriyor ve kullanıcı gerçekten olanı görüyor.
  *
- * ⚠️ Arşivlenmiş hesaplar (`aktif = false`) listelenmiyor — `/ayarlar/hesaplar`
- * bugün arşiv bölümü göstermiyor (o sayfanın başlığındaki nota bakınız).
+ * ⚠️ Arşivlenmiş hesaplar (`aktif = false`) bu listeye GİRMİYOR ve girmemeli:
+ * kapatılmış hesap net servete de, Ekle akışlarının seçeneklerine de dahil
+ * olmamalı. Onları `arsivlenmisHesaplariGetir()` okuyor ve yalnızca
+ * `/ayarlar/hesaplar` sayfasının Arşiv bölümü gösteriyor.
  */
 export async function hesaplariGetir(): Promise<HesapKaydi[]> {
   const supabase = await supabaseSunucu();
@@ -293,6 +295,50 @@ export async function netServetSerisi(): Promise<DegerNoktasi[]> {
 
     return { tarih: gun, kurus: toplam };
   });
+}
+
+/**
+ * ARŞİVLENMİŞ hesaplar — `aktif = false`.
+ *
+ * 🔴 `hesaplariGetir()`in aynadaki hâli; tek farkı süzgecin yönü. Ayrı bir
+ * fonksiyon çünkü iki liste hiçbir ekranda birlikte görünmüyor: aktifler her
+ * yerde, arşiv yalnızca `Ayarlar › Hesaplar`ın en altında. Tek fonksiyona
+ * parametre koymak, çağıranlardan biri bayrağı ters verdiğinde arşivlenmiş
+ * hesabı net servete geri sokardı.
+ *
+ * 🔴 Hata hâlinde FIRLATMIYOR, boş dönüyor — `hesaplariGetir`in aksine. Orada
+ * boş liste "verini kaybettin" diye okunur; burada okunmaz, çünkü arşivin boş
+ * olması normal ve beklenen durum. Geçici bir okuma hatası yüzünden hesap
+ * ayarları ekranının tamamını düşürmek orantısız olurdu.
+ *
+ * ⚠️ BAKİYE VE SERİ ÇEKİLMİYOR. Liste yalnızca adı ve kurumu gösteriyor;
+ * arşivdeki bir hesabın "güncel" bakiyesi anlamlı bir rakam değil ve onu
+ * hesaplamak her satır için ayrı snapshot sorgusu demek olurdu.
+ */
+export async function arsivlenmisHesaplariGetir(): Promise<HesapKaydi[]> {
+  const supabase = await supabaseSunucu();
+
+  const { data: satirlar, error } = await supabase
+    .from("hesaplar")
+    .select("id, ad, tip, grup, para_birimi, net_degere_dahil, acilis_tarihi, kurum_anahtari")
+    .eq("aktif", false)
+    .order("created_at", { ascending: true });
+
+  if (error || !satirlar) return [];
+
+  return satirlar.map((s) => ({
+    id: String(s.id),
+    ad: String(s.ad),
+    tip: s.tip,
+    grup: s.grup,
+    paraBirimi: String(s.para_birimi),
+    netDegereDahil: s.net_degere_dahil !== false,
+    kurumAnahtari: s.kurum_anahtari === null ? null : String(s.kurum_anahtari),
+    bakiyeKurus: "0",
+    farkKurus: "0",
+    seri: [],
+    sonSnapshot: String(s.acilis_tarihi),
+  }));
 }
 
 export async function hesapVarMi(): Promise<boolean> {

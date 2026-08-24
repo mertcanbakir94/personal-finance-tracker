@@ -344,6 +344,7 @@ Shipped mapping (17 Aug 2026):
 |---|---|---|---|
 | Sidebar, notification, login card, theme switch | `glass` | 6 | Small-to-medium chrome over plain ground |
 | **Sheet** | `glass glass-medium` | **16** | Rule 1 — largest surface in the app |
+| **Alert** | `glass` | 6 | Rule 1, other direction — a ~300px decision box is not a half-screen surface |
 | **Tooltip** | `glass-medium` | **16** | Rule 2 — lands on charts and number columns |
 | Tab bar capsule | `glass-nav` | blur 14 | Figma reference 233:170, no border |
 | Top bar band | `scroll-edge-ust` | blur 28 | Its own recipe, not a glass class |
@@ -470,6 +471,7 @@ Good news: most of what sells Liquid Glass is **rim light + blur + saturate + la
 | md | 12 | Buttons, inputs |
 | **lg** | **18** | **Cards / inset grouped sections** (grew in iOS 26+) |
 | xl | 28 | Sheet top corners |
+| — | **14** | **Alert** — iOS's own alert radius; deliberately not `md` (12) or `lg` (18), because an alert is not a card |
 | full | 9999 | **Tab bar capsule**, segmented control, avatars |
 
 **Concentric radius rule** (WWDC25 #356): for nested corners, `inner_radius = outer_radius − padding`. Apply it for cards inside cards, or the corners look "off".
@@ -683,8 +685,12 @@ never get a stuck hover state; no extra guard is needed.
    In dark mode the fill **does not change**: every lighter candidate drops the
    white label below AA (best was 4.46:1), and darkening pushes the button's own
    boundary against the card under 3:1. Dark mode gets its feedback from motion.
-2. **Accent-text buttons** (tinted, plain) never change background — lightening
-   it drops `--blue-metin` below AA. Motion only.
+2. **Tinted-destructive** (`yikici-renkli`) never changes background — lightening
+   it drops `--red-metin` below AA. Motion only. ⚠️ This used to cover the whole
+   "accent-text button" family; since **12 Aug 2026** the secondary variant
+   (`renkli`) is **neutral gray** (`--fill-2` + `--label`), not a pale blue tint,
+   so it *can* darken on hover — full-contrast label, no AA ceiling. The
+   transparent `plain`/`duz` variant was removed in the same decision.
 3. **List rows, sidebar items** take the neutral `--hover-yuzey` layer.
    ⚠️ In dark mode that layer **darkens rather than lightens**: lightening
    measured 3.71:1 for accent text on the hovered row, darkening measured 5.06:1.
@@ -776,7 +782,7 @@ Build in Figma in this order:
 |---|---|---|
 | 1 | Text | 11 styles (§2.2) |
 | 2 | Icon | regular / fill · 20/24/26 |
-| 3 | Button | filled / tinted / plain / destructive / tinted-destructive · sm/md/lg · min 44px |
+| 3 | Button | filled / **neutral secondary** / destructive / tinted-destructive · sm/md/lg · min 44px (`plain` removed 12 Aug 2026) |
 | 4 | Input | text / number / currency / date / **password** (show-hide icon) · **min 16px font** |
 | 5 | SegmentedControl | 2–4 segments |
 | 6 | Card | plain / inset grouped · radius 18 |
@@ -788,6 +794,7 @@ Build in Figma in this order:
 | 12 | **TabBar** | **floating capsule, 4 tabs + detached + button** |
 | 13 | NavBar | large title / inline · scroll edge effect |
 | 14 | Sheet | half / full · grabber 58×4 · radius 28 |
+| 14b | **Alert** | **destructive confirmation · ~300px · radius 14 · no ✕, no drag** |
 | 15 | EmptyState | icon + title + description + CTA |
 | 16 | **SortableList** | reorder handle + ▲▼ buttons · 60px rows · 4pt drag threshold |
 
@@ -867,7 +874,7 @@ Code identifiers and file names are Turkish by project convention (see
 | Component (§10) | File | Notes |
 |---|---|---|
 | Notification banner | `bildirim.tsx` + `layout/bildirimler.tsx` | success/error/warning/info · auto-dismiss, pauses on hover — see §14 |
-| Button | `buton.tsx` | filled/tinted/plain/destructive/tinted-destructive · sm/md/lg |
+| Button | `buton.tsx` | `dolgulu` / `renkli` / `yikici` / `yikici-renkli` · sm/md/lg. **Secondary is neutral gray, not a pale blue tint** (12 Aug 2026): side by side — "Sat" vs "Düzenle", "Vazgeç" vs "Kaydı sil" — two blues competed and neither read as primary. Accent colour belongs to *one* action. The transparent `duz` variant was deleted rather than left empty, so nobody reintroduces the same problem. `sm` is visually 32 but 44 to the finger via `::after` (vertical ±6 only — widening sideways would steal the neighbour's tap) |
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
 | Input | `girdi.tsx` | filled field, min 16px font (below that iOS auto-zooms) |
@@ -883,6 +890,7 @@ Code identifiers and file names are Turkish by project convention (see
 | **SearchField** | `arama-girdi.tsx` | **Capsule**, not the 12px radius of `girdi.tsx` — the shape itself declares "find" vs "type". Leading magnifier · trailing clear button (44×44 target, 17px glyph) · h-44 · 17px text. Loading = magnifier **pulses**; a spinning `refresh` glyph would read as a refresh button and this flow has none. `type="search"` for the iOS "search" key, with WebKit's own cancel button suppressed so there aren't two. Clearing preserves input focus (`onMouseDown` prevented). Two-stage Escape at the call site: first closes the list, second clears the text (Safari behaviour) |
 | **NavBar** | `../layout/ust-bar.tsx` | large title ↔ inline collapse, scroll edge effect |
 | **Sheet** | `sheet.tsx` | native `<dialog>`, grabber 58×4, radius 28 → desktop modal |
+| **Alert** | `uyari.tsx` | native `<dialog>` + `role="alertdialog"`. **A sheet hosts a task, an alert asks a question** — HIG reserves alerts for destructive confirmation. No ✕ and no drag-to-dismiss: the only exits are the buttons (Esc and the scrim stay, since both land on *cancel*). Cancel is first in the DOM and semibold, so focus and Enter both fall on the safe side; the destructive action is red and **unfilled** — a fill would make it inviting. Title carries the question *with the numbers* ("3 hesap ve 4 bakiye kaydı silinsin mi?"); "Are you sure?" is banned because a confirmation that names no consequence trains reflex, not thought |
 | **ChartCard** | `../grafik/grafik-kart.tsx` | `price_date` freshness badge, fixed min-height |
 | **Donut** | `../grafik/donut.tsx` | asset split · pure SVG (0 KB) · 5 slices + "Diğer" · gaps, not strokes |
 | **AreaChart** | `../grafik/alan-grafik.tsx` | net-worth trend · Recharts · Y axis does **not** start at 0 |
@@ -941,6 +949,7 @@ build on Vercel, custom domain `finance.mertcanbakir.com`).
 | `env(safe-area-inset-*)` | floating tab bar | iOS Safari (target device) |
 | variable `font-weight: 590` | emphasized text | SF Pro (system) and Inter are variable fonts |
 | `<dialog>` + `showModal()` | Sheet | Chrome 37+, Safari 15.4+, Firefox 98+ |
+| `@starting-style` + `transition-behavior: allow-discrete` | Alert enter/exit | Chrome 117+, Safari 17.4+, Firefox 129+. **Load-bearing for the exit only**: `close()` applies `display:none` in the same frame, so without the discrete `display`/`overlay` transitions the closing animation never plays. Degrades to an instant close, which is what the pre-2026 sheet did anyway |
 | `IntersectionObserver` | NavBar collapse | universal in modern browsers |
 | `svh` units | Sheet heights | Chrome 108+, Safari 15.4+, Firefox 101+ |
 

@@ -330,6 +330,40 @@ if (sheet) {
   tutamak?.addEventListener("pointercancel", birak);
 }
 
+/* ── Uyarı (Alert) demosu — `ui/uyari.tsx`in doküman karşılığı ──────────
+   🔴 SHEET'TEN ÇOK DAHA AZ KOD VE BU TESADÜF DEĞİL. Sheet'te jest var:
+   parmağı 1:1 takip etmek, momentumu izdüşürmek ve hızı yaya devretmek JS
+   istiyor; çıkış hareketi de o yayın sonunda `close()` çağırmak zorunda.
+
+   Alert'te jest YOK — sürüklenerek kapanan bir onay kutusu zaten istenmiyor.
+   Geriye kalan tek şey giriş/çıkış geçişi ve onu CSS `allow-discrete` ile
+   tarayıcı yürütüyor (`components.css › dialog.uyari`). Yani `close()`u
+   geciktirmek gerekmiyor: çağırdığın anda çağır, geçiş sonra oynuyor. */
+const uyari = document.getElementById("sifirla-uyari");
+if (uyari) {
+  const uyariKapat = () => uyari.close();
+
+  document.getElementById("uyariAc")?.addEventListener("click", () => uyari.showModal());
+  document.getElementById("uyariKapat")?.addEventListener("click", uyariKapat);
+
+  /* Demoda hiçbir şey silinmiyor. Gerçek uygulamada burada Server Action
+     çağrılıyor, butonlar "Siliniyor…" ile kilitleniyor ve hata çıkarsa
+     uyarının İÇİNDE gösteriliyor — bildirime çıkmıyor (HIG: "Use an alert,
+     not a notification, to display an error message"). */
+  document.getElementById("uyariOnay")?.addEventListener("click", uyariKapat);
+
+  /* Esc ve perde tıklaması kapatıyor, bu bilinçli: ikisi de güvenli tarafa,
+     vazgeçmeye düşüyor. Onay kutusunda tehlikeli olan fazla çıkış değil,
+     yanlışlıkla ONAYLAMAK.
+
+     Sheet'in aksine `cancel` iptal EDİLMİYOR: orada çıkış hareketini JS
+     yürüttüğü için varsayılan davranış hareketi yutuyordu. Burada geçiş
+     CSS'te, `close()` onu bozmuyor. */
+  uyari.addEventListener("click", (e) => {
+    if (e.target === uyari) uyariKapat();
+  });
+}
+
 /* ── Bildirim demosu — `layout/bildirimler.tsx`in doküman karşılığı ──
    Aynı sözleşme: sağ üstte sabit yığın, ton başına süre, CSS animasyonuyla
    ömür sayacı, `animationend` ile kapanış. React yerine düz DOM. */

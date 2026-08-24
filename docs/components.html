@@ -44,9 +44,10 @@
   <a href="#grafikler" data-ikon="chart-line-up" data-boy="16">Grafik Tipleri</a>
   <a href="#bos" data-ikon="coins" data-boy="16">Boş Durum</a>
 
-  <h4>Bileşenler — Navigasyon</h4>
+  <h4>Bileşenler — Navigasyon &amp; Katmanlar</h4>
   <a href="#navigasyon" data-ikon="home" data-boy="16">Tab Bar &amp; Sidebar</a>
   <a href="#sheet" data-ikon="credit-card" data-boy="16">Sheet</a>
+  <a href="#uyari" data-ikon="trash" data-boy="16">Uyarı (Alert)</a>
 
   <h4>Desenler</h4>
   <a href="#desen" data-ikon="calendar" data-boy="16">Özet ekranı</a>
@@ -71,7 +72,28 @@
   Üstteki düğme temayı değiştirir.
 </p>
 <p class="aciklama">
-  <strong>Son gözden geçirme: 17 Ağustos 2026.</strong> Bu turda dört şey değişti —
+  <strong>Son gözden geçirme: 20 Ağustos 2026.</strong> Bu turda kütüphane baştan sona kodla
+  karşılaştırıldı. <a href="#uyari">Uyarı (Alert)</a> bileşeni eklendi (yıkıcı onaylar sheet
+  olarak yazılıyordu; sheet bir <em>görevi</em> barındırır, alert bir <em>kararı</em> sorar) ve
+  <strong>kodda çoktan değişmiş yedi değer</strong> dokümanda hâlâ eskisini gösteriyordu:
+</p>
+<ul class="aciklama" style="margin-top:-8px">
+  <li><a href="#buton">İkincil buton</a> gri değil soluk maviydi, kaldırılmış <code>duz</code>
+    varyantı hâlâ duruyordu, <code>sm</code> butonun 44px dokunma hedefi yoktu.</li>
+  <li><a href="#ilerleme">İlerleme çubuğu</a> <code>width</code> animasyonluydu — kodda 17
+    Ağustos'ta <code>scaleX</code>'e geçmişti (genişlik her karede layout tetikler).</li>
+  <li><a href="#kart-liste">Liste satırı</a> 16px yatay dolgu gösteriyordu, kodda 20;
+    dışarıdaki başlık 4px'ten başlıyordu, kodda 20. İkisi de grafik kartıyla aynı sol kenarda
+    durmak zorunda.</li>
+  <li><a href="#bos">Boş durum</a> 40px/30ch'ti, kodda 48px/28ch.</li>
+  <li><a href="#grafik">Grafik alanı</a> min 160px'ti, kodda 240 (CLS için).</li>
+  <li><a href="#navigasyon">Sidebar</a> camın kenarını 1px çiziyordu; <code>.glass</code> 0,5px
+    — reçete elle kopyalandığı için kopya geride kalmıştı.</li>
+  <li><a href="#kart-liste">Kart içi başlıklı liste</a> varyantı hiç yoktu. Artık ızgarada
+    yanındaki kart kadar uzuyor: fazlalık gövdeye gidiyor, dipnot kartın dibine yapışıyor.</li>
+</ul>
+<p class="aciklama">
+  <strong>Önceki tur: 17 Ağustos 2026.</strong> O turda dört şey değişti —
   tipografi ölçeği <a href="#tipografi">tam tracking tablosuna</a> kavuştu (yedi stil
   gövdenin değerini miras alıyordu), cam yüzeyler
   <a href="#erisilebilirlik">saydamlık ve kontrast tercihlerine</a> karşılık vermeye başladı,
@@ -288,7 +310,7 @@
     <div class="satir" style="margin-top:12px">
       <button type="button" class="btn btn--dolgulu">Üzerime gel</button>
       <button type="button" class="btn btn--renkli">Ben de</button>
-      <button type="button" class="btn btn--duz">Ve ben</button>
+      <button type="button" class="btn btn--renkli">Ve ben</button>
     </div>
   </div>
 
@@ -463,7 +485,7 @@
     <div class="satir">
       <button type="button" class="btn btn--dolgulu" data-ikon="plus" data-boy="18">İşlem Ekle</button>
       <button type="button" class="btn btn--renkli" data-ikon="search" data-boy="18">Filtrele</button>
-      <button type="button" class="btn btn--duz">Vazgeç</button>
+      <button type="button" class="btn btn--renkli">Vazgeç</button>
       <button type="button" class="btn btn--yikici" data-ikon="trash" data-boy="18">Hesabı Sil</button>
       <button type="button" class="btn btn--yikici-renkli" data-ikon="exit" data-boy="18">Çıkış yap</button>
       <button type="button" class="btn btn--dolgulu" disabled>Kaydediliyor…</button>
@@ -738,20 +760,20 @@
         <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
           <span>Market</span><span class="num" style="color:var(--label-2)">3.400,00 / 4.500,00 ₺</span></div>
         <div class="ilerleme" role="progressbar" aria-label="Market bütçesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76" aria-valuetext="%76">
-          <i style="width:76%"></i><span class="pace" style="left:66%"></span></div>
+          <i style="--oran:.76"></i><span class="pace" style="left:66%"></span></div>
       </div>
       <div>
         <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
           <span>Ulaşım</span><span class="num" style="color:var(--label-2)">1.700,00 / 2.000,00 ₺</span></div>
         <div class="ilerleme ilerleme--uyari" role="progressbar" aria-label="Ulaşım bütçesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="85" aria-valuetext="%85">
-          <i style="width:85%"></i><span class="pace" style="left:66%"></span></div>
+          <i style="--oran:.85"></i><span class="pace" style="left:66%"></span></div>
       </div>
       <div>
         <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
           <span>Yeme-içme <span class="rozet rozet--negatif">Aşım</span></span>
           <span class="num" style="color:var(--red-metin)">2.600,00 / 2.000,00 ₺</span></div>
         <div class="ilerleme ilerleme--asim" role="progressbar" aria-label="Yeme-içme bütçesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="%130">
-          <i style="width:100%"></i><span class="pace" style="left:66%"></span></div>
+          <i style="--oran:1"></i><span class="pace" style="left:66%"></span></div>
       </div>
     </div>
   </div>
@@ -834,15 +856,62 @@
           </div>
         </fieldset>
       </div>
-      <div class="grafik-alan">
-        <svg class="sparkline" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Net servet son üç ayda 2,53 milyon TL'den 2,85 milyon TL'ye yükseldi">
-          <defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--blue)" stop-opacity=".28"/>
-            <stop offset="100%" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>
-          <path d="M0,104 L60,96 L120,110 L180,84 L240,90 L300,66 L360,72 L420,48 L480,54 L540,28 L600,20 L600,140 L0,140 Z" fill="url(#gr)"/>
-          <path d="M0,104 L60,96 L120,110 L180,84 L240,90 L300,66 L360,72 L420,48 L480,54 L540,28 L600,20"
-            fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
+      <!-- `gk-govde`: kart ızgarada uzayınca fazlalık BURAYA gidiyor ve
+           `justify-content: center` onu grafiğin üstüne ve altına eşit
+           dağıtıyor. min-height 240 CLS içindir — grafik gelmeden de kart aynı
+           yeri kaplar. -->
+      <div class="gk-govde">
+        <div class="grafik-alan">
+          <svg class="sparkline" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Net servet son üç ayda 2,53 milyon TL'den 2,85 milyon TL'ye yükseldi">
+            <defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--blue)" stop-opacity=".28"/>
+              <stop offset="100%" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0,104 L60,96 L120,110 L180,84 L240,90 L300,66 L360,72 L420,48 L480,54 L540,28 L600,20 L600,140 L0,140 Z" fill="url(#gr)"/>
+            <path d="M0,104 L60,96 L120,110 L180,84 L240,90 L300,66 L360,72 L420,48 L480,54 L540,28 L600,20"
+              fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ornek zemin-grouped">
+    <h3>Izgarada yan yana — ikisi aynı yerde biter</h3>
+    <p class="not">
+      Panoda liste kartı grafik kartının yanında durur ve <strong>ikisi de satırın en uzun
+      kartı kadar uzar</strong>. Fazlalık kartın İÇİNDE değerlendirilir: grafik onu gövdesinde
+      ortalar, liste dipnotunu kartın dibine yapıştırır. Liste kartı hug etseydi (eski hâl)
+      satırın altında ızgara boşluğu görünürdü.
+    </p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch">
+      <!-- Başlık KARTIN İÇİNDE: yanındaki grafik kartı da başlığını içeride
+           taşıyor, ikisinin aynı hizada başlaması gerekiyor. -->
+      <section class="liste liste--kartta">
+        <h4 class="liste-kart-basi">Hesaplar</h4>
+        <div class="liste-govde">
+          <div class="satir-liste">
+            <span class="ikon-yuvarlak" style="background:var(--blue)" data-ikon="bank" data-boy="16"></span>
+            <div class="icerik">Ziraat Vadesiz<span class="alt">TL hesabı</span></div>
+            <div class="sag num">45.230,00 ₺</div>
+          </div>
+          <div class="satir-liste">
+            <span class="ikon-yuvarlak" style="background:var(--indigo)" data-ikon="coins" data-boy="16"></span>
+            <div class="icerik">Dolar Hesabı<span class="alt">Kur donduruldu</span></div>
+            <div class="sag num">1.200,00 $</div>
+          </div>
+        </div>
+        <p class="liste-kart-dipnot">Rakam gerçekle uyuşmuyorsa mutabakat yap.</p>
+      </section>
+
+      <div class="kart grafik-kart">
+        <div class="gk-ust"><div style="flex:1;min-width:0"><h4>Varlık dağılımı</h4></div></div>
+        <div class="gk-govde">
+          <div class="bos">
+            <span class="bos-ikon" data-ikon="chart-pie" data-boy="40"></span>
+            <h4>Dağılım için varlık gerekiyor</h4>
+            <p>Yatırım hesaplarını ekledikçe hangi sepette ne kadar durduğun buraya çıkar.</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1154,13 +1223,13 @@
         <div class="etiketli">
           <span class="ad">Üst bar — çökmüş durum (glass aktif)</span>
           <div class="ustbar glass"><span class="bslk">Portföy</span>
-            <button type="button" class="btn btn--sm btn--duz">Düzenle</button></div>
+            <button type="button" class="btn btn--sm btn--renkli">Düzenle</button></div>
         </div>
         <div class="etiketli" style="margin-top:20px">
           <span class="ad">Üst bar — large title (henüz kaydırılmadı, glass yok)</span>
           <div style="background:var(--bg-grouped);border-radius:var(--radius-ios-md);padding-bottom:12px">
             <div class="ustbar"><span class="bslk" style="opacity:0">Portföy</span>
-              <button type="button" class="btn btn--sm btn--duz">Düzenle</button></div>
+              <button type="button" class="btn btn--sm btn--renkli">Düzenle</button></div>
             <div style="padding:0 16px"><span style="font-size:var(--text-large-title);line-height:var(--lh-large-title);font-weight:700;letter-spacing:.0118em">Portföy</span></div>
           </div>
         </div>
@@ -1231,6 +1300,11 @@
     dört köşe de radius 28, Liquid Glass. Tab bar ve sidebar da aynı dili konuşuyor.
     Grabber 58×4 (Apple Figma ölçüsü). Masaüstünde ortalanmış modale döner.
   </p>
+  <p class="aciklama">
+    ⚠️ <strong>Onay sormak için sheet kullanma</strong> — o iş <a href="#uyari">Uyarı (Alert)</a>'ın.
+    Sheet bir <em>görevi</em> barındırır ve bu yüzden sürüklenerek kapanır, ✕ taşır, geniştir;
+    üçü de bir onay kutusunda zarar verir.
+  </p>
 
   <div class="ipucu">
     <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
@@ -1281,6 +1355,91 @@
   </div>
 </section>
 
+<section class="bolum" id="uyari">
+  <h2>Uyarı (Alert)</h2>
+  <p class="aciklama">
+    Yıkıcı bir kararın onayı — iOS'un <code>UIAlertController</code>'ı.
+    <strong>Sheet'le karıştırılmaması gereken ayrı bir bileşen:</strong>
+    <a href="#sheet">sheet</a> bir <em>görevi</em> barındırır (form doldur, seç, kapat),
+    alert bir <em>kararı</em> sorar (yap / yapma, üçüncü yol yok). HIG bu ayrımı açıkça
+    koyuyor: <em>"Use an alert to get confirmation for a destructive action."</em>
+    Ölçü ~300px, metin ortalı, materyal <a href="#materyal">Frost 6</a> — sheet'in Frost 16'sı
+    değil, çünkü küçük yüzey ince cam taşır.
+  </p>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="info" data-boy="16"></span>
+    <div><strong>20 Ağustos 2026 — onay sheet olarak yazılmıştı.</strong> "Tüm veriyi sıfırla"nın
+      onayı bir sheet'ti ve üç şey birden yanlıştı: aşağı sürüklenerek kapanabiliyordu
+      (kazayla kapanan onay kutusu), sağ üstte bir ✕ vardı (yani "Vazgeç"in yanında ikinci bir
+      çıkış yolu) ve ekran genişliğini kaplıyordu — kararın önüne konan yüzey, kararın
+      kendisinden büyük görünüyordu. Alert olarak yeniden yazıldı; sheet kendi işine döndü.</div>
+  </div>
+
+  <div class="ornek">
+    <button type="button" class="btn btn--yikici" id="uyariAc" data-ikon="trash" data-boy="18">Yıkıcı onayı aç</button>
+    <dialog class="uyari glass" id="sifirla-uyari" role="alertdialog"
+            aria-labelledby="uyari-baslik" aria-describedby="uyari-mesaj">
+      <div class="uyari-govde">
+        <!-- 🔴 SORU BAŞLIKTA VE SAYIYI TAŞIYOR. Eski hâl başlığı "Tüm veriyi
+             sıfırla" yapıp gövdeye "Emin misin?" yazıyordu: ne olacağını
+             söylemeyen bir onay, onay değil refleks üretir. -->
+        <h4 id="uyari-baslik">3 hesap ve 4 bakiye kaydı silinsin mi?</h4>
+        <p id="uyari-mesaj">Hesabın yeni açılmış hâline döner. Bu işlem geri alınamaz.</p>
+      </div>
+      <!-- İki buton yan yana, kılcal çizgiyle bölünmüş; 44 yüksekliğinde.
+           Vazgeç ÖNCE ve yarı kalın: native <dialog> odağı ilk tabbable öğeye
+           veriyor, yani Enter'a basan kullanıcı silmiyor, vazgeçiyor. -->
+      <div class="uyari-eylem">
+        <button type="button" class="uyari-btn uyari-btn--vurgulu" id="uyariKapat">Vazgeç</button>
+        <button type="button" class="uyari-btn uyari-btn--yikici" id="uyariOnay">Sıfırla</button>
+      </div>
+    </dialog>
+  </div>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="check" data-boy="16"></span>
+    <div><strong>Metin kuralı: soru kendi cevabını taşır.</strong> "Emin misin?" yasak —
+      kullanıcıya düşünecek bir şey vermeyen onay, iki kez "evet"e basmayı öğretir ve ikinci
+      tıklama düşünmeden gelir. Somut sayı başlıkta durur (<em>"3 hesap ve 4 bakiye kaydı
+      silinsin mi?"</em>), mesaj en fazla iki kısa cümleyle sonucu ve geri alınamazlığı söyler.
+      Buton etiketi de <strong>eylemin adı</strong>dır: <em>"Sıfırla"</em>, <em>"Evet"</em> değil —
+      "Evet" ancak sorulmayan bir soruya cevap olurdu.</div>
+  </div>
+
+  <div class="ornek">
+    <h3>Kararlar</h3>
+    <div class="izgara">
+      <div><strong>Genişlik 300</strong> <span class="tip tip--subhead" style="color:var(--label-2)">(mobil 280)</span><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">iOS alert'i 270pt; Türkçe daha uzun sardığı için açıldı ama panel olmadığı belli kalıyor</span></div>
+      <div><strong>Radius 14</strong><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">iOS alert'in kendi yarıçapı — ölçekteki <code>md</code> (12) ve <code>lg</code> (18) kart değerleri</span></div>
+      <div><strong>Materyal <code>glass</code></strong> <span class="tip tip--subhead" style="color:var(--label-2)">(Frost 6)</span><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">Küçük yüzey ince cam; sheet ekranın yarısı olduğu için Frost 16 taşır — <a href="#materyal">materyal ağırlığı</a></span></div>
+      <div><strong>Buton 44</strong><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">Tam genişlik, aralarında 0,5px kılcal çizgi. 1px bu ölçekte çerçeve gibi okunur</span></div>
+      <div><strong>Vazgeç · mavi 590</strong><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">Güvenli seçenek görsel olarak da varsayılan; açılışta odak buraya düşer</span></div>
+      <div><strong>Onay · kırmızı 400</strong> <span class="tip tip--subhead" style="color:var(--label-2)">dolgusuz</span><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">Dolgu onu davetkâr yapardı — yıkıcı eylem görünür olmalı, çekici değil</span></div>
+      <div><strong>Çıkış: yalnızca butonlar</strong><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">✕ ve sürükleme yok. Esc ve perde durur, çünkü ikisi de <em>vazgeçmeye</em> düşer</span></div>
+      <div><strong>Hareket: ölçek 1,08 → 1</strong><br>
+        <span class="tip tip--subhead" style="color:var(--label-2)">Kaymaz, yerinde <em>maddeleşir</em>: alert bir gezinme adımı değil, akışın kesilmesi</span></div>
+    </div>
+  </div>
+
+  <div class="ipucu">
+    <span class="ipucu-ikon" data-ikon="info" data-boy="16"></span>
+    <div><strong>Çıkış animasyonu <code>allow-discrete</code> olmadan oynamaz.</strong>
+      <code>dialog.close()</code> <code>display:none</code>'ı anında uyguluyor; <code>display</code>
+      ve <code>overlay</code> ayrık geçiş olarak listelenmezse kapanış tek karede bitiyor ve
+      yalnızca açılış animasyonlu kalıyor. <a href="#sheet">Sheet</a> bu sorunu JS yayıyla
+      çözmüştü — orada sürükleme hızını taşımak da gerekiyordu. Alert'te jest yok, CSS yetiyor.
+      Açılışın ilk karesini <code>@starting-style</code> veriyor.</div>
+  </div>
+</section>
+
 <section class="bolum" id="desen">
   <h2>Desen — Özet ekranı</h2>
   <p class="aciklama">
@@ -1312,12 +1471,12 @@
           <div>
             <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
               <span>Market</span><span class="num" style="color:var(--label-2)">%76</span></div>
-            <div class="ilerleme" role="progressbar" aria-label="Market" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76" aria-valuetext="%76"><i style="width:76%"></i><span class="pace" style="left:66%"></span></div>
+            <div class="ilerleme" role="progressbar" aria-label="Market" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76" aria-valuetext="%76"><i style="--oran:.76"></i><span class="pace" style="left:66%"></span></div>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:var(--text-subhead);margin-bottom:6px">
               <span>Yeme-içme <span class="rozet rozet--negatif">Aşım</span></span><span class="num" style="color:var(--red-metin)">%130</span></div>
-            <div class="ilerleme ilerleme--asim" role="progressbar" aria-label="Yeme-içme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="%130"><i style="width:100%"></i><span class="pace" style="left:66%"></span></div>
+            <div class="ilerleme ilerleme--asim" role="progressbar" aria-label="Yeme-içme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="%130"><i style="--oran:1"></i><span class="pace" style="left:66%"></span></div>
           </div>
         </div>
       </div>

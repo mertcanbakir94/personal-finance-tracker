@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Ikon } from "@/components/ikon";
+import { useBildirim } from "@/components/layout/bildirimler";
 import { useAksiyon, useOrnekVeri } from "@/components/layout/kabuk";
 import { Sayfa } from "@/components/layout/sayfa";
 import { BosDurum } from "@/components/ui/bos-durum";
@@ -8,6 +10,7 @@ import { Buton } from "@/components/ui/buton";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Rozet } from "@/components/ui/rozet";
 import { GRUP_ADI, type HesapGrubu } from "@/config/taksonomi";
+import { hesapArsivle } from "@/features/hesaplar/actions";
 import { type HesapKaydi, kayittanHesap } from "@/features/hesaplar/tipler";
 import { tarih, tl } from "@/lib/bicimle";
 import { HESAP_TIPI_ADI, HESAP_TIPI_IKONU, hesaplar } from "@/lib/ornek-veri";
@@ -44,7 +47,8 @@ const DIPNOT: Record<HesapGrubu, string> = {
  * zaten kapalı (`lib/ornek-veri-kapisi.ts`): iki küme hiçbir zaman aynı listede
  * görünmüyor.
  *
- * ⚠️ **"Arşiv" bölümü kaldırıldı** (kullanıcı kararı 10 Ağu 2026). İki sebep:
+ * 🔴 **"Arşiv" bölümü 20 Ağu 2026'da GERİ GELDİ** — ve bu sefer doğru alandan
+ * okuyor. 10 Ağustos'ta iki sebeple kaldırılmıştı:
  *
  * 1. Arayüzü bozuktu: `ListeGrup` kart + ayırıcı çizen bir kap, içine düz bir
  *    `<p className="px-5">` konmuştu; boş durum kartın kenarlarını taşan bir hap
@@ -55,11 +59,47 @@ const DIPNOT: Record<HesapGrubu, string> = {
  *    "takip et ama net servete katma". İkisi karıştırıldığı için net servete
  *    girmeyen AKTİF bir hesap arşivlenmiş gibi görünüyordu.
  *
- * Sorgu artık `aktif = true` süzüyor (`features/hesaplar/sorgular.ts`), yani
- * arşiv listesi geri geldiğinde doğru alandan okuyacak.
+ * Şimdi liste `arsivlenmisHesaplariGetir()`ten geliyor (`aktif = false`), yani
+ * ikinci hata yapısal olarak tekrarlanamıyor: bölüm artık `netDegereDahil`
+ * alanına hiç bakmıyor.
+ *
+ * ⚠️ Bölümün geri gelmesi ŞARTTI, süs değil: 20 Ağustos'ta hesabı arşivleyen
+ * eylem yazıldı (`features/hesaplar/actions.ts › hesapArsivle`). Geri alma yolu
+ * olmasaydı arşivleme tek yönlü bir kapı olurdu — yanlışlıkla kapatılan hesabı
+ * kullanıcı hiçbir ekrandan geri getiremezdi.
  */
-export function HesapListesi({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) {
+export function HesapListesi({
+  kayitlar,
+  arsiv,
+}: {
+  kayitlar: readonly HesapKaydi[];
+  /** `aktif = false` olanlar — yalnızca geri almak için listeleniyor. */
+  arsiv: readonly HesapKaydi[];
+}) {
   const ac = useAksiyon();
+  const bildir = useBildirim();
+  /* Hangi satırın geri alma isteği uçuşta — butonlar tek tek kilitleniyor.
+     Tek bir boolean olsaydı bir satıra basınca hepsi pasifleşirdi. */
+  const [donen, setDonen] = useState<string | null>(null);
+
+  /*
+   * 🔴 GERİ ALMA ONAY SORMUYOR. Arşivlemenin kendisi onaylı (hesabın kendi
+   * sayfasında, `Uyari` ile); geri almak zararsız ve zaten bir düzeltme
+   * eylemi. Her iki yöne de onay koymak kullanıcıyı hata yaptığı için ikinci
+   * kez durdurmak olurdu.
+   */
+  const geriAl = async (hesapId: string, ad: string) => {
+    setDonen(hesapId);
+    const sonuc = await hesapArsivle(hesapId, false);
+    setDonen(null);
+
+    bildir(
+      sonuc.hata === undefined
+        ? { ton: "basari", baslik: "Hesap geri alındı", aciklama: `${ad} yeniden listelerde.` }
+        : { ton: "hata", baslik: "Geri alınamadı", aciklama: sonuc.hata },
+    );
+  };
+
   /* Örnek hesaplar yalnızca yöneticiye ve yalnızca gerçek hesap yokken —
      `lib/ornek-veri-kapisi.ts`. */
   const ornekVeri = useOrnekVeri();
@@ -153,6 +193,59 @@ export function HesapListesi({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
             </ListeGrup>
           );
         })}
+
+        {/*
+          🔴 ARŞİV BÖLÜMÜ GERİ GELDİ (20 Ağu 2026). 10 Ağustos'ta kaldırılmıştı
+          çünkü bozuktu ve YANLIŞ ALANI okuyordu: `!netDegereDahil` olanları
+          arşivde sayıyor, yani "takip et ama net servete katma" ile "kapatıldı"
+          birbirine karışıyordu. Şimdi doğru alandan geliyor — sorgu
+          `aktif = false` süzüyor (`features/hesaplar/sorgular.ts`).
+
+          Bölüm arşiv BOŞKEN hiç çizilmiyor: kapatılmış hesabı olmayan kullanıcı
+          için boş bir "Arşiv" başlığı yalnızca gürültü. Boş durum ancak
+          kullanıcının doldurabileceği bir yerde anlamlı.
+        */}
+        {arsiv.length > 0 && (
+          <ListeGrup
+            baslik="Arşiv"
+            dipnot="Kapatılmış hesaplar. Bakiye geçmişleri duruyor; geri aldığında listelere ve net servete dönerler."
+          >
+            {arsiv.map((kayit) => {
+              const hesap = kayittanHesap(kayit);
+              return (
+                <ListeSatir
+                  key={hesap.id}
+                  chevronlu={false}
+                  sol={
+                    <Ikon
+                      ad={HESAP_TIPI_IKONU[hesap.tip]}
+                      boy={18}
+                      className="shrink-0 text-[var(--label-3)]"
+                    />
+                  }
+                  sag={
+                    <Buton
+                      gorunum="renkli"
+                      boy="sm"
+                      disabled={donen !== null}
+                      onClick={() => void geriAl(hesap.id, hesap.ad)}
+                    >
+                      {donen === hesap.id ? "Alınıyor…" : "Geri al"}
+                    </Buton>
+                  }
+                >
+                  {/* Ad soluk: satır artık bir hedef değil, bekleyen bir kayıt.
+                      Tıklanabilir de değil — arşivdeki hesabın detay sayfası
+                      `aktif = true` süzgeci yüzünden 404 verirdi. */}
+                  <span className="block truncate text-body text-[var(--label-2)]">{hesap.ad}</span>
+                  <span className="block truncate text-footnote text-[var(--label-3)]">
+                    {HESAP_TIPI_ADI[hesap.tip]} · {hesap.kurum}
+                  </span>
+                </ListeSatir>
+              );
+            })}
+          </ListeGrup>
+        )}
       </div>
     </Sayfa>
   );

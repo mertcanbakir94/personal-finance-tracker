@@ -69,6 +69,11 @@ export function Anahtar({ acik, degistir, etiket, devreDisi }: AnahtarProps) {
       onClick={() => degistir(!acik)}
       className={sinif(
         "group relative h-7 w-16 shrink-0 rounded-full disabled:opacity-50",
+        /* Görsel track 64×28 ama dokunma hedefi `after` ile 72×44: 28px, HIG'in
+           44px eşiğinin altında (AGENTS › HIG kuralları). `ui/sheet.tsx › Kapat`
+           ile aynı desen — çevrede başka kontrol yok, dört yöne genişlemek
+           güvenli. */
+        "after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']",
         "transition-colors duration-[var(--sure-hizli)]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
         acik ? "bg-[var(--green)]" : "bg-[var(--anahtar-kapali)]",

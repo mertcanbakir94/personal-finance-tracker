@@ -167,8 +167,7 @@ export function KullaniciDuzenleSheet({
                   <p className="flex items-start gap-2 text-subhead text-[var(--red-metin)]">
                     <Ikon ad="triangle-warning" boy={16} className="mt-0.5 shrink-0" />
                     <span>
-                      {kullanici.kullaniciAdi} kullanıcısı ve tüm finansal verisi silinsin mi? Bu
-                      geri alınamaz.
+                      {kullanici.kullaniciAdi} ve tüm finansal verisi silinsin mi? Geri alamazsın.
                     </span>
                   </p>
                   <div className="flex gap-2">

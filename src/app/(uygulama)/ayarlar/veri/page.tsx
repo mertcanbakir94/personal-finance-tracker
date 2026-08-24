@@ -6,11 +6,13 @@ import { Buton } from "@/components/ui/buton";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Rozet } from "@/components/ui/rozet";
 import { hesapVarMi } from "@/features/hesaplar/sorgular";
+import { sifirlanacakOzet } from "@/features/veri/sorgular";
 import { gorelizaman, tarihUzun } from "@/lib/bicimle";
 import { oturumProfili } from "@/lib/kimlik";
 import { type CronKaydi, cronKayitlari } from "@/lib/ornek-ayarlar";
 import { type TazelikSatiri, tazelik } from "@/lib/ornek-veri";
 import { ornekVeriGorunur } from "@/lib/ornek-veri-kapisi";
+import { SifirlaKarti } from "./sifirla-karti";
 
 export const metadata = { title: "Veri" };
 
@@ -45,8 +47,16 @@ export default async function VeriAyarlariSayfasi() {
   /* Örnek veri yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. Tazelik ve
      cron satırları da o kümeden geliyor; alt kullanıcıya kendi verisiyle
      ilgisiz bir "6 sembolden 5'i güncellendi" satırı göstermek yanlış. */
-  /* İki okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. */
-  const [profil, gercekHesapVar] = await Promise.all([oturumProfili(), hesapVarMi()]);
+  /* Üç okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. */
+  const [profil, gercekHesapVar, sifirlamaOzeti] = await Promise.all([
+    oturumProfili(),
+    hesapVarMi(),
+    /* Sayım her açılışta yapılıyor: onay kutusundaki rakam kartla birlikte
+       gelmezse kullanıcı "emin misin"e ikinci bir bekleme ile ulaşırdı.
+       Yönetici olmayan için sonuç kullanılmıyor — RLS zaten kendi satırlarını
+       saydırıyor, yani sızan bir bilgi de yok. */
+    sifirlanacakOzet(),
+  ]);
   const ornekVeri = ornekVeriGorunur(profil?.rol, gercekHesapVar);
   const gorunenTazelik = ornekVeri ? tazelik : [];
   const gorunenCron = ornekVeri ? cronKayitlari : [];
@@ -139,6 +149,18 @@ export default async function VeriAyarlariSayfasi() {
             );
           })}
         </ListeGrup>
+
+        {/*
+          🔴 SIFIRLAMA YALNIZCA YÖNETİCİYE ve sayfanın EN ALTINDA (kullanıcı
+          kararı, 20 Ağu 2026). Buradaki gizleme yalnızca sunum; asıl yetki
+          kontrolü `features/veri/actions.ts`in ilk satırında — Server Action
+          istemciden doğrudan çağrılabildiği için arayüzdeki koşula güvenilmez
+          (AGENTS §9).
+
+          Yeri de karar: export bloğunun ardında duruyor, yani "verini al"dan
+          sonra "verini sil". Apple'ın Genel › Aktar veya Sıfırla düzeni.
+        */}
+        {profil?.rol === "admin" && <SifirlaKarti ozet={sifirlamaOzeti} />}
       </div>
     </Sayfa>
   );

@@ -401,8 +401,27 @@ export function Bildirim({
           <span className="sr-only">{t.sesli} </span>
           {baslik}
         </span>
+        {/*
+          🔴 AÇIKLAMA İKİ SATIRA SARIYOR, `truncate` DEĞİL (20 Ağu 2026).
+          `truncate` (`white-space: nowrap`) cümleyi ilk satırın sonunda
+          kesiyordu: 360px'lik yığında ikon ve dolgu düştükten sonra metne
+          ~284px kalıyor, yani ~36 karakter. "Hesabın yeni açılmış hâlinde —
+          hesap ekleyerek baştan başlayabilirsin." orada "hesap ekl…" diye
+          kesiliyor ve bildirimin TEK işi olan "ne oldu, şimdi ne yapayım"
+          cevabı yarıda kalıyordu.
+
+          İki satır Apple'ın kendi banner'ıyla aynı: başlık tek satır, gövde
+          toplanmış hâlde iki satır, gerisi kırpılır. `line-clamp-2` üst sınırı
+          koruyor, yani kart yığında sınırsız büyüyemiyor.
+
+          ⚠️ Başlıktaki `truncate` KALIYOR: başlık zaten kısa olmak zorunda ve
+          iki satıra sarması ikon hizasını bozardı.
+
+          Yalnızca metni kısaltmak yetmezdi: uzunluk hesap adına, sayıya ve
+          ileride çeviriye göre değişiyor. Sarma sorunu kaynağında çözüyor.
+        */}
         {aciklama && (
-          <span className="block truncate text-subhead text-[var(--label-2)]">{aciklama}</span>
+          <span className="line-clamp-2 block text-subhead text-[var(--label-2)]">{aciklama}</span>
         )}
       </span>
     </output>

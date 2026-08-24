@@ -545,11 +545,26 @@ code {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+/* 🔴 `sm` GÖRSELDE 32, DOKUNMA HEDEFİNDE 44. Düz `height: 32px` HIG'in 44×44
+   eşiğini ihlal ediyordu (ölçüldü — `elementFromPoint` isabet testi: yatayda
+   geçiyor, dikeyde kalıyordu). Çözüm görseli büyütmek DEĞİL: `sm` zaten yoğun
+   bağlamlar için var, 44'e çıkarmak `md` ile farkını silerdi. `::after` hedefi
+   dikeyde 6+6 px genişletiyor.
+
+   ⚠️ YALNIZCA DİKEY: `sm` butonlar yatayda zaten 44'ün üstünde ve yanlara
+   taşmak komşu kontrolün tıklamasını çalardı. Aynı desen `.segment label` ve
+   araç ipucunda da var. */
 .btn--sm {
+  position: relative;
   height: 32px;
   padding: 0 12px;
   border-radius: var(--radius-ios-sm);
   font-size: var(--text-subhead);
+}
+.btn--sm::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
 }
 .btn--lg {
   height: 50px;
@@ -562,14 +577,30 @@ code {
 .btn--dolgulu:hover {
   background: var(--blue-aksiyon-hover);
 }
+/* 🔴 İKİNCİL BUTONLAR GRİ, SOLUK MAVİ DEĞİL (12 Ağu 2026 kullanıcı kararı).
+   Doküman 20 Ağu 2026'ya kadar eski hâli gösteriyordu: %15 mavi tint + mavi
+   metin. Yan yana geldiğinde — "Sat" ile "Düzenle", "Vazgeç" ile "Kaydı sil" —
+   iki mavi ton yarışıyor, hangisinin birincil olduğu okunmuyordu. Aksiyon
+   rengi TEK bir eylem için ayrılmalı; ikincil olan geri çekilmeli.
+
+   Gri uydurulmuş bir renk değil: `Fills/Secondary` token'ı (`--fill-2`),
+   listelerde ve girdilerde zaten kullanılan nötr dolgu. Yan fayda: metin artık
+   `--label` (tam kontrast), yani hover'da zemin KOYULAŞABİLİYOR — accent
+   metinli varyantta bu AA'nın altına düşürüyordu. */
 .btn--renkli {
-  background: color-mix(in srgb, var(--blue) 15%, transparent);
-  color: var(--blue-metin);
+  background: var(--fill-2);
+  color: var(--label);
 }
-.btn--duz {
-  background: transparent;
-  color: var(--blue-metin);
+.btn--renkli:hover {
+  background: var(--hover-guclu);
 }
+
+/* ⛔ `.btn--duz` (şeffaf zemin + accent metin) KALDIRILDI — aynı 12 Ağu 2026
+   kararı. Dört kullanımının dördü de vazgeç/ikincil eylemdi ve `renkli`ye
+   taşındı. Varyantı boş bırakmak yerine silindi: kalsaydı biri onu seçip aynı
+   sorunu (yan yana iki mavi) geri getirirdi. Artık şeffaf zeminli varyant yok
+   — her ikincil eylem aynı gri dolguyu kullanıyor, böylece "Vazgeç" bir
+   ekranda düğme bir ekranda metin gibi görünmüyor. */
 .btn--yikici {
   background: var(--red-aksiyon);
   color: #fff;
@@ -966,13 +997,21 @@ code {
   border-radius: var(--radius-ios-lg);
   padding: 20px;
 }
+/* 🔴 DIŞARIDAKİ BAŞLIK 20px'TEN BAŞLAR, 4'ten değil (doküman 20 Ağu 2026'ya
+   kadar 4 gösteriyordu). Başlık kartın kenarıyla değil, kartın İÇİNDEKİ satır
+   içeriğiyle aynı sütunda hizalanır — referansta (macOS Sistem Ayarları) da
+   başlık satırdaki ikonun hizasındadır. `.satir-liste` de 20 taşıyor.
+
+   Boşluk 8: başlık kendi kartına yapışık, bir sonraki gruptan ise sayfanın
+   24'ü kadar uzak. Aidiyet bu farktan okunuyor — eşit boşlukta başlığın hangi
+   karta ait olduğu belirsizleşirdi. */
 .liste-baslik {
-  margin: 0 4px 8px;
+  margin: 0 20px 8px;
   font-size: var(--text-subhead);
   font-weight: 590;
 }
 .liste-dipnot {
-  margin: 8px 4px 0;
+  margin: 8px 20px 0;
   font-size: var(--text-footnote);
   color: var(--label-2);
 }
@@ -981,12 +1020,51 @@ code {
   border-radius: var(--radius-ios-lg);
   background: var(--bg-card);
 }
+
+/* ── Başlığı KARTIN İÇİNDE olan liste ──────────────────────────────────
+   `ListeGrup baslikYeri="kartta"` · 20 Ağu 2026'da eklendi
+
+   Panoda liste bir "bölüm" değil, ızgarada `.grafik-kart`ın yanında duran bir
+   KART. Grafik kartı başlığını içeride taşıdığı için ikisinin aynı hizada
+   başlaması gerekiyor — dışarıdaki başlık deseni burada satırı 22px yukarı
+   kaydırırdı.
+
+   🔴 KART GERİLİYOR, İÇİ HUG EDİYOR. Izgara kartı satırın en uzun kartına
+   kadar uzattığında fazla yükseklik `flex: 1` gövdeye gidiyor: satırlar üstte
+   kalıyor, dipnot kartın DİBİNE yapışıyor. Önceki çözüm kartın kendisini
+   `align-self: start` ile hug ettiriyordu ve kısa liste yanındaki uzun karta
+   göre eksik kalıyor, satırın altında ızgara boşluğu görünüyordu. */
+.liste--kartta {
+  display: flex;
+  flex-direction: column;
+}
+.liste--kartta > .liste-kart-basi {
+  flex: none;
+  padding: 20px 20px 12px;
+  font-size: var(--text-headline);
+  line-height: var(--lh-headline);
+  font-weight: 590;
+}
+.liste--kartta > .liste-govde {
+  flex: 1;
+}
+.liste--kartta > .liste-kart-dipnot {
+  flex: none;
+  margin: 0;
+  padding: 12px 20px 20px;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+/* Yatay dolgu 20 (px-5), 16 DEĞİL — doküman 20 Ağu 2026'ya kadar 16
+   gösteriyordu. Sayı keyfî değil: kart içi başlık, satır içeriği ve
+   `.grafik-kart`ın `padding: 20`si AYNI sol kenardan başlamak zorunda. 16'da
+   liste satırı yanındaki grafik kartından 4px içeride duruyordu. */
 .satir-liste {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  padding: 11px 16px;
+  padding: 11px 20px;
   border-bottom: 0.5px solid var(--separator-v);
   color: inherit;
   text-decoration: none;
@@ -1085,12 +1163,30 @@ code {
   background: var(--fill-3);
   overflow: hidden;
 }
+/* 🔴 `scaleX`, `width` DEĞİL (17 Ağu 2026). Doküman 20 Ağu 2026'ya kadar
+   genişlik animasyonu gösteriyordu: her karede yeniden düzen hesabı (layout)
+   tetikliyor, oysa `transform` compositor'da kalıyor. Kural projenin her
+   yerinde aynı — yalnızca `transform` ve `opacity` animasyonlanır.
+
+   `transform-origin: left`: ölçek soldan büyüyor; varsayılan merkez olsaydı
+   dolgu iki yana birden açılırdı.
+
+   ⚠️ Ölçek sağdaki yuvarlak ucu da eziyor — ama çubuk 4px yüksek, yani yarıçap
+   2px; %10'a inen bir dolguda bile sapma yarım pikselin altında. Kap
+   `overflow: hidden` + tam yuvarlak olduğu için sol uç zaten kabın kendi
+   köşesinden kesiliyor.
+
+   Demoda dolgu `style="--oran: .76"` ile veriliyor; React tarafında aynı sayı
+   `transform: scaleX()` olarak inline yazılıyor. */
 .ilerleme > i {
   display: block;
   height: 100%;
+  width: 100%;
   border-radius: 999px;
   background: var(--blue);
-  transition: width var(--sure-normal) var(--ease-ios);
+  transform-origin: left;
+  transform: scaleX(var(--oran, 0));
+  transition: transform var(--sure-normal) var(--ease-ios);
 }
 .ilerleme--uyari > i {
   background: var(--orange);
@@ -1107,13 +1203,15 @@ code {
 }
 
 /* Boş durum */
+/* Dikey dolgu 48 (py-12), 40 değil: boş durum bir kartın İÇİNİ dolduruyor ve
+   40'ta metin kartın üst kenarına fazla yakın duruyordu. */
 .bos {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 40px 24px;
+  padding: 48px 24px;
   text-align: center;
 }
 .bos .bos-ikon {
@@ -1124,9 +1222,11 @@ code {
   font-size: var(--text-headline);
   font-weight: 590;
 }
+/* 28ch, 30 değil: ölçü satır uzunluğu için — 6 kolonluk bir kartta 30ch
+   açıklamayı üç satıra sarıyordu. */
 .bos p {
   margin: 0;
-  max-width: 30ch;
+  max-width: 28ch;
   font-size: var(--text-subhead);
   color: var(--label-2);
 }
@@ -1295,7 +1395,11 @@ code {
   background: light-dark(rgb(255 255 255 / 0.7), rgb(30 30 30 / 0.7));
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
+  /* 0,5px — `.glass`ın kendi değeri. Burada bir ara 1px yazılmıştı: reçete
+     elle kopyalandığı için `.glass` değişince bu kopya geride kalmıştı. Cam
+     kenarı bir çerçeve değil, camın kalınlığının yakaladığı ışık; 1px onu
+     çizgiye dönüştürüyor. */
+  border: 0.5px solid light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
   border-radius: var(--radius-ios-lg);
   box-shadow:
     inset 0 0.5px 0 0 rgb(255 255 255 / 0.55),
@@ -1480,6 +1584,137 @@ dialog.sheet::backdrop {
 .sheet-tutamak {
   touch-action: none;
 }
+
+/* ── Uyarı (Alert) — kararın önüne çıkan katman ────────────────────────
+   Bileşen: `src/components/ui/uyari.tsx` · bölüm: #uyari
+
+   🔴 SHEET'İN KÜÇÜK HÂLİ DEĞİL, AYRI BİR BİLEŞEN. Sheet bir görevi barındırır,
+   alert bir kararı sorar. Farkın ölçüye yansıması: sheet 520px'e kadar açılıp
+   kenardan 12px duruyor, alert ekranın ortasında 300px'te kalıyor.
+
+   Materyal `glass` (Frost 6), `glass-medium` DEĞİL: küçük yüzey ince cam
+   taşır — #materyal bölümündeki ağırlık kuralı. */
+dialog.uyari {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(300px, calc(100vw - 40px));
+  max-width: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--label);
+  /* 14: iOS alert'in kendi yarıçapı. Ölçekteki md (12) ve lg (18) kart
+     değerleri — alert kart değil. */
+  border-radius: 14px;
+
+  /* 🔴 KAYMIYOR, YERİNDE MADDELEŞİYOR: ölçek + opaklık birlikte. Sheet
+     aşağıdan geliyor çünkü bir YERE gidiyor; alert'in öyle bir yeri yok,
+     akışın kesilmesi. 1,08 bilinçli olarak küçük — daha büyük bir sıçrama
+     "patlama" gibi okunuyor ve alert'in sakin olması gerekiyor.
+
+     ⚠️ `allow-discrete` OLMADAN ÇIKIŞ OYNAMAZ: `close()` `display:none`'ı
+     anında uyguluyor. `@starting-style` de açılışın ilk karesini veriyor —
+     o olmadan giriş de atlanıyor. */
+  opacity: 0;
+  transform: scale(1.08);
+  transition:
+    opacity var(--sure-normal) var(--ease-ios),
+    transform var(--sure-normal) var(--ease-ios),
+    overlay var(--sure-normal) allow-discrete,
+    display var(--sure-normal) allow-discrete;
+}
+dialog.uyari[open] {
+  opacity: 1;
+  transform: scale(1);
+}
+@starting-style {
+  dialog.uyari[open] {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+/* Perde: karartma var, BULANIKLIK YOK. Alert'in kendi camı arkasındakini
+   zaten bulanıklaştırıyor; perdeye ikinci bir blur koymak iki saydam yüzeyi
+   üst üste bindirirdi — HIG'in açıkça yasakladığı şey. */
+dialog.uyari::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background-color var(--sure-normal) var(--ease-ios),
+    overlay var(--sure-normal) allow-discrete,
+    display var(--sure-normal) allow-discrete;
+}
+dialog.uyari[open]::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+@starting-style {
+  dialog.uyari[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+
+/* Gövde ORTALI: alert'in kendi hizası bu — kart ve liste soldan hizalanır. */
+.uyari-govde {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  text-align: center;
+  text-wrap: pretty;
+}
+.uyari-govde h4 {
+  margin: 0;
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
+  letter-spacing: var(--text-headline--letter-spacing);
+  font-weight: var(--text-headline--font-weight);
+  color: var(--label);
+}
+.uyari-govde p {
+  margin: 0;
+  font-size: var(--text-footnote);
+  line-height: 1.35;
+  color: var(--label-2);
+}
+
+.uyari-eylem {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 0.5px solid var(--separator-v);
+}
+.uyari-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: var(--text-body);
+  letter-spacing: var(--text-body--letter-spacing);
+  color: var(--blue-aksiyon);
+  cursor: pointer;
+  transition: background-color var(--sure-hizli) var(--ease-ios);
+}
+.uyari-btn + .uyari-btn {
+  border-left: 0.5px solid var(--separator-v);
+}
+.uyari-btn:hover {
+  background: var(--hover-yuzey);
+}
+/* Basılı hâl `:active` ile, yani PARMAK İNERKEN — HIG'in ilk kuralı tepkinin
+   bırakışta değil basışta gelmesi. */
+.uyari-btn:active {
+  background: var(--hover-guclu);
+}
+/* Güvenli seçenek yarı kalın: odak zaten buraya düşüyor, ağırlık onu görsel
+   olarak da varsayılan yapıyor. iOS'ta iptal rolünün kalın olma sebebi bu. */
+.uyari-btn--vurgulu {
+  font-weight: 590;
+}
+/* Yıkıcı eylem kırmızı ama DOLGUSUZ — dolgu onu davetkâr yapardı. */
+.uyari-btn--yikici {
+  color: var(--red-metin);
+}
 @keyframes sheet-yukari {
   from {
     transform: translateY(100%);
@@ -1545,6 +1780,27 @@ dialog.sheet::backdrop {
   margin: 0;
   font-size: var(--text-headline);
   font-weight: 590;
+}
+/* ── Grafik kartı: kart gerilir, gövde fazlalığı ORTALAR ───────────────
+   `GrafikKart` · min yükseklik 240 (doküman 20 Ağu 2026'ya kadar 160)
+
+   Sayı CLS içindir: grafik gelmeden önce de kart aynı yüksekliği kaplamalı,
+   yoksa veri düşünce sayfa zıplıyor.
+
+   🔴 `justify-content: center`: kart ızgarada yanındaki kadar uzadığında
+   fazlalık grafiğin ALTINA yığılmıyor, üstüne ve altına eşit dağılıyor —
+   boşluk kasıtlı görünüyor, artık değil. Liste kartı bunun yerine dipnotu dibe
+   yapıştırıyor (`.liste--kartta`); ikisi de altında ölü alan bırakmıyor. */
+.grafik-kart {
+  display: flex;
+  flex-direction: column;
+}
+.grafik-kart .gk-govde {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 240px;
 }
 .grafik-alan {
   min-height: 160px;

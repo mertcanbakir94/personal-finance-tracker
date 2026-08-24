@@ -1,4 +1,4 @@
-import { hesaplariGetir } from "@/features/hesaplar/sorgular";
+import { arsivlenmisHesaplariGetir, hesaplariGetir } from "@/features/hesaplar/sorgular";
 import { HesapListesi } from "./hesap-listesi";
 
 export const metadata = { title: "Hesaplar" };
@@ -18,7 +18,9 @@ export const metadata = { title: "Hesaplar" };
  * düşündürürdü. Fırlatınca Next'in hata sınırı devreye giriyor.
  */
 export default async function HesapAyarlariSayfasi() {
-  const kayitlar = await hesaplariGetir();
+  /* İki okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. Arşiv
+     sorgusu hata hâlinde boş dönüyor, yani bu sayfayı düşürmüyor. */
+  const [kayitlar, arsiv] = await Promise.all([hesaplariGetir(), arsivlenmisHesaplariGetir()]);
 
-  return <HesapListesi kayitlar={kayitlar} />;
+  return <HesapListesi kayitlar={kayitlar} arsiv={arsiv} />;
 }
