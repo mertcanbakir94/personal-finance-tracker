@@ -18,6 +18,11 @@ interface TarihGirdiProps {
   hata?: string;
   className?: string;
   id?: string;
+  /**
+   * Seçilebilecek en geç gün (dahil), ISO. Gelir/giderde `bugunIso()`:
+   * ileri tarihli kayıt bakiye serisini bozuyordu (`features/islemler`).
+   */
+  enGec?: string;
 }
 
 /**
@@ -52,6 +57,7 @@ export function TarihGirdi({
   hata,
   className,
   id,
+  enGec,
 }: TarihGirdiProps) {
   const otoId = useId();
   const alanId = id ?? otoId;
@@ -137,7 +143,7 @@ export function TarihGirdi({
             `Takvim`in içinde değil: "Bugün" satırının da aynı hizada bitmesi
             gerekiyor. */}
         <div className="mx-auto w-full max-w-[344px]">
-          <Takvim deger={gecerli ? deger : null} degistir={sec} etiketId={etiketId} />
+          <Takvim deger={gecerli ? deger : null} degistir={sec} etiketId={etiketId} enGec={enGec} />
 
           {/* "Bugün" kısayolu: girilen kayıtların ezici çoğunluğu bugüne ait
               (A7 akışı, kullanici-akislari.md §7). Izgarada bugünü aramak

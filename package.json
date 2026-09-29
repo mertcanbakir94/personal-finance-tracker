@@ -15,6 +15,8 @@
     "typecheck": "tsc --noEmit",
     "ikon:uret": "node scripts/ikon-uret.mjs && biome check --write src/components/ikon/yollar.ts src/components/ikon/kaynak docs/ikonlar.js",
     "admin:olustur": "tsx --env-file=.env.local scripts/admin-olustur.ts",
+    "bakiye:onar": "tsx --env-file=.env.local scripts/bakiye-onar.ts",
+    "tekrar:uret": "tsx scripts/tekrar-uret.ts",
     "fiyat:cek": "tsx scripts/fiyat-cek.ts",
     "katalog:guncelle": "tsx scripts/katalog-guncelle.ts",
     "fiyat:backfill": "tsx scripts/backfill.ts",

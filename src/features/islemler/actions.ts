@@ -1,33 +1,45 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  hesapNoktalari,
+  kurusaCevir,
+  noktalariYaz,
+  snapshotSatiri,
+} from "@/features/hesaplar/bakiye-yazimi";
+import { hareketiIsle, islemEtkisi } from "@/lib/bakiye-defteri";
+import { bugunIso } from "@/lib/bicimle";
 import { oturumProfili } from "@/lib/kimlik";
 import { kategoriler } from "@/lib/ornek-veri";
 import { supabaseSunucu } from "@/lib/supabase/server";
 import { EN_UZUN_NOT, type IslemGirdisi, type IslemSonucu } from "./tipler";
 
 /**
- * Gelir/gider YAZMA.
+ * Gelir/gider YAZMA ve SİLME.
  *
- * 🔴 İKİ SATIR YAZILIYOR, BİR DEĞİL:
+ * 🔴 İKİ TABLO YAZILIYOR, BİR DEĞİL:
  *
  *   1. `islemler`            — olayın kendisi (AKIŞ)
- *   2. `bakiye_snapshotlari` — hesabın o günkü yeni bakiyesi (DURUŞ)
+ *   2. `bakiye_snapshotlari` — hesabın o günden itibaren bakiyesi (DURUŞ)
  *
  * Yalnızca birincisi yazılsaydı kullanıcı 5.000 ₺ maaş girer, net serveti
  * kıpırdamaz ve "yine kaydolmadı" derdi. Yalnızca ikincisi yazılsaydı para
- * değişir ama nereden geldiği kaybolurdu. Şemanın ayrımı tam olarak bu:
- * `islemler` akışı tutuyor, `bakiye_snapshotlari` duruşu.
+ * değişir ama nereden geldiği kaybolurdu.
  *
- * 🔴 SERVICE-ROLE YOK — kullanıcının kendi oturumu yetiyor; `islemler` üzerinde
- * `sahibi_hepsi` politikası var (`20260820120000_islemler.sql`). RLS'i bypass
- * eden anahtarı normal yetkinin yettiği bir yazma için kullanmak en az yetki
- * ilkesine aykırı olurdu (AGENTS §9-10).
+ * 🔴 HAREKET SONRAKİ SNAPSHOT'LARI DA KAYDIRIYOR (29 Eyl 2026). Eskiden yalnızca
+ * kendi gününe yazılıyordu; bugün açılan karta dünkü harcama girilince güncel
+ * bakiye 0 kalıyor ve liste "▲ +54.066 ₺" gösteriyordu (kullanıcı bildirdi).
+ * Kural ve gerekçesi tek yerde: `lib/bakiye-defteri.ts`.
  *
- * ⚠️ ATOMİK DEĞİL. Supabase istemcisi çok ifadeli işlem açamıyor. Sıra bilinçli:
- * önce `islemler`, sonra snapshot. Snapshot yazılamazsa işlem kaydı ortada
- * kalıyor — bu, tersinin (bakiye değişmiş ama sebebi kayıp) yanında çok daha az
- * zararlı ve hata mesajı kullanıcıya durumu açıkça söylüyor.
+ * 🔴 SERVICE-ROLE YOK — kullanıcının kendi oturumu yetiyor; iki tabloda da
+ * `sahibi_hepsi` politikası var. RLS'i bypass eden anahtarı normal yetkinin
+ * yettiği bir yazma için kullanmak en az yetki ilkesine aykırı olurdu
+ * (AGENTS §9-10).
+ *
+ * ⚠️ TEK VERİTABANI İŞLEMİ DEĞİL — Supabase istemcisi çok ifadeli işlem
+ * açamıyor. Onun yerine telafi: ikinci yazma düşerse birincisi geri alınıyor.
+ * Snapshot'lar tek `upsert` ile yazılıyor, yani seri kendi içinde yarım
+ * kalamıyor (`features/hesaplar/bakiye-yazimi.ts › noktalariYaz`).
  */
 
 const YETKISIZ = "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
@@ -45,19 +57,6 @@ function kurusCoz(metin: string): bigint | null {
   return deger > 0n ? deger : null;
 }
 
-/**
- * Kuruş → `numeric` metni: `8742000n` → `"87420.00"`.
- *
- * `bakiye_snapshotlari.miktar` "gram/adet/birim" taşıyor; ₺ hesapta bu, liranın
- * kendisi. Float'a çevirip yazmak yerine metin üretiliyor — kolona giden değer
- * hiçbir noktada ikili kayan noktadan geçmiyor.
- */
-function liraMetni(kurus: bigint): string {
-  const negatif = kurus < 0n;
-  const mutlak = negatif ? -kurus : kurus;
-  return `${negatif ? "-" : ""}${mutlak / 100n}.${(mutlak % 100n).toString().padStart(2, "0")}`;
-}
-
 const TARIH_KALIBI = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -69,10 +68,6 @@ const TARIH_KALIBI = /^\d{4}-\d{2}-\d{2}$/;
  */
 const TEKRAR_GUNU_KALIBI = /^([1-9]|[12][0-9]|3[01]|son)$/;
 
-/** PostgREST `bigint`i sayı, `numeric`i sürüme göre sayı ya da metin döndürüyor. */
-const kurusaCevir = (deger: number | string | null | undefined): bigint =>
-  deger === null || deger === undefined ? 0n : BigInt(Math.round(Number(deger)));
-
 export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
   const profil = await oturumProfili();
   if (!profil) return { hata: YETKISIZ };
@@ -82,6 +77,15 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
 
   if (!TARIH_KALIBI.test(girdi.tarih)) return { hata: "Tarih geçerli değil." };
 
+  /* 🔴 İLERİ TARİH YOK. İleri tarihli bir kayıt en yeni snapshot oluyor ve
+     bugün yapılan her bakiye güncellemesini ekrandan saklıyordu — "5 Eki"
+     tarihli kira, 29 Eyl'deki mutabakatın üstünde "güncel bakiye" diye
+     duruyordu. Takvim de ileriyi seçtirmiyor; bu, kuralın sunucudaki ikizi.
+     "Bugün" Türkiye günü (`bicimle.ts › bugunIso`). */
+  if (girdi.tarih > bugunIso()) {
+    return { hata: "İleri tarihli kayıt girilemez. Bugünü ya da geçmiş bir günü seç." };
+  }
+
   /* Kategori KODDAKİ sete karşı doğrulanıyor. Kolon metin olduğu için
      veritabanı bunu kontrol edemiyor; kontrol olmasaydı istemciden gelen
      herhangi bir dize kategori olarak yazılır ve ekranlarda adsız bir satır
@@ -90,9 +94,7 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
   if (!kategori) return { hata: "Seçtiğin kategori tanınmıyor. Sayfayı yenile." };
   if (kategori.tip !== girdi.tip) return { hata: "Kategori bu işlem tipine ait değil." };
 
-  /* Şemadaki `odeme_yontemi_yalniz_giderde` kısıtının arayüz tarafındaki ikizi.
-     Veritabanı zaten reddederdi; burada yakalamak kullanıcıya anlaşılır bir
-     mesaj veriyor, ham Postgres hatası değil. */
+  /* Şemadaki `odeme_yontemi_yalniz_giderde` kısıtının arayüz tarafındaki ikizi. */
   if (girdi.tip === "gider" && girdi.odemeYontemi === undefined) {
     return { hata: "Nasıl ödediğini seç." };
   }
@@ -101,11 +103,8 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
   }
 
   /*
-   * 🔴 SAYIYA ÇEVİRMEDEN doğrulanıyor. Önceki hâl `tekrarGunu < 1 ||
-   * tekrarGunu > 31` diye bakıyordu ve çağıran `Number("son")` gönderiyordu:
-   * `NaN` her iki karşılaştırmayı da geçiyor, yani kontrol tam da yakalaması
-   * gereken değeri kaçırıyordu. Sayısal aralık kontrolü sayı OLMAYAN bir
-   * değeri asla eleyemez; küme üyeliğine bakmak gerekiyordu.
+   * 🔴 SAYIYA ÇEVİRMEDEN doğrulanıyor. `Number("son")` `NaN` üretir ve `NaN`
+   * her sayısal aralık kontrolünü geçer; küme üyeliğine bakmak gerekiyor.
    */
   if (girdi.tekrarGunu !== undefined && !TEKRAR_GUNU_KALIBI.test(girdi.tekrarGunu)) {
     return { hata: "Tekrar günü 1–31 arası bir gün ya da ayın son günü olmalı." };
@@ -128,11 +127,9 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
 
   if (hesapHatasi || !hesap) return { hata: "Seçtiğin hesap bulunamadı. Sayfayı yenile." };
 
-  /* Ödeme yöntemi ile hesap tipi eşleşmek zorunda. Arayüz zaten yalnızca doğru
-     listeyi sunuyor (nakit → cüzdanlar, kart → kredi kartları); bu, o kuralın
-     sunucudaki karşılığı — istemciden gelen serbest bir hesapId "maaş hisse
-     portföyüne girdi" ya da "nakit gider karttan düştü" gibi imkânsız kayıtlar
-     üretemesin. */
+  /* Ödeme yöntemi ile hesap tipi eşleşmek zorunda — istemciden gelen serbest
+     bir hesapId "maaş hisse portföyüne girdi" ya da "nakit gider karttan
+     düştü" gibi imkânsız kayıtlar üretemesin. */
   if (girdi.tip === "gelir" && hesap.grup !== "cuzdan") {
     return { hata: "Gelir yalnızca hesaba yazılabilir." };
   }
@@ -147,132 +144,163 @@ export async function islemKaydet(girdi: IslemGirdisi): Promise<IslemSonucu> {
     return { hata: "Nakit gider yalnızca hesaptan düşülebilir." };
   }
 
-  /* 🔴 YALNIZCA ₺ HESAP. Döviz ve altın hesaplarında `miktar` birimin kendisi
-     (dolar, gram), `tl_karsiligi` ise o günün kuruyla dondurulmuş karşılığı.
-     Gelir/gider akışı kur sormuyor; bu hesaplara yazmak seriyi bozardı, 1.000
-     ₺'yi 1.000 dolar gibi kaydederdik. Arayüz zaten yalnızca cüzdan ve kredi
-     kartı sunuyor (ikisi de ₺) — bu, o kuralın sunucudaki karşılığı. */
+  /* 🔴 YALNIZCA ₺ HESAP. Döviz ve altın hesaplarında `miktar` birimin kendisi;
+     gelir/gider akışı kur sormuyor, 1.000 ₺'yi 1.000 dolar gibi kaydederdik. */
   if (hesap.para_birimi !== "TRY") {
     return { hata: "Gelir ve gider yalnızca ₺ hesaplara yazılabilir." };
   }
 
-  const { error: islemHatasi } = await supabase.from("islemler").insert({
-    user_id: profil.id,
-    hesap_id: girdi.hesapId,
-    tip: girdi.tip,
-    kategori: kategori.id,
-    tarih: girdi.tarih,
-    tutar: Number(kurus),
-    odeme_yontemi: girdi.odemeYontemi ?? null,
-    tekrar_gunu: girdi.tekrarGunu ?? null,
-    not_metni: not === undefined || not === "" ? null : not,
-  });
+  /* Seri YAZMADAN ÖNCE okunuyor: okunamıyorsa hiçbir şey yazılmamış olmalı,
+     yoksa işlem kaydı bakiyesiz kalırdı. */
+  const okuma = await hesapNoktalari(supabase, girdi.hesapId);
+  if ("hata" in okuma) return { hata: "Hesabın bakiye geçmişi okunamadı. Tekrar dene." };
 
-  if (islemHatasi) {
-    /*
-     * 🔴 SEBEP YUTULMUYOR. İlk hâl her insert hatasına "İşlem kaydedilemedi.
-     * Tekrar dene." diyordu ve bu bir tur kaybettirdi: şema henüz
-     * uygulanmamıştı ama mesaj bunu söylemediği için hata geçici bir arıza
-     * sanıldı, "tekrar dene" de hiçbir zaman işe yaramayacaktı.
-     *
-     * `console.error` sunucu tarafı olay kaydı için projede zaten kullanılıyor
-     * (`app/giris/eylemler.ts`, `lib/yeniden-dene.ts`).
-     */
-    console.error("[islemler] insert:", islemHatasi.code, islemHatasi.message);
+  const { data: yeni, error: islemHatasi } = await supabase
+    .from("islemler")
+    .insert({
+      user_id: profil.id,
+      hesap_id: girdi.hesapId,
+      tip: girdi.tip,
+      kategori: kategori.id,
+      tarih: girdi.tarih,
+      tutar: Number(kurus),
+      odeme_yontemi: girdi.odemeYontemi ?? null,
+      tekrar_gunu: girdi.tekrarGunu ?? null,
+      not_metni: not === undefined || not === "" ? null : not,
+    })
+    .select("id")
+    .single();
 
-    /* Tablo yok. İKİ KOD birden: Postgres `42P01` (undefined_table) ve
-       PostgREST `PGRST205` (şema önbelleğinde bulunamadı). Uygulamada gelen
-       ikincisi — PostgREST isteği Postgres'e hiç götürmüyor, kendi şema
-       önbelleğinde eşleşme bulamayınca orada kesiyor; yalnızca `42P01`e
-       bakmak bu yüzden hiç tetiklenmiyordu (ölçüldü).
+  if (islemHatasi || !yeni) {
+    /* 🔴 SEBEP YUTULMUYOR — "tekrar dene" hiçbir zaman işe yaramayacak bir
+       hatayı (ör. tablo yok) geçici arıza gibi gösterirdi. */
+    console.error("[islemler] insert:", islemHatasi?.code, islemHatasi?.message);
 
-       Tek kullanıcılı, kendi sunucusunu yöneten bir kurulumda doğru cevap
-       "tekrar dene" değil, eksik adımı SÖYLEMEK. */
-    if (islemHatasi.code === "42P01" || islemHatasi.code === "PGRST205") {
+    /* Tablo yok: Postgres `42P01` ve PostgREST `PGRST205` (şema önbelleğinde
+       bulunamadı — uygulamada gelen bu). */
+    if (islemHatasi?.code === "42P01" || islemHatasi?.code === "PGRST205") {
       return {
         hata: "Veritabanında `islemler` tablosu yok. supabase/migrations/20260820120000_islemler.sql dosyasını Supabase SQL Editor'de çalıştır.",
       };
     }
 
-    return { hata: `İşlem kaydedilemedi: ${islemHatasi.message}` };
+    return { hata: `İşlem kaydedilemedi: ${islemHatasi?.message ?? "bilinmeyen hata"}` };
   }
 
-  /*
-   * ── Bakiye: o güne kadarki son duruş + bu hareket ────────────────
-   *
-   * 🔴 SONRAKİ SNAPSHOT'LAR ELLENMİYOR. Geçmişe tarihli bir işlem girildiğinde
-   * daha yeni bir mutabakat kaydı varsa o geçerli kalıyor. Kasıtlı: mutabakat
-   * kullanıcının "hesapta gerçekten şu kadar var" beyanı ve akıştan çıkarılmış
-   * bir sayı ondan daha doğru olamaz. Şemanın kuralı da bunu söylüyor — bakiye
-   * EZİLMEZ, tarihli seri tutulur; ekranlar her zaman son snapshot'ı okuyor.
-   */
-  const { data: sonSnapshot } = await supabase
-    .from("bakiye_snapshotlari")
-    .select("tl_karsiligi")
-    .eq("hesap_id", girdi.hesapId)
-    .lte("tarih", girdi.tarih)
-    .order("tarih", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const satirlar = hareketiIsle(
+    okuma.noktalar,
+    kurusaCevir(hesap.acilis_bakiyesi),
+    girdi.tarih,
+    islemEtkisi(girdi.tip, kurus),
+  ).map((n) => snapshotSatiri(profil.id, girdi.hesapId, n));
 
-  /* Hiç snapshot yoksa serinin başlangıcı açılış bakiyesi — hesap az önce
-     açılmış olabilir (`features/hesaplar/sorgular.ts` aynı yedeğe düşüyor). */
-  const oncekiKurus =
-    sonSnapshot === null || sonSnapshot === undefined
-      ? kurusaCevir(hesap.acilis_bakiyesi)
-      : kurusaCevir(sonSnapshot.tl_karsiligi);
+  const yazmaHatasi = await noktalariYaz(supabase, satirlar);
+  if (yazmaHatasi) {
+    console.error("[islemler] bakiye:", yazmaHatasi.hata);
 
-  /* Kredi kartında bakiye zaten negatif duruyor; harcama onu daha negatif
-     yapıyor, yani borç artıyor. Nakit gider cüzdandan düşüyor. Tek çıkarma üç
-     durumu da doğru çözüyor. */
-  const yeniKurus = girdi.tip === "gelir" ? oncekiKurus + kurus : oncekiKurus - kurus;
-
-  const { error: bakiyeHatasi } = await supabase.from("bakiye_snapshotlari").upsert(
-    {
-      user_id: profil.id,
-      hesap_id: girdi.hesapId,
-      tarih: girdi.tarih,
-      miktar: liraMetni(yeniKurus),
-      birim: hesap.para_birimi,
-      tl_karsiligi: Number(yeniKurus),
-    },
-    { onConflict: "hesap_id,tarih" },
-  );
-
-  if (bakiyeHatasi) {
-    /* İşlem yazıldı ama bakiye güncellenemedi. Mesaj bunu SAKLAMIYOR: kullanıcı
-       hem kaydın durduğunu hem rakamın geride kaldığını bilmeli, yoksa aynı
-       işlemi ikinci kez girer. */
-    return {
-      hata: "İşlem kaydedildi ama hesap bakiyesi güncellenemedi. Cüzdan'dan mutabakat yap.",
-    };
+    /* Telafi: bakiyesi yazılamayan işlem geri alınıyor. Yarım kayıt —
+       listede duran ama bakiyeye hiç yansımamış bir gider — kullanıcının
+       "bir daha gireyim" deyip çift saymasına yol açardı. */
+    const { error: geriAlmaHatasi } = await supabase.from("islemler").delete().eq("id", yeni.id);
+    if (geriAlmaHatasi) {
+      return {
+        hata: "İşlem kaydedildi ama bakiye güncellenemedi. Hesabın sayfasından bu kaydı silip yeniden gir.",
+      };
+    }
+    return { hata: "Bakiye güncellenemediği için kayıt yapılmadı. Tekrar dene." };
   }
 
   /* TÜM ağaç tazeleniyor: yeni işlem Özet'in net servetini, Cüzdan'ı ve hesap
-     detayını aynı anda değiştiriyor (`features/hesaplar/actions.ts › tazele`). */
+     detayını aynı anda değiştiriyor. */
   revalidatePath("/", "layout");
+  return {};
+}
 
-  /*
-   * Geçmiş tarihli işlem + daha yeni snapshot: hareket kaydedildi ama görünen
-   * bakiye (her zaman EN SON snapshot) değişmedi. Yukarıdaki kural gereği
-   * sonraki kayıtlar ellenmiyor; sessiz kalınsaydı kullanıcı bunu arıza
-   * sanırdı (QA'de ölçüldü: "Gelir kaydedildi" dedi, net servet kıpırdamadı).
-   * Kayıt başarılı — bu bir `hata` değil, tonu "uyarı" olan bir bilgi.
-   */
-  const { data: sonrakiSnapshot } = await supabase
-    .from("bakiye_snapshotlari")
-    .select("tarih")
-    .eq("hesap_id", girdi.hesapId)
-    .gt("tarih", girdi.tarih)
-    .limit(1)
+/**
+ * İşlemi SİLER ve etkisini seriden geri alır.
+ *
+ * 🔴 NEDEN VAR (29 Eyl 2026). İşlemler yalnızca yazılıyordu: hiçbir ekran
+ * okumuyor, hiçbir yol silmiyordu. 450 yerine 45.000 yazan kullanıcının tek
+ * çaresi bakiyeyi elle düzeltmekti ve yanlış kayıt geçmişte kalıyordu.
+ *
+ * Ters kayıt değil gerçek silme — lot silmedeki kullanıcı kararıyla aynı
+ * (`features/yatirimlar/actions.ts › yatirimSil`): kişisel takipte silme
+ * "yanlış girdim" demek.
+ *
+ * Sıra: önce seri, sonra satır. Satır silinemezse seri eski değerlerine geri
+ * yazılıyor; iki yazma arasında bir çelişki kalmıyor.
+ */
+export async function islemSil(islemId: string): Promise<IslemSonucu> {
+  const profil = await oturumProfili();
+  if (!profil) return { hata: YETKISIZ };
+
+  const supabase = await supabaseSunucu();
+
+  /* RLS: başkasının işlemi sorguya girmiyor. Biçimsiz kimlik de (`22P02`)
+     "bulunamadı"ya düşüyor. */
+  const { data: islem } = await supabase
+    .from("islemler")
+    .select("id, hesap_id, tip, tutar, tarih")
+    .eq("id", islemId)
     .maybeSingle();
 
-  if (sonrakiSnapshot) {
-    return {
-      uyari:
-        "Geçmiş tarihli kayıt: o tarihten sonra daha yeni bir bakiye kaydı olduğu için bugünkü bakiye değişmedi. Gerekirse hesabın bakiyesini güncelle.",
-    };
+  if (!islem) return { hata: "İşlem bulunamadı. Sayfayı yenile." };
+
+  const { data: hesap } = await supabase
+    .from("hesaplar")
+    .select("id, acilis_bakiyesi")
+    .eq("id", islem.hesap_id)
+    .maybeSingle();
+
+  if (!hesap) return { hata: "İşlemin hesabı bulunamadı. Sayfayı yenile." };
+
+  const okuma = await hesapNoktalari(supabase, islem.hesap_id);
+  if ("hata" in okuma) return { hata: "Hesabın bakiye geçmişi okunamadı. Tekrar dene." };
+
+  const yeniNoktalar = hareketiIsle(
+    okuma.noktalar,
+    kurusaCevir(hesap.acilis_bakiyesi),
+    islem.tarih,
+    -islemEtkisi(islem.tip, kurusaCevir(islem.tutar)),
+  );
+
+  const yazmaHatasi = await noktalariYaz(
+    supabase,
+    yeniNoktalar.map((n) => snapshotSatiri(profil.id, islem.hesap_id, n)),
+  );
+  if (yazmaHatasi) return { hata: "Bakiye güncellenemediği için silinmedi. Tekrar dene." };
+
+  const { data: silinen, error: silmeHatasi } = await supabase
+    .from("islemler")
+    .delete()
+    .eq("id", islem.id)
+    .select("id");
+
+  if (silmeHatasi || !silinen || silinen.length === 0) {
+    /* Seri eski hâline: var olan günler eski değerine yazılıyor, silme
+       sırasında YENİ açılan gün (işlemin gününde nokta yoksa — eski veride
+       olası) kaldırılıyor. */
+    const eskiler = new Map(okuma.noktalar.map((n) => [n.tarih, n.kurus]));
+    await noktalariYaz(
+      supabase,
+      yeniNoktalar.flatMap((n) => {
+        const eski = eskiler.get(n.tarih);
+        return eski === undefined
+          ? []
+          : [snapshotSatiri(profil.id, islem.hesap_id, { tarih: n.tarih, kurus: eski })];
+      }),
+    );
+    const yeniGunler = yeniNoktalar.filter((n) => !eskiler.has(n.tarih)).map((n) => n.tarih);
+    if (yeniGunler.length > 0) {
+      await supabase
+        .from("bakiye_snapshotlari")
+        .delete()
+        .eq("hesap_id", islem.hesap_id)
+        .in("tarih", yeniGunler);
+    }
+    return { hata: "İşlem silinemedi. Tekrar dene." };
   }
 
+  revalidatePath("/", "layout");
   return {};
 }

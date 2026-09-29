@@ -27,6 +27,7 @@ import {
 } from "@/config/yatirim-taksonomi";
 import type { KatalogSinifi } from "@/features/enstrumanlar/katalog-ara";
 import { yatirimKaydet } from "@/features/yatirimlar/actions";
+import { EN_UZUN_NOT } from "@/features/yatirimlar/tipler";
 import { bugunIso } from "@/lib/bicimle";
 import { FON_ONDALIK, KUR_ONDALIK, paraMikroya } from "@/lib/para-girisi";
 
@@ -127,6 +128,8 @@ export function YatirimEkleSheet({
   /* Adet PARA DEĞİL — maske yok, ham metin. Sunucu `numeric(20,8)`e çeviriyor. */
   const [miktar, setMiktar] = useState("");
   const [hesapId, setHesapId] = useState<string | null>(null);
+  /* Açıklama alanı eskiden kontrolsüzdü ve yazılan hiçbir yere gitmiyordu. */
+  const [not, setNot] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
 
@@ -189,6 +192,7 @@ export function YatirimEkleSheet({
       tarih: islemTarihi,
       miktarMetni: miktar,
       mikroMetni: mikro.toString(),
+      notMetni: not,
     });
     setKaydediliyor(false);
 
@@ -364,6 +368,7 @@ export function YatirimEkleSheet({
                     etiket="Tarih"
                     deger={islemTarihi}
                     degistir={setIslemTarihi}
+                    enGec={bugunIso()}
                     className="flex-1"
                   />
                 </div>
@@ -402,10 +407,13 @@ export function YatirimEkleSheet({
                   </div>
 
                   <div className="flex flex-col gap-3">
+                    {/* İleri tarih seçilemiyor — sunucu da reddediyor
+                        (`actions.ts › tarihHatasi`). */}
                     <TarihGirdi
                       etiket="Tarih"
                       deger={islemTarihi}
                       degistir={setIslemTarihi}
+                      enGec={bugunIso()}
                       className="flex-1"
                     />
                     {/* Komisyon alanı KALDIRILDI (12 Ağu 2026 kullanıcı kararı):
@@ -421,19 +429,20 @@ export function YatirimEkleSheet({
                       />
                     )}
                   </div>
-
-                  {/* 🔴 Serbest metin "Aracı kurum" alanı KALDIRILDI: yazılan
-                      hiçbir yere gitmiyordu. Şema her yatırım işlemini bir
-                      hesaba bağlıyor (`hesap_id not null`), o yüzden burada
-                      gerçek bir seçici olmak zorunda. */}
-                  {katalogSinifi !== undefined && (
-                    <YatirimHesapSecici
-                      sinif={katalogSinifi}
-                      deger={hesapId}
-                      degistir={setHesapId}
-                    />
-                  )}
                 </>
+              )}
+
+              {/* 🔴 Serbest metin "Aracı kurum" alanı KALDIRILDI: yazılan
+                  hiçbir yere gitmiyordu. Şema her yatırım işlemini bir hesaba
+                  bağlıyor (`hesap_id not null`), o yüzden burada gerçek bir
+                  seçici olmak zorunda.
+
+                  🔴 TEMETTÜDE DE GÖRÜNÜR. Eskiden alış/satış bloğunun içindeydi:
+                  Temettü seçilince kayboluyor ama kaydet yine `hesapId`
+                  istiyordu — sıfır ya da iki+ hesabı olan kullanıcı temettüyü
+                  hiç kaydedemiyordu (tek hesapta otomatik seçim kurtarıyordu). */}
+              {ana !== "vadeli" && katalogSinifi !== undefined && (
+                <YatirimHesapSecici sinif={katalogSinifi} deger={hesapId} degistir={setHesapId} />
               )}
 
               {/* Fiziksel altında "nerede duruyor" bir muhasebe alanı değil:
@@ -478,6 +487,9 @@ export function YatirimEkleSheet({
                 placeholder="Hatırlatma ya da not"
                 ipucu="İsteğe bağlı. Örneğin: düğün takısı, satılmayacak."
                 autoComplete="off"
+                value={not}
+                onChange={(o) => setNot(o.target.value)}
+                maxLength={EN_UZUN_NOT}
               />
             </div>
           </Adim>

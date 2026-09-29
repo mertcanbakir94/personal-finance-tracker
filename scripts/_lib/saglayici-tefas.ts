@@ -20,9 +20,26 @@
  *    en güncel kayıt 11 Ağustos'undur (ölçüldü). `price_date` bu yüzden
  *    YANITTAKİ `tarih` alanından okunur — `bugün − 1` HESAPLANMAZ: uzun tatil
  *    sonrası fark bir günden fazla olur ve tüm seri kayar.
+ *
+ * 🔴 İSTEK KISITI GERÇEK (29 Eyl 2026'da ölçüldü). Art arda 7. istek
+ *    `HTTP 429` + `ERR-224 "Because of reaching Throttling limit, message is
+ *    BLOCKED!"` döndü; ~45 sn sonra kendiliğinden açıldı. `Retry-After` yok.
+ *    GitHub runner'larında (yurt dışı IP) aynı kısıt daha sert: ilk istek
+ *    geçiyor, sonrakiler hiç bağlanamıyor (`UND_ERR_CONNECT_TIMEOUT`). O yüzden
+ *    (1) çağıranlar yalnızca GEREKEN tipleri sorar, (2) düşen istek pencere
+ *    sıfırlanana kadar bekleyip yeniden denenir.
  */
 
+import { istekAt, type YenidenDeneme } from "./ag";
+
 const URL_FON = "https://www.tefas.gov.tr/api/funds/fonGnlBlgSiraliGetir";
+
+/**
+ * İlk bekleme 45 sn: ölçülen kısıt penceresi ~45 sn'de açıldı, daha kısa
+ * beklemek aynı 429'u tekrar almak. 30 günlük YAT yanıtı ~10 MB — gövde
+ * okuması için bol süre.
+ */
+const DENEME: Partial<YenidenDeneme> = { deneme: 3, beklemeMs: 45_000, zamanAsimiMs: 120_000 };
 
 /** TEFAS'ın WAF'ı gerçek bir tarayıcı imzası bekliyor. */
 const BASLIKLAR: Record<string, string> = {
@@ -43,7 +60,7 @@ const BASLIKLAR: Record<string, string> = {
 export const FON_TIPLERI = ["YAT", "EMK", "BYF", "GYF"] as const;
 export type FonTipi = (typeof FON_TIPLERI)[number];
 
-/** Ardışık çağrılar arası bekleme — ampirik 6 istek/dk sınırının altında kal. */
+/** Ardışık çağrılar arası bekleme — ölçülen 6 istek/dk kısıtının altında kal. */
 export const TEFAS_ISTEKLER_ARASI_MS = 11_000;
 
 export type FonKaydi = {
@@ -115,14 +132,13 @@ export async function tefasFiyatlari(
   baslangic: string,
   bitis: string,
 ): Promise<FonKaydi[]> {
-  const res = await fetch(URL_FON, {
-    method: "POST",
-    headers: BASLIKLAR,
-    body: govdeOlustur(tip, baslangic, bitis),
-  });
-  if (!res.ok) throw new Error(`TEFAS ${tip}: HTTP ${res.status}`);
-
-  const govde = (await res.json()) as Yanit;
+  const govde = await istekAt(
+    `TEFAS ${tip}`,
+    URL_FON,
+    { method: "POST", headers: BASLIKLAR, body: govdeOlustur(tip, baslangic, bitis) },
+    async (res) => (await res.json()) as Yanit,
+    DENEME,
+  );
 
   const mesaj = typeof govde.errorMessage === "string" ? govde.errorMessage : "";
   if (mesaj !== "" && !bosSonucMu(mesaj)) throw new Error(`TEFAS ${tip}: ${mesaj}`);

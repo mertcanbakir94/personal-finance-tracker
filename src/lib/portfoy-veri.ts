@@ -378,6 +378,11 @@ export interface Pozisyon {
   kzOran: number | null;
   /** Bugüne kadar tahsil edilen temettü, kuruş */
   temettu: Kurus;
+  /**
+   * Satışlardan GERÇEKLEŞEN K/Z, kuruş — ele geçen eksi satılan payın
+   * ortalama maliyeti. Yalnızca gerçek veride dolu; örnek pozisyonlarda yok.
+   */
+  realizeKz?: Kurus;
   /** Fiyatın AİT OLDUĞU gün — ISO */
   fiyatTarihi: string | null;
   not?: string;

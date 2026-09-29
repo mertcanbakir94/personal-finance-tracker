@@ -150,25 +150,33 @@ export function GelirEkleSheet({
     setKaydediliyor(true);
     setHata(null);
 
-    const sonuc = await islemKaydet({
-      tip: "gelir",
-      kategoriId,
-      hesapId: cuzdanId,
-      kurusMetni: kurus.toString(),
-      tarih,
-      /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
-         "tekrarlamaz" demek, ikinci bir bayrak yok.
+    /* 🔴 `finally` ŞART. Ağ koptuğunda Server Action çağrısı FIRLATIYOR, sonuç
+       nesnesi dönmüyor; kilit ve "Kaydediliyor…" hâli eskiden hiç
+       çözülmüyordu ve sheet kapanana kadar kilitli kalıyordu. */
+    let sonuc: Awaited<ReturnType<typeof islemKaydet>>;
+    try {
+      sonuc = await islemKaydet({
+        tip: "gelir",
+        kategoriId,
+        hesapId: cuzdanId,
+        kurusMetni: kurus.toString(),
+        tarih,
+        /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
+           "tekrarlamaz" demek, ikinci bir bayrak yok.
 
-         🔴 `Number()` YOK. Değer `"15"` olabileceği gibi `"son"` da olabiliyor
-         (`form/tekrar.tsx › SON_GUN`); `Number("son")` = `NaN` idi ve
-         sunucudaki aralık kontrolü `NaN`i geçirdiği için kayıt insert
-         hatasına düşüyordu. Değer olduğu gibi gidiyor. */
-      tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
-      not: not.trim() === "" ? undefined : not,
-    });
-
-    kaydetKilidi.current = false;
-    setKaydediliyor(false);
+           🔴 `Number()` YOK. Değer `"15"` olabileceği gibi `"son"` da olabiliyor
+           (`form/tekrar.tsx › SON_GUN`); `Number("son")` = `NaN` idi ve
+           sunucudaki aralık kontrolü `NaN`i geçirdiği için kayıt insert
+           hatasına düşüyordu. Değer olduğu gibi gidiyor. */
+        tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
+        not: not.trim() === "" ? undefined : not,
+      });
+    } catch {
+      sonuc = { hata: "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." };
+    } finally {
+      kaydetKilidi.current = false;
+      setKaydediliyor(false);
+    }
 
     /* Hata sheet'in İÇİNDE kalıyor — kullanıcı düzeltmeyi burada yapacak
        (HIG: hata mesajı kararın verildiği yerde durur). */
@@ -180,20 +188,12 @@ export function GelirEkleSheet({
     kapat();
     /* 🔴 ONAY BİLDİRİMİ ŞART. Bu akışın sonucu başka bir ekranda bir sayının
        değişmesi; sheet sessizce kapanınca kullanıcı kaydolup kaydolmadığını
-       anlamıyor — bu özelliğin ilk hâlindeki şikâyet tam olarak buydu.
-
-       `uyari` doluysa ton değişiyor: kayıt başarılı ama bakiye değişmedi
-       (geçmiş tarih + daha yeni bakiye kaydı). Başarı yeşiliyle gösterilseydi
-       kullanıcı bakiyenin neden aynı kaldığını arıza sanırdı. */
-    bildir(
-      sonuc.uyari !== undefined
-        ? { ton: "uyari", baslik: "Gelir kaydedildi", aciklama: sonuc.uyari }
-        : {
-            ton: "basari",
-            baslik: "Gelir kaydedildi",
-            aciklama: `${kategori?.ad ?? "Gelir"} · ${tl(kurus)}`,
-          },
-    );
+       anlamıyor — bu özelliğin ilk hâlindeki şikâyet tam olarak buydu. */
+    bildir({
+      ton: "basari",
+      baslik: "Gelir kaydedildi",
+      aciklama: `${kategori?.ad ?? "Gelir"} · ${tl(kurus)}`,
+    });
   };
 
   return (
@@ -275,7 +275,7 @@ export function GelirEkleSheet({
               />
 
               {/* Varsayılan bugün: en sık durum sıfır tıklamalı olsun */}
-              <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
+              <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} enGec={bugunIso()} />
 
               <Tekrar
                 acik={tekrarAcik}

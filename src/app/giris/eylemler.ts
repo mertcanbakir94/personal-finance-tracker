@@ -57,7 +57,7 @@ export async function girisYap(_onceki: GirisDurumu, form: FormData): Promise<Gi
   }
 
   const supabase = await supabaseSunucu();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     // ⚠️ E-posta istemciden GELMEZ, burada üretilir (kimlik.ts)
     email: sentetikEposta(sonuc.data.kullaniciAdi),
     password: sonuc.data.sifre,
@@ -77,6 +77,33 @@ export async function girisYap(_onceki: GirisDurumu, form: FormData): Promise<Gi
       `[giris] basarisiz — kullanici: ${sonuc.data.kullaniciAdi}, sebep: ${error.message}`,
     );
     return { hata: HATA_MESAJI };
+  }
+
+  /*
+   * 🔴 PASİF HESAP ŞİFRESİ DOĞRU OLSA DA GİREMEZ. Pasifleştirme normalde
+   * Supabase'de bir giriş yasağı da yazıyor ve o durumda buraya hiç
+   * gelinmiyor; ama yasak yazılamamışsa (service-role anahtarı yok ya da o
+   * adım hata verdi) Supabase oturumu açıyor. Uygulamanın kapısı `aktif_mi` —
+   * oturum burada hemen kapatılıyor.
+   *
+   * Bu bir sayım kapısı değil: mesaja ancak DOĞRU şifreyle ulaşılıyor, yani
+   * okuyan hesabın sahibi.
+   *
+   * Profil okunamazsa (geçici hata) giriş sürüyor — karar layout'ta ve
+   * `proxy.ts`te yeniden veriliyor, oradaki yol döngüsüz.
+   */
+  if (data.user) {
+    const { data: profil, error: profilHatasi } = await supabase
+      .from("profiller")
+      .select("aktif_mi")
+      .eq("id", data.user.id)
+      .maybeSingle();
+
+    if (!profilHatasi && profil?.aktif_mi !== true) {
+      console.error(`[giris] pasif hesap — kullanici: ${sonuc.data.kullaniciAdi}`);
+      await supabase.auth.signOut();
+      redirect("/giris?durum=pasif");
+    }
   }
 
   /*

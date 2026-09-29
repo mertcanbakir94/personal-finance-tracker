@@ -23,6 +23,8 @@
  *    IP'den yapılan İLK istekte HTTP 429 döndü (ölçüldü). Yedek değil.
  */
 
+import { istekAt } from "./ag";
+
 const URL_TARAYICI = "https://scanner.tradingview.com/turkey/scan";
 
 /** BIST'te işlem gören hisse sayısı ~619; tavanı bolca üstte tutuyoruz. */
@@ -62,18 +64,20 @@ function pozitifSayiVeyaNull(deger: unknown): number | null {
  * `fiyatlar.para_birimi` varsayımımız (TRY) sessizce yanlış olurdu.
  */
 export async function tradingviewBist(): Promise<BistKalemi[]> {
-  const res = await fetch(URL_TARAYICI, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "User-Agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+  const yanit = await istekAt(
+    "TradingView",
+    URL_TARAYICI,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+      },
+      body: govde(),
     },
-    body: govde(),
-  });
-  if (!res.ok) throw new Error(`TradingView: HTTP ${res.status}`);
-
-  const yanit = (await res.json()) as { data?: unknown };
+    async (res) => (await res.json()) as { data?: unknown },
+  );
   const satirlar = Array.isArray(yanit.data) ? (yanit.data as HamSatir[]) : [];
 
   /* Boş liste HATADIR — 619 hisselik bir piyasa bir anda boşalmaz. Sessizce

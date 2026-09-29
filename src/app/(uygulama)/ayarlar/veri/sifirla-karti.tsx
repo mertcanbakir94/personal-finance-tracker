@@ -33,7 +33,7 @@ function kalem(sayi: number, ad: string): string | null {
  *
  * `Intl.ListFormat` de bunu yapardı ama en fazla üç kalem için bir
  * uluslararasılaştırma API'si çağırmak, desteklemeyen bir motorda fırlatma
- * riskini bedavaya getirirdi. Kalem sayısı şemadan geliyor ve üç.
+ * riskini bedavaya getirirdi. Kalem sayısı şemadan geliyor ve dört.
  */
 function veyleBirlestir(parcalar: readonly string[]): string {
   if (parcalar.length <= 1) return parcalar.join("");
@@ -63,6 +63,7 @@ export function SifirlaKarti({ ozet }: { ozet: SifirlamaOzeti }) {
   const dokum = veyleBirlestir(
     [
       kalem(ozet.hesap, "hesap"),
+      kalem(ozet.islem, "işlem"),
       kalem(ozet.bakiyeKaydi, "bakiye kaydı"),
       kalem(ozet.yatirimIslemi, "yatırım işlemi"),
     ].filter((s): s is string => s !== null),
@@ -112,7 +113,7 @@ export function SifirlaKarti({ ozet }: { ozet: SifirlamaOzeti }) {
           <p className="text-footnote text-[var(--label-2)]">
             {bosHesap
               ? "Silinecek bir şey yok. Hesabın zaten boş."
-              : "Hesapların, bakiye geçmişin ve yatırım defterin silinir. Geri alamazsın; istersen önce yukarıdan dışa aktar."}
+              : "Hesapların, işlemlerin, bakiye geçmişin ve yatırım defterin silinir. Geri alamazsın; istersen önce yukarıdan dışa aktar."}
           </p>
           <Buton
             gorunum="yikici"

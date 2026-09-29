@@ -2,7 +2,6 @@ import { Ikon } from "@/components/ikon";
 import { Sayfa } from "@/components/layout/sayfa";
 import { AracIpucu } from "@/components/ui/arac-ipucu";
 import { BosDurum } from "@/components/ui/bos-durum";
-import { Buton } from "@/components/ui/buton";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { Rozet } from "@/components/ui/rozet";
 import { hesapVarMi } from "@/features/hesaplar/sorgular";
@@ -12,6 +11,7 @@ import { oturumProfili } from "@/lib/kimlik";
 import { type CronKaydi, cronKayitlari } from "@/lib/ornek-ayarlar";
 import { type TazelikSatiri, tazelik } from "@/lib/ornek-veri";
 import { ornekVeriGorunur } from "@/lib/ornek-veri-kapisi";
+import { DisaAktarKarti } from "./disa-aktar-karti";
 import { SifirlaKarti } from "./sifirla-karti";
 
 export const metadata = { title: "Veri" };
@@ -64,21 +64,9 @@ export default async function VeriAyarlariSayfasi() {
   return (
     <Sayfa baslik="Veri" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
       <div className="flex flex-col gap-6">
-        <ListeGrup
-          baslik="Dışa aktar"
-          dipnot="Hesaplar, işlemler, pozisyonlar, lotlar ve fiyat geçmişi. CSV tabloya, JSON başka bir uygulamaya taşımak için — ikisi de aynı veriyi içerir."
-        >
-          <div className="flex flex-wrap gap-3 px-5 py-4">
-            <Buton gorunum="renkli">
-              <Ikon ad="download" />
-              CSV indir
-            </Buton>
-            <Buton gorunum="renkli">
-              <Ikon ad="download" />
-              JSON indir
-            </Buton>
-          </div>
-        </ListeGrup>
+        {/* İndirme istemcide (`fetch` + blob) — gerekçe `disa-aktar-karti.tsx`.
+            Veri `/api/disa-aktar`tan, kullanıcının kendi oturumuyla geliyor. */}
+        <DisaAktarKarti />
 
         <ListeGrup
           baslik="Veri tazeliği"

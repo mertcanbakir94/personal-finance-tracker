@@ -52,15 +52,33 @@ export interface IslemGirdisi {
  */
 export interface IslemSonucu {
   hata?: string;
-  /**
-   * Kayıt BAŞARILI ama kullanıcının bilmesi gereken bir durum var — ör. geçmiş
-   * tarihli işlem, daha yeni bir bakiye kaydı olduğu için bugünkü bakiyeyi
-   * değiştirmedi. `hata` ile birlikte dönmez; sheet bunu başarı bildirimini
-   * "uyari" tonuyla göstererek iletir. Sessiz bırakılsaydı kullanıcı "kaydettim
-   * ama bakiye değişmedi"yi arıza sanırdı (ölçüldü: QA testinde net servet
-   * kıpırdamadı ve bunun bir açıklaması ekranda yoktu).
+  /*
+   * ⛔ `uyari` KALDIRILDI (29 Eyl 2026). Tek üreticisi "geçmiş tarihli kayıt
+   * bugünkü bakiyeyi değiştirmedi" bildirimiydi; hareket artık sonraki
+   * snapshot'ları da kaydırdığı için o durum ortadan kalktı
+   * (`lib/bakiye-defteri.ts`). Hatanın kendisini açıklayan bir bildirim,
+   * hatanın düzeltilmesinin yerine geçmemeli.
    */
-  uyari?: string;
+}
+
+/**
+ * Hesap detayındaki işlem listesinin satırı — sınırdan geçen DTO.
+ *
+ * Tutar string kuruş (`features/hesaplar/tipler.ts` başındaki gerekçe: bigint
+ * RSC sınırından geçmiyor) ve İŞARETSİZ — yön `tip`te, şemadaki gibi.
+ */
+export interface IslemKaydi {
+  id: string;
+  tip: IslemTipi;
+  /** `lib/ornek-veri.ts › kategoriler` kimliği */
+  kategoriId: string;
+  /** ISO `YYYY-MM-DD` */
+  tarih: string;
+  tutarKurus: string;
+  odemeYontemi: OdemeYontemi | null;
+  /** `"1"`…`"31"` ya da `"son"`; tekrarlamıyorsa `null` */
+  tekrarGunu: string | null;
+  not: string | null;
 }
 
 /** `islemler.not_metni` üst sınırı — serbest metin, sınırsız değil. */

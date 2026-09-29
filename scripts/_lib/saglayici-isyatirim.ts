@@ -23,8 +23,17 @@
  *    Başarı ölçütü `value.length > 0` (§2.3).
  */
 
+import { geciciMi, hataMetni, istekAt, uyu } from "./ag";
+
 /** İstek başına gecikme. Yayımlanmış bir kota yok; kibar davranıyoruz. */
 const ISTEKLER_ARASI_MS = 300;
+
+/**
+ * Geçici hatayla düşen semboller için tur arası bekleme. Sembol başına değil
+ * tur başına bekleniyor: kaynak tamamen düştüyse toplam süre sembol sayısıyla
+ * çarpılmasın.
+ */
+const TUR_BEKLEMELERI_MS = [30_000, 90_000] as const;
 
 const TEMEL_URL =
   "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil";
@@ -94,10 +103,14 @@ export async function isyatirimGunluk(
     `&startdate=${isoyuIsyatirimBicimine(baslangic)}` +
     `&enddate=${isoyuIsyatirimBicimine(bitis)}`;
 
-  const res = await fetch(url, { headers: { "User-Agent": "finance.mertcanbakir.com" } });
-  if (!res.ok) throw new Error(`İş Yatırım ${sembol}: HTTP ${res.status}`);
-
-  const govde = (await res.json()) as { value?: unknown };
+  // Tek deneme — yeniden deneme `isyatirimCoklu`nun turlarında
+  const govde = await istekAt(
+    `İş Yatırım ${sembol}`,
+    url,
+    { headers: { "User-Agent": "finance.mertcanbakir.com" } },
+    async (res) => (await res.json()) as { value?: unknown },
+    { deneme: 1, zamanAsimiMs: 20_000 },
+  );
   const satirlar = Array.isArray(govde.value) ? (govde.value as HamGun[]) : [];
 
   /* 🔴 Boş dizi HATADIR. Kaynak bunu HTTP 200 ve `ok: true` ile döndürüyor;
@@ -152,7 +165,14 @@ export function kurumsalAksiyonBayraklari(gunler: readonly HisseGunu[]): Kurumsa
   return bayraklar;
 }
 
-/** Sembol listesini sırayla çeker; biri patlarsa diğerleri devam eder. */
+/**
+ * Sembol listesini sırayla çeker; biri patlarsa diğerleri devam eder.
+ *
+ * Geçici hatayla (bağlantı, zaman aşımı, 5xx) düşenler tur sonunda yeniden
+ * sorulur. 4 Eyl 2026'da iki sembol art arda `fetch failed` aldı ve job
+ * kırmızı bitti — kaynak birkaç saniyelik bir kesintideydi. "Veri yok" gibi
+ * kalıcı hatalar tekrarlanmaz.
+ */
 export async function isyatirimCoklu(
   semboller: readonly string[],
   baslangic: string,
@@ -160,14 +180,31 @@ export async function isyatirimCoklu(
 ): Promise<{ gunler: HisseGunu[]; hatalar: string[] }> {
   const gunler: HisseGunu[] = [];
   const hatalar: string[] = [];
+  let bekleyenler: readonly string[] = semboller;
 
-  for (const sembol of semboller) {
-    try {
-      gunler.push(...(await isyatirimGunluk(sembol, baslangic, bitis)));
-    } catch (e) {
-      hatalar.push(e instanceof Error ? e.message : String(e));
+  for (let tur = 0; bekleyenler.length > 0; tur++) {
+    const sonTur = tur >= TUR_BEKLEMELERI_MS.length;
+    const tekrar: string[] = [];
+    for (const sembol of bekleyenler) {
+      try {
+        gunler.push(...(await isyatirimGunluk(sembol, baslangic, bitis)));
+      } catch (e) {
+        if (!sonTur && geciciMi(e)) {
+          tekrar.push(sembol);
+          console.log(`↻ ${hataMetni(e, `İş Yatırım ${sembol}`)}`);
+        } else {
+          hatalar.push(hataMetni(e, `İş Yatırım ${sembol}`));
+        }
+      }
+      await uyu(ISTEKLER_ARASI_MS);
     }
-    await new Promise((c) => setTimeout(c, ISTEKLER_ARASI_MS));
+
+    bekleyenler = tekrar;
+    if (bekleyenler.length > 0) {
+      const bekleme = TUR_BEKLEMELERI_MS[tur] ?? 0;
+      console.log(`↻ İş Yatırım: ${bekleyenler.length} sembol ${bekleme / 1000} sn sonra tekrar`);
+      await uyu(bekleme);
+    }
   }
 
   return { gunler, hatalar };

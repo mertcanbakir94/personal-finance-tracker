@@ -1,8 +1,27 @@
+import {
+  type DefterSatiri,
+  defteriIsle,
+  degerSerisiTuret,
+  type SeriHareketi,
+} from "@/features/yatirimlar/defter";
 import { BAYAT_GUN, type TazelikSatiri } from "@/features/yatirimlar/tipler";
-import type { DegerNoktasi } from "@/lib/deger-serisi";
-import { type BirimFiyat, birimMaliyet, fiyatCevir, fiyatToplami, type Kurus } from "@/lib/para";
+import { bugunIso } from "@/lib/bicimle";
+import type { DegerNoktasi, FiyatNoktasi } from "@/lib/deger-serisi";
+import {
+  adetOlcekle,
+  type BirimFiyat,
+  birimMaliyet,
+  fiyatCevir,
+  type Kurus,
+  olcekliAdetSayiya,
+  olcekliFiyatToplami,
+} from "@/lib/para";
+import { PENCERE } from "@/lib/portfoy-serisi";
 import type { Lot, Pozisyon, VarlikSinifi } from "@/lib/portfoy-veri";
+import { tumSatirlariOku } from "@/lib/supabase/sayfali";
 import { supabaseSunucu } from "@/lib/supabase/server";
+import { gunEkle } from "@/lib/takvim";
+import { okumayiYenidenDene, type SorguHatasi } from "@/lib/yeniden-dene";
 
 /**
  * Pozisyonların OKUNMASI — yalnızca Server Component'lerden.
@@ -17,7 +36,15 @@ import { supabaseSunucu } from "@/lib/supabase/server";
  *
  * 🔴 MALİYET YÖNTEMİ: AĞIRLIKLI ORTALAMA, FIFO değil. Şemanın kararı
  * (`20260806090000_v0_sema.sql:91`) — vergi hesabı yapılmıyor, kişisel takip
- * için ağırlıklı ortalama hem yeterli hem çok daha basit.
+ * için ağırlıklı ortalama hem yeterli hem çok daha basit. Kural `defter.ts`te.
+ *
+ * 🔴 ARŞİVLENMİŞ HESAP (`aktif = false`) HİÇBİR TOPLAMA GİRMEZ. Özet'in net
+ * servet eğrisi arşivdeki aracı kurumun pozisyonlarını da topluyordu; kartın
+ * üstündeki rakam ise onları dışarıda bırakıyordu — ikisi ayrışıyordu.
+ *
+ * 🔴 TÜM OKUMALAR SAYFALI (`tumSatirlariOku`). PostgREST 1000 satırda HATA
+ * VERMEDEN kesiyor; artan tarihle okunan fiyat tablosunda kesilen kısım en
+ * yeni günlerdi ve son günler bayat fiyatla değerleniyordu.
  */
 
 /** `varlik_sinifi` (DB) → `VarlikSinifi` (ekran). */
@@ -36,12 +63,47 @@ const ISLEM_ESLEME: Record<string, Lot["islem"]> = {
   temettu: "temettu",
 };
 
+/**
+ * Değer serisinin geriye gittiği gün sayısı — en uzun pencere ("Yıllık").
+ * Tanım `portfoy-serisi.ts`te; ikinci bir 365 yazmak iki ekranı ayrıştırırdı.
+ */
+const GECMIS_GUN = PENCERE.yillik;
+
+/**
+ * Son fiyat aranırken önce bakılan pencere, gün.
+ *
+ * Neredeyse her sembolün son kapanışı bu aralıkta — tek sayfalı bir okuma.
+ * 31: Kurban Bayramı'nın 9 günlük tatilini ve kaçırılan bir haftalık cron'u
+ * rahatça kapsıyor. Dışında kalan (bayat) semboller tek tek soruluyor.
+ */
+const TAZE_PENCERE_GUN = 31;
+
+/**
+ * Bu adedin altı "kapandı" sayılır — `numeric(20,8)`in tek birimi.
+ *
+ * Ölçekli tamsayıda float artığı oluşmuyor; eşik yalnızca kullanıcının
+ * yuvarlayarak girdiği satıştan kalan 1e-8'lik tozu listeden ayıklıyor.
+ */
+const KAPALI_ESIGI = 1e-8;
+
+export interface PortfoySecenegi {
+  /**
+   * `true` ise `net_degere_dahil = false` hesaplar da dışarıda kalır — Özet'in
+   * net servet eğrisi için. Portföy ekranı varsayılanı (`false`) kullanıyor:
+   * orada soru "ne tutuyorum", "net servetim ne" değil.
+   */
+  yalnizNetDegereDahil?: boolean;
+}
+
 interface HamIslem {
   id: string;
   tarih: string;
+  /** ISO 8601 — aynı günün kayıtlarını giriş sırasına dizmek için */
+  created_at: string;
+  hesap_id: string;
   tip: string;
   miktar_delta: number | string;
-  nakit_delta: number;
+  nakit_delta: number | string;
   /** 🔴 KURUŞ DEĞİL — `numeric(20,8)`, TL cinsinden
       (`20260812170000_birim_fiyat_hassasiyeti.sql`). PostgREST sürüme göre
       sayı ya da metin döndürüyor; `fiyatCevir` ikisini de karşılıyor. */
@@ -51,42 +113,86 @@ interface HamIslem {
   hesaplar: { ad: string } | null;
 }
 
+/** Bir sembolün `price_date <= gün` olan en son kapanışı. */
+interface SonFiyat {
+  kapanis: BirimFiyat;
+  tarih: string;
+  kaynak: string;
+}
+
+const ISLEM_SECIMI =
+  "id, tarih, created_at, hesap_id, tip, miktar_delta, nakit_delta, birim_fiyat, not_metni, " +
+  "enstrumanlar(sembol, ad, sinif, birim), hesaplar(ad)";
+
+const FIYAT_SECIMI = "sembol, price_date, kapanis, kaynak";
+
 const kurusa = (d: number | string | null | undefined): Kurus =>
   d === null || d === undefined ? 0n : BigInt(Math.round(Number(d)));
 
+type Db = Awaited<ReturnType<typeof supabaseSunucu>>;
+
+/**
+ * Fiyat okuması düşerse pozisyon "fiyat yok"a iner — ekran açık kalıyor
+ * (kısmi hata > tam hata), sebebi sunucu günlüğünde. İşlem okuması ise
+ * FIRLATIYOR: okunamayan defter "henüz pozisyon yok" diye gösterilemez.
+ */
+function fiyatHatasiniKaydet(ad: string, hata: SorguHatasi): void {
+  console.error(`[yatirimlar] ${ad} okunamadı, etkilenen pozisyonlar fiyatsız: ${hata.message}`);
+}
+
+/** Toplama giren hesapların kimlikleri — her zaman yalnız aktifler. */
+async function kapsamdakiHesaplar(db: Db, yalnizNetDegereDahil: boolean): Promise<Set<string>> {
+  const { data, error } = await okumayiYenidenDene(() => {
+    const sorgu = db.from("hesaplar").select("id").eq("aktif", true);
+    return yalnizNetDegereDahil ? sorgu.eq("net_degere_dahil", true) : sorgu;
+  }, "hesaplar");
+  if (error) throw new Error(`Hesaplar okunamadı: ${error.message}`);
+  return new Set((data ?? []).map((h) => h.id));
+}
+
+/**
+ * Kapsamdaki hesapların bütün yatırım işlemleri, sayfalı.
+ *
+ * Sıra `tarih, id`: sayfalama kararlı bir ikinci anahtar istiyor
+ * (`sayfali.ts`). Defter sırası (aynı gün alış önce) `defter.ts`te kuruluyor.
+ */
+async function islemleriOku(db: Db, secenek: PortfoySecenegi = {}): Promise<HamIslem[]> {
+  const [hesaplar, okuma] = await Promise.all([
+    kapsamdakiHesaplar(db, secenek.yalnizNetDegereDahil ?? false),
+    tumSatirlariOku(
+      (bas, son) =>
+        db
+          .from("yatirim_islemleri")
+          .select(ISLEM_SECIMI)
+          .order("tarih")
+          .order("id")
+          .range(bas, son),
+      "yatirim_islemleri",
+    ),
+  ]);
+  if (okuma.error) throw new Error(`Yatırım işlemleri okunamadı: ${okuma.error.message}`);
+  return (okuma.data as unknown as HamIslem[]).filter((i) => hesaplar.has(i.hesap_id));
+}
+
+/** Satırın defter karşılığı — adet 1e8 ölçekli, tutar kuruş. */
+const defterSatiri = (i: HamIslem): DefterSatiri => ({
+  id: i.id,
+  tarih: i.tarih,
+  olusturma: i.created_at,
+  tip: i.tip,
+  olcekli: i.tip === "temettu" ? 0n : adetOlcekle(i.miktar_delta),
+  nakit: kurusa(i.nakit_delta),
+  birimFiyat: fiyatCevir(i.birim_fiyat),
+});
+
 /** Bir enstrümanın işlemlerinden pozisyon türetir. */
-function pozisyonKur(
-  islemler: readonly HamIslem[],
-  fiyat: { kapanis: BirimFiyat; tarih: string } | undefined,
-): Pozisyon {
+function pozisyonKur(islemler: readonly HamIslem[], fiyat: SonFiyat | undefined): Pozisyon {
   const enst = islemler[0]?.enstrumanlar;
+  const { olcekliAdet, maliyet, temettu, realize } = defteriIsle(islemler.map(defterSatiri));
 
-  let adet = 0;
-  let maliyet = 0n;
-  let temettu = 0n;
-
-  /* Kronolojik sıra ŞART: satışta o ana kadarki ortalama maliyet düşülüyor,
-     sıra bozulursa düşülen tutar yanlış olur. */
-  for (const i of [...islemler].sort((a, b) => a.tarih.localeCompare(b.tarih))) {
-    const delta = Number(i.miktar_delta);
-    if (i.tip === "temettu") {
-      temettu += kurusa(i.nakit_delta);
-      continue;
-    }
-    if (delta > 0) {
-      adet += delta;
-      maliyet += fiyatToplami(fiyatCevir(i.birim_fiyat), delta);
-      continue;
-    }
-    /* Satış: kalan maliyeti oranla azalt — BİRİM maliyet değişmez, ağırlıklı
-       ortalamanın tanımı bu. */
-    const satilan = Math.min(-delta, adet);
-    if (adet > 0) maliyet -= (maliyet * BigInt(Math.round(satilan))) / BigInt(Math.round(adet));
-    adet -= satilan;
-  }
-
+  const adet = olcekliAdetSayiya(olcekliAdet);
   const sonFiyat = fiyat?.kapanis ?? null;
-  const deger = sonFiyat === null ? null : fiyatToplami(sonFiyat, adet);
+  const deger = sonFiyat === null ? null : olcekliFiyatToplami(sonFiyat, olcekliAdet);
   const kz = deger === null ? null : deger - maliyet;
   const sembol = enst?.sembol ?? "";
 
@@ -104,40 +210,137 @@ function pozisyonKur(
     kz,
     kzOran: kz === null || maliyet === 0n ? null : Number(kz) / Number(maliyet),
     temettu,
+    /* Satış yoksa "gerçekleşen K/Z: 0" yazmak, hiç olmamış bir olayı raporlamak olurdu. */
+    realizeKz: islemler.some((i) => i.tip === "satis") ? realize : undefined,
     fiyatTarihi: fiyat?.tarih ?? null,
     sonIslem: [...islemler.map((i) => i.tarih)].sort().at(-1) ?? null,
   };
 }
 
-type Db = Awaited<ReturnType<typeof supabaseSunucu>>;
-
-/** Her sembol için `price_date <= bugün` olan EN SON kapanış (as-of sorgusu). */
+/**
+ * Her sembol için `price_date <= gün` olan EN SON kapanış (as-of sorgusu).
+ *
+ * 🔴 İKİ ADIM, TEK SORGU DEĞİL. Eski hâl tüm geçmişi azalan tarihle okuyup
+ * sembolün ilk satırını alıyordu; 1000 satır tavanı son fiyatı bayat bir
+ * sembolü sessizce düşürüyordu. Önce son `TAZE_PENCERE_GUN` gün (tek sayfa),
+ * orada fiyatı olmayanlar tek tek `limit(1)` ile — `(sembol, price_date desc)`
+ * indeksi bu soruyu tek satırda cevaplıyor.
+ *
+ * Aynı gün iki kaynak varsa sıra `kaynak`a göre kararlı; ilk gelen kalıyor.
+ */
 async function asOfFiyatlar(
   db: Db,
   semboller: readonly string[],
-  bugun: string,
-): Promise<Map<string, { kapanis: BirimFiyat; tarih: string }>> {
-  const sonuc = new Map<string, { kapanis: BirimFiyat; tarih: string }>();
+  gun: string,
+): Promise<Map<string, SonFiyat>> {
+  const sonuc = new Map<string, SonFiyat>();
   if (semboller.length === 0) return sonuc;
 
-  const { data } = await db
-    .from("fiyatlar")
-    .select("sembol, price_date, kapanis")
-    .in("sembol", semboller)
-    .lte("price_date", bugun)
-    .order("price_date", { ascending: false });
+  const pencere = await tumSatirlariOku(
+    (bas, son) =>
+      db
+        .from("fiyatlar")
+        .select(FIYAT_SECIMI)
+        .in("sembol", [...semboller])
+        .gte("price_date", gunEkle(gun, -TAZE_PENCERE_GUN))
+        .lte("price_date", gun)
+        .order("price_date", { ascending: false })
+        .order("sembol")
+        .order("kaynak")
+        .range(bas, son),
+    "fiyatlar",
+  );
+  if (pencere.error) fiyatHatasiniKaydet("fiyatlar (son pencere)", pencere.error);
 
   /* Azalan sırada geldiği için bir sembolün İLK görülen satırı en tazesidir.
-     Hafta sonu, tatil ve kaçırılan cron bu tek desenle çözülüyor. */
-  for (const f of data ?? []) {
+     `fiyatlar.kapanis` TL cinsinden `numeric(20,8)`; kuruşa yuvarlamak fon
+     NAV'ının 6 ondalığını ezerdi — birim fiyat mikro-lira (`para.ts`). */
+  for (const f of pencere.data) {
     if (sonuc.has(f.sembol)) continue;
-    /* `fiyatlar.kapanis` TL cinsinden `numeric(20,8)`; birim fiyat alanları
-       mikro-lira (`para.ts › BirimFiyat`). Kuruşa yuvarlamak fon NAV'ının 6
-       ondalığını ezerdi — bu sütunun düzeltilme sebebi tam olarak oydu. */
-    sonuc.set(f.sembol, {
-      kapanis: fiyatCevir(f.kapanis),
-      tarih: f.price_date,
-    });
+    sonuc.set(f.sembol, { kapanis: fiyatCevir(f.kapanis), tarih: f.price_date, kaynak: f.kaynak });
+  }
+
+  const eksikler = semboller.filter((s) => !sonuc.has(s));
+  const tekiller = await Promise.all(
+    eksikler.map((sembol) =>
+      okumayiYenidenDene(
+        () =>
+          db
+            .from("fiyatlar")
+            .select(FIYAT_SECIMI)
+            .eq("sembol", sembol)
+            .lte("price_date", gun)
+            .order("price_date", { ascending: false })
+            .order("kaynak")
+            .limit(1),
+        "fiyatlar",
+      ),
+    ),
+  );
+  for (const { data, error } of tekiller) {
+    if (error) {
+      fiyatHatasiniKaydet("fiyatlar (tek sembol)", error);
+      continue;
+    }
+    const f = data?.[0];
+    if (f)
+      sonuc.set(f.sembol, {
+        kapanis: fiyatCevir(f.kapanis),
+        tarih: f.price_date,
+        kaynak: f.kaynak,
+      });
+  }
+  return sonuc;
+}
+
+/**
+ * Sembol başına KRONOLOJİK kapanışlar: `baslangic` günündeki as-of fiyat
+ * (tohum) + `(baslangic, bitis]` arasındaki her gün.
+ *
+ * Tohum şart: pencerenin ilk günlerinde fiyat satırı olmayan sembol (hafta
+ * sonu, tatil) o günlerde değersiz görünürdü.
+ *
+ * ⚠️ Pencere okuması düşerse BOŞ harita dönüyor, yarım seri değil. Yarım
+ * seri eğriyi sessizce eski bir günde bitirir ve başlıktaki güncel rakamla
+ * çelişirdi; boş seri grafiğin boş durumunu çiziyor, sebebi günlükte.
+ */
+async function fiyatGecmisi(
+  db: Db,
+  semboller: readonly string[],
+  baslangic: string,
+  bitis: string,
+): Promise<Map<string, FiyatNoktasi[]>> {
+  if (semboller.length === 0) return new Map();
+
+  const [tohumlar, pencere] = await Promise.all([
+    asOfFiyatlar(db, semboller, baslangic),
+    tumSatirlariOku(
+      (bas, son) =>
+        db
+          .from("fiyatlar")
+          .select(FIYAT_SECIMI)
+          .in("sembol", [...semboller])
+          .gt("price_date", baslangic)
+          .lte("price_date", bitis)
+          .order("price_date")
+          .order("sembol")
+          .order("kaynak")
+          .range(bas, son),
+      "fiyatlar",
+    ),
+  ]);
+  if (pencere.error) {
+    fiyatHatasiniKaydet("fiyatlar (geçmiş)", pencere.error);
+    return new Map();
+  }
+
+  const sonuc = new Map<string, FiyatNoktasi[]>();
+  for (const [sembol, t] of tohumlar) sonuc.set(sembol, [{ tarih: t.tarih, fiyat: t.kapanis }]);
+  for (const f of pencere.data) {
+    const liste = sonuc.get(f.sembol) ?? [];
+    /* Aynı gün ikinci kaynak: sıra kararlı, ilk gelen kalıyor. */
+    if (liste.at(-1)?.tarih === f.price_date) continue;
+    sonuc.set(f.sembol, [...liste, { tarih: f.price_date, fiyat: fiyatCevir(f.kapanis) }]);
   }
   return sonuc;
 }
@@ -159,44 +362,48 @@ async function asOfFiyatlar(
  */
 export async function hesapPozisyonDegerleri(): Promise<Map<string, Kurus>> {
   const db = await supabaseSunucu();
-  const { data } = await db
-    .from("yatirim_islemleri")
-    .select("hesap_id, tip, miktar_delta, enstrumanlar(sembol)");
+  const islemler = await islemleriOku(db);
 
-  const satirlar = (data ?? []) as unknown as {
-    hesap_id: string;
-    tip: string;
-    miktar_delta: number | string;
-    enstrumanlar: { sembol: string } | null;
-  }[];
-  if (satirlar.length === 0) return new Map();
-
-  /* (hesap, sembol) → net adet. Temettü adet taşımaz, dışarıda kalıyor. */
-  const adetler = new Map<string, number>();
-  const semboller = new Set<string>();
-  for (const s of satirlar) {
-    const sembol = s.enstrumanlar?.sembol;
-    if (!sembol || s.tip === "temettu") continue;
-    semboller.add(sembol);
-    const anahtar = `${s.hesap_id}|${sembol}`;
-    adetler.set(anahtar, (adetler.get(anahtar) ?? 0) + Number(s.miktar_delta));
+  /* (hesap, sembol) → net ölçekli adet. Temettü adet taşımaz, dışarıda kalıyor. */
+  const adetler = new Map<string, { hesapId: string; sembol: string; adet: bigint }>();
+  for (const i of islemler) {
+    const sembol = i.enstrumanlar?.sembol;
+    if (!sembol || i.tip === "temettu") continue;
+    const anahtar = `${i.hesap_id}|${sembol}`;
+    const onceki = adetler.get(anahtar)?.adet ?? 0n;
+    adetler.set(anahtar, {
+      hesapId: i.hesap_id,
+      sembol,
+      adet: onceki + adetOlcekle(i.miktar_delta),
+    });
   }
+  if (adetler.size === 0) return new Map();
 
-  const bugun = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const fiyatlar = await asOfFiyatlar(db, [...semboller], bugun);
+  const semboller = [...new Set([...adetler.values()].map((a) => a.sembol))];
+  const fiyatlar = await asOfFiyatlar(db, semboller, bugunIso());
 
   const sonuc = new Map<string, Kurus>();
-  for (const [anahtar, adet] of adetler) {
-    const [hesapId, sembol] = anahtar.split("|");
-    const fiyat = sembol === undefined ? undefined : fiyatlar.get(sembol);
-    if (hesapId === undefined || fiyat === undefined || adet <= 0) continue;
-    sonuc.set(hesapId, (sonuc.get(hesapId) ?? 0n) + fiyatToplami(fiyat.kapanis, adet));
+  for (const { hesapId, sembol, adet } of adetler.values()) {
+    const fiyat = fiyatlar.get(sembol);
+    if (fiyat === undefined || adet <= 0n) continue;
+    sonuc.set(hesapId, (sonuc.get(hesapId) ?? 0n) + olcekliFiyatToplami(fiyat.kapanis, adet));
   }
   return sonuc;
 }
 
+export interface PortfoyGecmisi {
+  /** Günlük toplam değer + net katkı — `deger-serisi.ts › degerPeriyotlari` */
+  degerNoktalari: DegerNoktasi[];
+  /** Sembol → kronolojik kapanışlar (as-of tohum dâhil) — sparkline için */
+  fiyatSerileri: ReadonlyMap<string, readonly FiyatNoktasi[]>;
+}
+
 /**
- * Portföyün GÜNLÜK değer serisi — `deger(gün) = Σ adet(gün) × as-of fiyat(gün)`.
+ * Portföyün GÜNLÜK değer serisi ve aynı okumadan sembol fiyat serileri.
+ *
+ * `deger(gün) = Σ adet(gün) × as-of fiyat(gün)` — türetim `defter.ts ›
+ * degerSerisiTuret`te. Her nokta o güne kadarki net katkıyı da taşıyor;
+ * başlıktaki dönem farkı alış/satıştan arındırılabilsin diye.
  *
  * 🔴 NEDEN SAKLANMIYOR, TÜRETİLİYOR
  *
@@ -208,94 +415,80 @@ export async function hesapPozisyonDegerleri(): Promise<Map<string, Kurus>> {
  *   · Bugün başlamak için yarını beklemek gerekirdi — türetme geriye dönük
  *     çalışıyor
  *
- * ⚠️ Seri, FİYAT geçmişi kadar geriye gider. `fiyat-cek.ts`in 30 günlük telafi
- *    penceresi kadar veri var ve cron çalıştıkça büyüyor. Fiyatı olmayan
- *    günler seriye HİÇ girmiyor — sıfır yazmak portföyü o gün boşalmış
- *    gösterirdi (AGENTS §3).
+ * ⚠️ Seri en fazla `GECMIS_GUN` geriye gider — en uzun pencere bu. Fiyat
+ *    geçmişi daha kısaysa oradan başlıyor; fiyatı olmayan günler seriye HİÇ
+ *    girmiyor — sıfır yazmak portföyü o gün boşalmış gösterirdi (AGENTS §3).
  */
-export async function portfoyDegerSerisi(): Promise<DegerNoktasi[]> {
+export async function portfoyGecmisiGetir(secenek: PortfoySecenegi = {}): Promise<PortfoyGecmisi> {
   const db = await supabaseSunucu();
+  const islemler = await islemleriOku(db, secenek);
 
-  const { data: islemVeri } = await db
-    .from("yatirim_islemleri")
-    .select("tarih, tip, miktar_delta, enstrumanlar(sembol)")
-    .order("tarih");
+  const hareketler: SeriHareketi[] = islemler.flatMap((i) => {
+    const sembol = i.enstrumanlar?.sembol;
+    if (!sembol) return [];
+    return [
+      {
+        sembol,
+        tarih: i.tarih,
+        olcekli: i.tip === "temettu" ? 0n : adetOlcekle(i.miktar_delta),
+        nakit: kurusa(i.nakit_delta),
+      },
+    ];
+  });
+  if (hareketler.length === 0) return { degerNoktalari: [], fiyatSerileri: new Map() };
 
-  const islemler = (islemVeri ?? []) as unknown as {
-    tarih: string;
-    tip: string;
-    miktar_delta: number | string;
-    enstrumanlar: { sembol: string } | null;
-  }[];
-  if (islemler.length === 0) return [];
+  const bugun = bugunIso();
+  const baslangic = gunEkle(bugun, -GECMIS_GUN);
+  const semboller = [...new Set(hareketler.map((h) => h.sembol))];
+  const fiyatSerileri = await fiyatGecmisi(db, semboller, baslangic, bugun);
 
-  const semboller = [
-    ...new Set(islemler.map((i) => i.enstrumanlar?.sembol).filter((s): s is string => !!s)),
-  ];
+  return {
+    degerNoktalari: degerSerisiTuret(hareketler, fiyatSerileri, baslangic, bugun),
+    fiyatSerileri,
+  };
+}
 
-  const { data: fiyatVeri } = await db
-    .from("fiyatlar")
-    .select("sembol, price_date, kapanis")
-    .in("sembol", semboller)
-    .order("price_date");
+/**
+ * Yalnızca değer serisi — Özet'in net servet eğrisi bunu kullanıyor
+ * (`hesaplar/sorgular.ts › netServetSerisi`).
+ *
+ * 🔴 Özet çağırırken `{ yalnizNetDegereDahil: true }` vermeli: kartın üstündeki
+ * rakam `net_degere_dahil = false` hesabı saymıyor, eğri de saymamalı.
+ */
+export async function portfoyDegerSerisi(secenek: PortfoySecenegi = {}): Promise<DegerNoktasi[]> {
+  return (await portfoyGecmisiGetir(secenek)).degerNoktalari;
+}
 
-  const fiyatlar = (fiyatVeri ?? []).map((f) => ({
-    sembol: f.sembol,
-    tarih: f.price_date,
-    fiyat: fiyatCevir(f.kapanis),
-  }));
-  if (fiyatlar.length === 0) return [];
-
-  /* Pencere: fiyatın başladığı gün ile bugün arası. Fiyattan önceki günler
-     değerlenemez, ilk alımdan önceki günler zaten sıfır. */
-  const ilkFiyat = fiyatlar[0]?.tarih;
-  const bugun = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  if (ilkFiyat === undefined) return [];
-
-  const noktalar: DegerNoktasi[] = [];
-  for (let g = new Date(`${ilkFiyat}T00:00:00Z`); ; g.setUTCDate(g.getUTCDate() + 1)) {
-    const gun = g.toISOString().slice(0, 10);
-    if (gun > bugun) break;
-
-    let toplam = 0n;
-    let fiyatlananVar = false;
-    for (const sembol of semboller) {
-      /* O güne kadarki net adet — temettü adet taşımaz. */
-      const adet = islemler
-        .filter((i) => i.enstrumanlar?.sembol === sembol && i.tarih <= gun && i.tip !== "temettu")
-        .reduce((t, i) => t + Number(i.miktar_delta), 0);
-      if (adet <= 0) continue;
-
-      /* As-of: o güne eşit ya da ondan önceki EN SON fiyat. */
-      const fiyat = fiyatlar.filter((f) => f.sembol === sembol && f.tarih <= gun).at(-1);
-      if (!fiyat) continue;
-
-      fiyatlananVar = true;
-      toplam += fiyatToplami(fiyat.fiyat, adet);
-    }
-    if (fiyatlananVar) noktalar.push({ tarih: gun, kurus: toplam });
-  }
-
-  return noktalar;
+/**
+ * Tek sembolün kapanış geçmişi — pozisyon detayındaki "Fiyat geçmişi".
+ *
+ * Kullanıcının pozisyonuna bağlı değil: fiyat tablosu RLS'te herkese okunur
+ * (`20260806090100_rls.sql`), sayfa zaten pozisyon yoksa 404 veriyor.
+ */
+export async function sembolFiyatGecmisi(sembol: string): Promise<FiyatNoktasi[]> {
+  const db = await supabaseSunucu();
+  const bugun = bugunIso();
+  const seriler = await fiyatGecmisi(db, [sembol], gunEkle(bugun, -GECMIS_GUN), bugun);
+  return [...(seriler.get(sembol) ?? [])];
 }
 
 export interface PortfoyVerisi {
+  /** AÇIK pozisyonlar — piyasa değerine göre, fiyatsızlar sonda */
   pozisyonlar: readonly Pozisyon[];
+  /**
+   * Tamamı satılmış pozisyonlar. Listede YOK ("0 adet · 0,00 ₺ · fiyat yok"
+   * satırı hem boş durumu engelliyor hem "X/Y fiyatlandı" sayacını
+   * bozuyordu), ama detay sayfası açılabiliyor: yanlış girilmiş bir satışı
+   * düzeltmenin yolu orası.
+   */
+  kapaliPozisyonlar: readonly Pozisyon[];
   lotlar: readonly Lot[];
 }
 
 export async function portfoyVerisiniGetir(): Promise<PortfoyVerisi> {
   const db = await supabaseSunucu();
-  const { data } = await db
-    .from("yatirim_islemleri")
-    .select(
-      "id, tarih, tip, miktar_delta, nakit_delta, birim_fiyat, not_metni, " +
-        "enstrumanlar(sembol, ad, sinif, birim), hesaplar(ad)",
-    )
-    .order("tarih");
-
-  const islemler = (data ?? []) as unknown as HamIslem[];
-  if (islemler.length === 0) return { pozisyonlar: [], lotlar: [] };
+  const islemler = await islemleriOku(db);
+  if (islemler.length === 0) return { pozisyonlar: [], kapaliPozisyonlar: [], lotlar: [] };
 
   const gruplar = new Map<string, HamIslem[]>();
   for (const i of islemler) {
@@ -304,11 +497,13 @@ export async function portfoyVerisiniGetir(): Promise<PortfoyVerisi> {
     gruplar.set(sembol, [...(gruplar.get(sembol) ?? []), i]);
   }
 
-  const bugun = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const fiyatlar = await asOfFiyatlar(db, [...gruplar.keys()], bugun);
+  const fiyatlar = await asOfFiyatlar(db, [...gruplar.keys()], bugunIso());
+  const tumu = [...gruplar.entries()].map(([sembol, liste]) =>
+    pozisyonKur(liste, fiyatlar.get(sembol)),
+  );
 
-  const pozisyonlar = [...gruplar.entries()]
-    .map(([sembol, liste]) => pozisyonKur(liste, fiyatlar.get(sembol)))
+  const pozisyonlar = tumu
+    .filter((p) => p.adet > KAPALI_ESIGI)
     /* Fiyatı olmayan pozisyon listenin SONUNDA — `portfoy-veri.ts`teki örnek
        sıralamayla aynı sözleşme, ekran ikisini ayırt etmiyor. */
     .sort((a, b) => {
@@ -321,12 +516,13 @@ export async function portfoyVerisiniGetir(): Promise<PortfoyVerisi> {
     .filter((i) => ISLEM_ESLEME[i.tip] !== undefined && i.enstrumanlar !== null)
     .map((i) => {
       const temettu = i.tip === "temettu";
+      const olcekli = adetOlcekle(i.miktar_delta);
       return {
         id: i.id,
         sembol: i.enstrumanlar?.sembol ?? "",
         islem: ISLEM_ESLEME[i.tip] ?? "alis",
         tarih: i.tarih,
-        adet: temettu ? 0 : Math.abs(Number(i.miktar_delta)),
+        adet: temettu ? 0 : olcekliAdetSayiya(olcekli < 0n ? -olcekli : olcekli),
         birimFiyat: temettu ? null : fiyatCevir(i.birim_fiyat),
         tutar: temettu ? kurusa(i.nakit_delta) : null,
         /* Komisyon alanı formdan kaldırıldı (12 Ağu 2026); şemada duruyor ama
@@ -337,7 +533,11 @@ export async function portfoyVerisiniGetir(): Promise<PortfoyVerisi> {
       } satisfies Lot;
     });
 
-  return { pozisyonlar, lotlar };
+  return {
+    pozisyonlar,
+    kapaliPozisyonlar: tumu.filter((p) => p.adet <= KAPALI_ESIGI),
+    lotlar,
+  };
 }
 
 /** `varlik_sinifi` → Özet'te görünen ad. */
@@ -361,66 +561,53 @@ const KAYNAK_ACIKLAMASI: Record<string, string> = {
 const TAZELIK_SIRASI = { eksik: 0, bayat: 1, taze: 2 } as const;
 
 /**
- * Özet'in "Veri tazeliği" kartı — kullanıcının SAHİP OLDUĞU varlık sınıflarının
- * fiyatı ne kadar eski.
+ * Özet'in "Veri tazeliği" kartı — kullanıcının ELİNDE TUTTUĞU varlık
+ * sınıflarının fiyatı ne kadar eski.
  *
- * 🔴 KATALOĞUN TAMAMI DEĞİL, KULLANICININ PORTFÖYÜ. Katalogda ~3.300 sembol
- * var; hepsinin tazeliğini listelemek kullanıcıya sahip olmadığı varlıklar
- * hakkında uyarı vermek olurdu. Kart "benim rakamlarım güvenilir mi" sorusuna
- * cevap veriyor, sistemin sağlık paneli değil.
+ * 🔴 KATALOĞUN TAMAMI DEĞİL, KULLANICININ AÇIK POZİSYONLARI. Katalogda ~3.300
+ * sembol var; hepsinin tazeliğini listelemek kullanıcıya sahip olmadığı
+ * varlıklar hakkında uyarı vermek olurdu. Tamamen satılmış bir sembolün
+ * bayat fiyatı da artık hiçbir rakamı etkilemiyor. Kart "benim rakamlarım
+ * güvenilir mi" sorusuna cevap veriyor, sistemin sağlık paneli değil.
  *
  * 🔴 SINIFIN EN TAZE FİYATI ALINIYOR, en eskisi değil. Sınıf içinde tek bir
  * sembolün fiyatı çekilememişse bu satır onu göstermiyor — o durum pozisyon
  * satırında zaten "fiyat yok" olarak görünüyor. Burada cevaplanan soru "bu
  * kaynak çalışıyor mu".
  *
- * ⚠️ Hiç işlem yoksa boş dizi dönüyor ve çağıran boş durumu çiziyor. Sahte bir
- * "her şey güncel" satırı, hiç fiyat çekilmemişken güven verirdi.
+ * ⚠️ Açık pozisyon yoksa boş dizi dönüyor ve çağıran boş durumu çiziyor.
+ * Sahte bir "her şey güncel" satırı, hiç fiyat çekilmemişken güven verirdi.
  */
 export async function fiyatTazeligi(): Promise<TazelikSatiri[]> {
   const db = await supabaseSunucu();
+  const islemler = await islemleriOku(db);
 
-  const { data: islemVeri } = await db
-    .from("yatirim_islemleri")
-    .select("enstrumanlar(sembol, sinif)");
+  /* sembol → sınıf ve net adet. Temettü adet taşımaz. */
+  const semboller = new Map<string, { sinif: string; adet: bigint }>();
+  for (const i of islemler) {
+    const e = i.enstrumanlar;
+    if (!e || i.tip === "temettu") continue;
+    const onceki = semboller.get(e.sembol)?.adet ?? 0n;
+    semboller.set(e.sembol, { sinif: e.sinif, adet: onceki + adetOlcekle(i.miktar_delta) });
+  }
 
-  const satirlar = (islemVeri ?? []) as unknown as {
-    enstrumanlar: { sembol: string; sinif: string } | null;
-  }[];
-
-  /* sınıf → o sınıftaki semboller. Aynı sembol birden çok lotta geçiyor. */
-  const sinifSembolleri = new Map<string, Set<string>>();
-  for (const s of satirlar) {
-    const e = s.enstrumanlar;
-    if (!e) continue;
-    const kume = sinifSembolleri.get(e.sinif) ?? new Set<string>();
-    kume.add(e.sembol);
-    sinifSembolleri.set(e.sinif, kume);
+  /* sınıf → o sınıftaki AÇIK semboller */
+  const sinifSembolleri = new Map<string, string[]>();
+  for (const [sembol, { sinif, adet }] of semboller) {
+    if (adet <= 0n) continue;
+    sinifSembolleri.set(sinif, [...(sinifSembolleri.get(sinif) ?? []), sembol]);
   }
   if (sinifSembolleri.size === 0) return [];
 
-  const tumSemboller = [...sinifSembolleri.values()].flatMap((k) => [...k]);
-  const { data: fiyatVeri } = await db
-    .from("fiyatlar")
-    .select("sembol, price_date, kaynak")
-    .in("sembol", tumSemboller)
-    .order("price_date", { ascending: false });
-
-  /* Azalan sırada geldiği için sembolün İLK görülen satırı en tazesi. */
-  const enTaze = new Map<string, { tarih: string; kaynak: string }>();
-  for (const f of fiyatVeri ?? []) {
-    if (enTaze.has(f.sembol)) continue;
-    enTaze.set(f.sembol, { tarih: f.price_date, kaynak: f.kaynak });
-  }
-
+  const enTaze = await asOfFiyatlar(db, [...sinifSembolleri.values()].flat(), bugunIso());
   const bugun = Date.now();
 
   return (
     [...sinifSembolleri.entries()]
-      .map(([sinif, semboller]): TazelikSatiri => {
-        const bulunanlar = [...semboller]
+      .map(([sinif, liste]): TazelikSatiri => {
+        const bulunanlar = liste
           .map((s) => enTaze.get(s))
-          .filter((f): f is { tarih: string; kaynak: string } => f !== undefined);
+          .filter((f): f is SonFiyat => f !== undefined);
 
         const ad = TAZELIK_ADI[sinif] ?? sinif;
         if (bulunanlar.length === 0) {

@@ -141,8 +141,14 @@ export interface PeriyotVerisi {
   seri: readonly AlanNoktasi[];
   /** Pencerenin başından sonuna fark — kuruş */
   fark: Kurus;
-  /** Aynı pencerenin oranı; veriden türetilir, elle yazılmaz */
-  farkOrani: number;
+  /**
+   * Aynı pencerenin oranı; veriden türetilir, elle yazılmaz.
+   *
+   * 🔴 Başlangıç ≤ 0 ise `undefined`. Eksiden sıfıra dönen seri
+   * "+54.066 (−%100)", sıfırdan başlayan "%0,0" yazıyordu — ikisi de yanlış
+   * bir oran. Oran yoksa ekran yalnızca tutarı gösteriyor (`Metrik`).
+   */
+  farkOrani: number | undefined;
   /** Rakamın altındaki açıklama — grafikle aynı pencereyi anlatmak zorunda */
   aciklama: string;
   /**
@@ -168,7 +174,7 @@ export function periyot(seri: readonly AlanNoktasi[], aciklama: string): Periyot
   return {
     seri,
     fark: BigInt(Math.round(son - ilk)),
-    farkOrani: ilk === 0 ? 0 : (son - ilk) / ilk,
+    farkOrani: ilk > 0 ? (son - ilk) / ilk : undefined,
     aciklama,
     etiketUzunlugu: seri.reduce((en, n) => Math.max(en, n.etiket.length), 0),
   };

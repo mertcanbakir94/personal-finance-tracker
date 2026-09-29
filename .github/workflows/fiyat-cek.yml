@@ -4,12 +4,19 @@ name: Fiyat çek
 # ⚠️ Saat başına (:00) kurma — GitHub Actions zamanlayıcısı orada tıkanıyor,
 #    ölçümlerde yoğun günlerde 30+ dk kayma görülüyor.
 # ⚠️ GitHub kaçırdığı çalışmayı TEKRAR DENEMEZ — script idempotent olmalı
-#    ve her çalışmada son 30 günün eksiklerini doldurmalı.
+#    ve her çalışmada son 30 günün eksiklerini doldurmalı. Üç kaynakta da
+#    dolduruyor: İş Yatırım + TEFAS aralık sorgusuyla, TCMB arşiv dosyasıyla.
+#    Doldurulamayan tek şey BIST açılışı (TradingView yalnızca son seansı verir).
+# ⚠️ Gecikme SAATLERCE olabiliyor (Eyl 2026 ölçümü: 16:30 → 19:04–22:14 UTC,
+#    08:07 → 12:40–16:42 UTC). Script buna göre yazıldı — açılış tarihini TSİ
+#    takviminden değil son seanstan alıyor. Saati öne çekmek çözmez.
 on:
   schedule:
-    - cron: "30 16 * * 1-5"   # 19:30 TSİ — BIST kapanışı + TCMB kuru + altın → T
+    - cron: "30 16 * * 1-5"   # 19:30 TSİ — BIST kapanışı + TCMB kuru → T
     - cron: "7 8 * * 1-5"     # 11:07 TSİ — TEFAS fon NAV'ları        → T−1 ⚠️
-    - cron: "0 9 * * 6"       # Cts 12:00 TSİ — hafta sonu snapshot (bayat_mi=true)
+    # Cumartesi "haftasonu" işi kaldırıldı: yalnızca "henüz uygulanmadı" yazıp
+    # yeşil bitiyordu. Hafta sonunu as-of sorgusu karşılıyor — gerekçe
+    # `scripts/fiyat-cek.ts` başlığında.
     # Katalog = arama kutusunun sembol listesi. Haftada bir yeter: yeni halka
     # arz ve yeni fon nadir, günlük çalıştırmanın kazancı yok.
     - cron: "40 6 * * 0"      # Paz 09:40 TSİ — enstrüman kataloğu
@@ -20,7 +27,7 @@ on:
         required: false
         default: "hepsi"
         type: choice
-        options: [hepsi, piyasa, tefas, haftasonu, katalog]
+        options: [hepsi, piyasa, tefas, katalog]
 
 concurrency:
   group: fiyat-cek
@@ -29,10 +36,14 @@ concurrency:
 jobs:
   cek:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # TEFAS kısıtına takılan istek 45 + 135 sn bekleyip yeniden deneniyor;
+    # katalogda dört tipin üçü düşerse ~10 dk sürer. 15 dk yetmiyordu.
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # v7: Node 24 üzerinde koşuyor — v4'ün "Node.js 20 is deprecated"
+      # uyarısı ve setup-node'un url.parse()/punycode uyarıları onlardandı
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
 
@@ -43,8 +54,6 @@ jobs:
             echo "ad=${{ inputs.gorev }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "7 8 * * 1-5" ]; then
             echo "ad=tefas" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 9 * * 6" ]; then
-            echo "ad=haftasonu" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "40 6 * * 0" ]; then
             echo "ad=katalog" >> "$GITHUB_OUTPUT"
           else

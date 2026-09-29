@@ -100,6 +100,26 @@ function yoneticiIstemcisi() {
 
 const tazele = () => revalidatePath("/ayarlar/kullanicilar");
 
+/**
+ * Kullanıcı kimliği biçimi — `@supabase/auth-js › validateUUID` ile aynı ifade.
+ *
+ * 🔴 Admin API geçersiz kimlikte hata DÖNMÜYOR, FIRLATIYOR. Server Action
+ * istemciden herhangi bir metinle çağrılabildiği için o fırlatma eylemi
+ * 500'e düşürürdü; kimlik bu yüzden kapıda, API'ye gitmeden denetleniyor.
+ */
+const KIMLIK_DESENI = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const KULLANICI_YOK = "Kullanıcı bulunamadı.";
+
+/**
+ * Pasif hesabın giriş yasağı — 100 yıl, yani "kalıcı".
+ *
+ * Supabase'de kalıcı yasak diye ayrı bir değer yok; süre Go `time.Duration`
+ * biçiminde veriliyor ve belgelerdeki örnek de bu. Kaldırmak için `"none"`.
+ */
+const KALICI_YASAK = "876000h";
+const YASAK_YOK = "none";
+
 /** Kullanıcı adını normalize eder ve kurala uyup uymadığını söyler. */
 function kullaniciAdiniDenetle(ham: string): { ad: string } | { hata: string } {
   const ad = ham.trim().toLowerCase();
@@ -236,6 +256,7 @@ export async function kullaniciOlustur(girdi: {
 export async function sifreAta(id: string): Promise<SifreSonucu> {
   const ben = await yonetici();
   if (!ben) return { hata: YETKISIZ };
+  if (!KIMLIK_DESENI.test(id)) return { hata: KULLANICI_YOK };
 
   const sifre = sifreUret();
   /* Politikayı tutan yer burası: `SIFRE_UZUNLUGU` bir gün düşürülürse üretim
@@ -260,6 +281,7 @@ export async function sifreAta(id: string): Promise<SifreSonucu> {
 export async function adiDegistir(id: string, ad: string): Promise<EylemSonucu> {
   const ben = await yonetici();
   if (!ben) return { hata: YETKISIZ };
+  if (!KIMLIK_DESENI.test(id)) return { hata: KULLANICI_YOK };
 
   const temiz = ad.trim();
   if (temiz.length > 60) return { hata: "Ad en fazla 60 karakter olabilir." };
@@ -288,28 +310,66 @@ export async function adiDegistir(id: string, ad: string): Promise<EylemSonucu> 
  *   1. `aktif_mi=false` — uygulamanın gerçek kapısı. Her istek `oturumProfili()`
  *      üzerinden geçiyor ve orada null dönüyor, yani erişim ANINDA kesiliyor.
  *      Yöneticinin kendi oturumuyla yazılıyor (`admin_yonetir` politikası).
- *   2. `signOut` — refresh token'ı da düşürür. Bu service-role istiyor. Anahtar
- *      yoksa atlanıyor: 1. katman zaten uygulamayı kapatıyor, elde kalan access
- *      token yalnızca doğrudan Supabase'e giderken işe yarardı ve orada da RLS
- *      kullanıcıyı kendi verisiyle sınırlıyor. Yine de eksik bir adım —
- *      listedeki uyarı bandı yöneticiye bunu söylüyor.
+ *      Tarayıcıda kalan çerez `proxy.ts`te temizleniyor: pasif profil
+ *      `/giris`e düştüğünde oturum orada kapatılıyor.
+ *   2. Giriş YASAĞI (`ban_duration`) — Supabase yeni oturum da açmıyor, eldeki
+ *      refresh token'ı da yenilemiyor. Bu service-role istiyor. Anahtar yoksa
+ *      atlanıyor: 1. katman uygulamayı zaten kapatıyor, elde kalan access
+ *      token en çok bir saat yaşıyor ve RLS onu kullanıcının kendi verisiyle
+ *      sınırlıyor. Listedeki uyarı bandı yöneticiye eksiği söylüyor.
+ *
+ * 🔴 ESKİDEN `auth.admin.signOut(id, "global")` ÇAĞRILIYORDU ve hiç çalışmadı:
+ * o metot kullanıcı KİMLİĞİ değil kullanıcının kendi JWT'sini bekliyor. Çağrı
+ * her seferinde reddediliyor, hata da okunmadığı için kimse görmüyordu.
+ * Yöneticinin elinde başkasının JWT'si yok ve olmamalı; kimlikle çalışan
+ * yol `updateUserById(id, { ban_duration })`.
+ *
+ * SIRA önemli, iki yönde ters:
+ *   - Kapatırken ÖNCE profil: asıl kapı o. Yasak yazılamazsa hesap uygulamada
+ *     yine kapalı kalıyor; hata bunu söylüyor ve tekrar denemek idempotent.
+ *   - Açarken ÖNCE yasak: profil açılıp yasak kalkmazsa ekran "aktif" derdi
+ *     ama kullanıcı giremezdi — sessizce kırık bir durum.
  */
 export async function aktifligiDegistir(id: string, aktif: boolean): Promise<EylemSonucu> {
   const ben = await yonetici();
   if (!ben) return { hata: YETKISIZ };
+  if (!KIMLIK_DESENI.test(id)) return { hata: KULLANICI_YOK };
 
   if (id === ben.id && !aktif) {
     return { hata: "Kendi hesabını kapatamazsın — sonra geri giremezsin." };
   }
 
-  const supabase = await supabaseSunucu();
-  const { error } = await supabase.from("profiller").update({ aktif_mi: aktif }).eq("id", id);
-  if (error) return { hata: "Kaydedilemedi. Tekrar dene." };
-
   const yonetim = yoneticiIstemcisi();
-  if (!aktif && yonetim) await yonetim.auth.admin.signOut(id, "global");
+
+  if (aktif && yonetim) {
+    const { error } = await yonetim.auth.admin.updateUserById(id, { ban_duration: YASAK_YOK });
+    if (error) return { hata: "Hesap açılamadı. Tekrar dene." };
+  }
+
+  /* `.select()` güncellenen satırı geri istiyor: var olmayan bir kimlik hata
+     vermeden sıfır satır günceller ve "kaydedildi" diye dönerdi. */
+  const supabase = await supabaseSunucu();
+  const { data, error } = await supabase
+    .from("profiller")
+    .update({ aktif_mi: aktif })
+    .eq("id", id)
+    .select("id");
+  if (error) return { hata: "Kaydedilemedi. Tekrar dene." };
+  if (data.length === 0) return { hata: KULLANICI_YOK };
 
   tazele();
+
+  if (!aktif && yonetim) {
+    const { error: yasakHatasi } = await yonetim.auth.admin.updateUserById(id, {
+      ban_duration: KALICI_YASAK,
+    });
+    if (yasakHatasi) {
+      return {
+        hata: "Hesap uygulamada kapatıldı ama yeniden girişi engellenemedi. Tekrar dene.",
+      };
+    }
+  }
+
   return {};
 }
 
@@ -326,6 +386,7 @@ export async function aktifligiDegistir(id: string, aktif: boolean): Promise<Eyl
 export async function kullaniciSil(id: string): Promise<EylemSonucu> {
   const ben = await yonetici();
   if (!ben) return { hata: YETKISIZ };
+  if (!KIMLIK_DESENI.test(id)) return { hata: KULLANICI_YOK };
 
   if (id === ben.id) return { hata: "Kendi hesabını silemezsin." };
 

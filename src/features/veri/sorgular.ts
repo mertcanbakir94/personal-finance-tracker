@@ -15,11 +15,11 @@ import type { SifirlamaOzeti } from "./tipler";
  * deyip silmenin başka bir kümeye dokunması mümkün değil.
  */
 
-/** Sayılabilen tablolar — üçü de `id` taşıyor ve `actions.ts` üçünü siliyor. */
-type SayilanTablo = "hesaplar" | "bakiye_snapshotlari" | "yatirim_islemleri";
+/** Sayılabilen tablolar — dördü de `id` taşıyor ve `actions.ts` dördünü siliyor. */
+type SayilanTablo = "hesaplar" | "islemler" | "bakiye_snapshotlari" | "yatirim_islemleri";
 
 /**
- * Üç tablonun satır sayısı.
+ * Dört tablonun satır sayısı.
  *
  * 🔴 Hata hâlinde FIRLATMIYOR, sıfır dönüyor. Bu sayım Ayarlar › Veri sayfasını
  * çiziyor; geçici bir okuma hatası export ve tazelik bölümlerini de birlikte
@@ -40,17 +40,23 @@ export async function sifirlanacakOzet(): Promise<SifirlamaOzeti> {
   };
 
   /*
-   * Üç sayım birbirinden bağımsız — sıralı beklemenin sebebi yok.
+   * Sayımlar birbirinden bağımsız — sıralı beklemenin sebebi yok.
    *
    * Demet olarak yazılıyor, `TABLOLAR.map()` olarak değil: dizi üzerinden
-   * dönen sonucu yapıbozuma uğratmak `noUncheckedIndexedAccess` altında üç
-   * alanı da `number | undefined` yapıyordu.
+   * dönen sonucu yapıbozuma uğratmak `noUncheckedIndexedAccess` altında
+   * alanların hepsini `number | undefined` yapıyordu.
+   *
+   * 🔴 `islemler` de sayılıyor (29 Eyl 2026). Silinen o da — `hesaplar`
+   * cascade'iyle ve artık `actions.ts`te açıkça — ama onay kutusu onu
+   * saymıyordu: "3 hesap silinsin mi?" diye soruluyor, 400 işlem habersiz
+   * gidiyordu.
    */
-  const [hesap, bakiyeKaydi, yatirimIslemi] = await Promise.all([
+  const [hesap, islem, bakiyeKaydi, yatirimIslemi] = await Promise.all([
     say("hesaplar"),
+    say("islemler"),
     say("bakiye_snapshotlari"),
     say("yatirim_islemleri"),
   ]);
 
-  return { hesap, bakiyeKaydi, yatirimIslemi };
+  return { hesap, islem, bakiyeKaydi, yatirimIslemi };
 }

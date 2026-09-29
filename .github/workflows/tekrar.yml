@@ -1,0 +1,31 @@
+name: Tekrarlayan işlemler
+
+# "Her ay tekrarla" ile girilen kira, fatura, maaş gibi kayıtların vadesi gelen
+# aylarını yazar (scripts/tekrar-uret.ts). 29 Eyl 2026'ya kadar bu iş hiç
+# yapılmıyordu: anahtar kuralı kaydediyor, sonraki aylar hiç yazılmıyordu.
+#
+# ⚠️ GitHub zamanlayıcısı saatlerce gecikebiliyor (fiyat-cek.yml'deki ölçümler).
+#    Sorun değil: betik bugüne kadar vadesi gelen HER ayı yazıyor ve idempotent
+#    — kaçırılan ya da iki kez çalışan gün çift kayıt üretmiyor.
+on:
+  schedule:
+    - cron: "20 3 * * *" # 06:20 TSİ — gün başında, gecikse de aynı gün içinde
+  workflow_dispatch:
+
+concurrency:
+  group: tekrar
+  cancel-in-progress: false
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run tekrar:uret
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

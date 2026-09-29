@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { CipGrup } from "@/components/form/secim";
 import { type BildirimGirdisi, useBildirim } from "@/components/layout/bildirimler";
+import { Alan } from "@/components/ui/alan";
 import { Buton } from "@/components/ui/buton";
 import { Girdi } from "@/components/ui/girdi";
 import { ParaGirdi } from "@/components/ui/para-girdi";
 import { Sheet } from "@/components/ui/sheet";
 import { TarihGirdi } from "@/components/ui/tarih-girdi";
 import { yatirimGuncelle, yatirimSat, yatirimSil } from "@/features/yatirimlar/actions";
-import { tarihUzun, tl, tlFiyat } from "@/lib/bicimle";
+import { EN_UZUN_NOT } from "@/features/yatirimlar/tipler";
+import { bugunIso, tarihUzun, tl, tlFiyat } from "@/lib/bicimle";
 import { FON_ONDALIK, paraMikroya } from "@/lib/para-girisi";
 import { LOT_ISLEM_ADI, type Lot, type VarlikSinifi } from "@/lib/portfoy-veri";
 
@@ -57,15 +59,40 @@ interface LotEylemSheetProps {
   silindi?: () => void;
 }
 
+/**
+ * Adet → alanın başlangıç metni, TÜRKÇE yazımla ("0,4", "1234").
+ *
+ * 🔴 `String(adet)` DEĞİL: "1.234" üretiyordu. Sunucu artık noktayı binlik
+ * okuyor (`para.ts › adetMetniniCoz`) — 1,234 paylık lotu düzenleyen
+ * kullanıcıya dokunmadan 1234 pay kaydedilirdi. Gruplama da yok: "1.234"
+ * yine binlik mi ondalık mı sorusunu açardı.
+ */
+const adetMetni = (adet: number): string =>
+  adet === 0 ? "" : adet.toLocaleString("tr-TR", { useGrouping: false, maximumFractionDigits: 8 });
+
 export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEylemSheetProps) {
   const bildir = useBildirim();
   const [mod, setMod] = useState<Mod>("menu");
   const [islem, setIslem] = useState<string>(lot.islem);
-  const [adet, setAdet] = useState(lot.adet === 0 ? "" : String(lot.adet));
+  const [adet, setAdet] = useState(adetMetni(lot.adet));
   const [fiyat, setFiyat] = useState("");
   const [tarih, setTarih] = useState(lot.tarih);
+  const [not, setNot] = useState(lot.not ?? "");
   const [calisiyor, setCalisiyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+
+  /*
+   * 🔴 SATIŞ TARİHİ BUGÜN, lotun tarihi değil. Alan önce `lot.tarih` ile
+   * başlıyordu: Mart'ta alınan hisse Eylül'de satılınca satış sessizce Mart'a
+   * yazılıyor, aradaki aylarda pozisyon yokmuş gibi görünüyordu. Düzenlemede
+   * ise doğru başlangıç lotun kendi tarihi.
+   */
+  const modaGec = (yeni: Mod) => {
+    if (yeni === "sat") setTarih(bugunIso());
+    if (yeni === "duzenle") setTarih(lot.tarih);
+    setHata(null);
+    setMod(yeni);
+  };
 
   const kapatVeSifirla = () => {
     setMod("menu");
@@ -113,6 +140,7 @@ export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEy
           tarih,
           miktarMetni: adet,
           mikroMetni: mikro,
+          notMetni: not,
         });
       },
       { ton: "basari", baslik: "Lot güncellendi", aciklama: `${lot.sembol} · ${tarihUzun(tarih)}` },
@@ -151,16 +179,16 @@ export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEy
 
         {mod === "menu" && (
           <div className="flex flex-col gap-2">
-            <Buton boy="lg" className="w-full" onClick={() => setMod("duzenle")}>
+            <Buton boy="lg" className="w-full" onClick={() => modaGec("duzenle")}>
               Düzenle
             </Buton>
             {/* Temettünün satışı olmaz — adet taşımıyor. */}
             {lot.islem !== "temettu" && (
-              <Buton gorunum="renkli" boy="lg" className="w-full" onClick={() => setMod("sat")}>
+              <Buton gorunum="renkli" boy="lg" className="w-full" onClick={() => modaGec("sat")}>
                 Sat
               </Buton>
             )}
-            <Buton gorunum="yikici" boy="lg" className="w-full" onClick={() => setMod("sil")}>
+            <Buton gorunum="yikici" boy="lg" className="w-full" onClick={() => modaGec("sil")}>
               Sil
             </Buton>
           </div>
@@ -200,16 +228,31 @@ export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEy
               />
             </div>
 
-            <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
+            <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} enGec={bugunIso()} />
+
+            {/* Not yalnızca düzenlemede: gönderilmezse sunucu dokunmuyor,
+                yani satış mevcut açıklamayı silmiyor (`yatirimGuncelle`). */}
+            {mod === "duzenle" && (
+              <Alan
+                etiket="Açıklama"
+                placeholder="Hatırlatma ya da not"
+                ipucu="İsteğe bağlı. Boş bırakırsan mevcut açıklama silinir."
+                autoComplete="off"
+                value={not}
+                onChange={(o) => setNot(o.target.value)}
+                maxLength={EN_UZUN_NOT}
+              />
+            )}
 
             {mod === "sat" && (
               <p className="text-footnote text-[var(--label-2)]">
-                Satış yeni bir kayıt olarak eklenir; bu lot geçmişte kalır. Kâr/zarar realize olur.
+                Satış yeni bir kayıt olarak eklenir; bu lot geçmişte kalır. Kâr/zarar gerçekleşir ve
+                pozisyon sayfasında görünür.
               </p>
             )}
 
             <div className="flex gap-2">
-              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => modaGec("menu")}>
                 Vazgeç
               </Buton>
               <Buton
@@ -240,7 +283,7 @@ export function LotEylemSheet({ lot, birim, sinif, acik, kapat, silindi }: LotEy
               <span className="font-[590]">Sat</span>'a bas, kâr/zararın geçmişte kalsın.
             </p>
             <div className="flex gap-2">
-              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => setMod("menu")}>
+              <Buton gorunum="renkli" boy="lg" className="flex-1" onClick={() => modaGec("menu")}>
                 Vazgeç
               </Buton>
               <Buton

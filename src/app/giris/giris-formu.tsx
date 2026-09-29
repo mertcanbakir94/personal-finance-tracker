@@ -19,7 +19,7 @@ const BASLANGIC: GirisDurumu = {};
  * "şifre yanlış"ı ayırmak kullanıcı adı sayımına kapı açar. Alanlar bu yüzden
  * `hata` prop'u almıyor.
  */
-export function GirisFormu({ donus }: { donus?: string }) {
+export function GirisFormu({ donus, bilgi }: { donus?: string; bilgi?: string }) {
   const [durum, eylem, bekliyor] = useActionState(girisYap, BASLANGIC);
 
   return (
@@ -42,6 +42,18 @@ export function GirisFormu({ donus }: { donus?: string }) {
       />
 
       <SifreGirdi etiket="Şifre" name="sifre" required autoComplete="current-password" />
+
+      {/* Bilgi notu (ör. hesap kapatıldı) hata DEĞİL: kırmızı değil nötr dolgu,
+          `alert` değil `status`. Yeni bir deneme hata üretirse yerini ona
+          bırakıyor — iki kutu üst üste binmesin. */}
+      {bilgi && !durum.hata && (
+        <p
+          role="status"
+          className="rounded-ios-md bg-[var(--fill-2)] px-3 py-2.5 text-footnote text-[var(--label)]"
+        >
+          {bilgi}
+        </p>
+      )}
 
       {durum.hata && (
         <p

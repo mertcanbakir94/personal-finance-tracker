@@ -10,6 +10,8 @@ interface TakvimGunProps {
   bugun: boolean;
   /** Izgaranın tek sekme durağı bu hücrede mi (gezici tabindex). */
   odakli: boolean;
+  /** Seçilemeyen gün — ör. gelir/giderde bugünden sonrası. */
+  devreDisi?: boolean;
   sec: (iso: string) => void;
 }
 
@@ -47,7 +49,15 @@ interface TakvimGunProps {
  * `num` (tabular-nums) pazarlık dışı: orantılı rakamda 1 ile 8 farklı genişlikte
  * ve ızgara sütunları optik olarak kayıyor.
  */
-export function TakvimGun({ gun, iso, secili, bugun, odakli, sec }: TakvimGunProps) {
+export function TakvimGun({
+  gun,
+  iso,
+  secili,
+  bugun,
+  odakli,
+  devreDisi = false,
+  sec,
+}: TakvimGunProps) {
   /* Boş hücre yine de `<td>` — tabloda sütun sayısı satırlar arasında sabit
      kalmak zorunda, yoksa ekran okuyucu sütun başlığını yanlış eşler. */
   if (gun === null || iso === null) return <td className="p-0" />;
@@ -57,6 +67,10 @@ export function TakvimGun({ gun, iso, secili, bugun, odakli, sec }: TakvimGunPro
       <button
         type="button"
         onClick={() => sec(iso)}
+        /* Devre dışı gün tıklanamıyor ve odak alamıyor; gezici tabindex onu
+           hiçbir zaman durak yapmıyor (`takvim.tsx › sinira`). Görünmeye devam
+           ediyor: ayın yarısını boş bırakmak ızgarayı okunmaz yapardı. */
+        disabled={devreDisi}
         tabIndex={odakli ? 0 : -1}
         data-takvim-gun={iso}
         aria-label={gunTamEtiketi(iso)}
@@ -91,8 +105,10 @@ export function TakvimGun({ gun, iso, secili, bugun, odakli, sec }: TakvimGunPro
             secili && bugun && "bg-[var(--blue-aksiyon)] font-[590] text-white",
             secili && !bugun && "bg-[var(--label)] font-[590] text-[var(--bg-card)]",
             !secili && bugun && "bg-[var(--tab-secim)] tracking-[-0.45px] text-[var(--blue-metin)]",
+            !secili && !bugun && devreDisi && "tracking-[-0.45px] text-[var(--label-3)]",
             !secili &&
               !bugun &&
+              !devreDisi &&
               "tracking-[-0.45px] text-[var(--label)] hover:bg-[var(--hover-guclu)]",
           )}
         >

@@ -17,7 +17,8 @@ import { Metrik } from "@/components/ui/metrik";
 import { Rozet } from "@/components/ui/rozet";
 import { SegmentliKontrol } from "@/components/ui/segmentli-kontrol";
 import { delta, tarih, tarihUzun, tl, tlFiyat, tlIsaretli, yuzde } from "@/lib/bicimle";
-import { fiyatPeriyotlari, PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
+import { type FiyatNoktasi, fiyatPeriyotlari } from "@/lib/deger-serisi";
+import { PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
 import {
   KURUMSAL_ADI,
   kurumsalAksiyonlar,
@@ -69,9 +70,10 @@ function Deger({
  * ekranda, satır satır görebilmeli — yoksa rakam sihirli bir sayı olur ve
  * güvenilmez.
  *
- * 🔴 Fiyat geçmişi eğrisi lot fiyatlarının İÇİNDEN geçiyor
- * (`portfoy-serisi.ts`). Bağımsız üretilen bir eğri, hemen altındaki lot
- * satırıyla çelişirdi.
+ * 🔴 Fiyat geçmişi GERÇEK günlük kapanışlar (`fiyatlar`, sunucuda okunup prop
+ * olarak geliyor). Eskiden örnek diziden eğri uyduruluyordu: dört örnek
+ * sembolde kullanıcının hiç yaşamadığı bir geçmiş, geri kalan her sembolde
+ * "fiyatı çekilemedi" görünüyordu.
  *
  * ⚠️ Fiyatı çekilemeyen pozisyonda grafik YOK — sıfırdan bir eğri çizmek yerine
  * boş durum ve manuel giriş yolu gösteriliyor (AGENTS §3).
@@ -90,13 +92,21 @@ function Deger({
 export function PozisyonIcerik({
   pozisyon,
   lotlar: hamLotlar,
+  fiyatNoktalari,
+  kapali,
 }: {
   pozisyon: Pozisyon;
   lotlar: readonly Lot[];
+  /** Sembolün son bir yıllık kapanışları — `sorgular.ts › sembolFiyatGecmisi`. */
+  fiyatNoktalari: readonly FiyatNoktasi[];
+  /**
+   * Tamamı satılmış pozisyon. Listede yok ama sayfa açılıyor: lot defteri
+   * burada ve "realize olmamış K/Z" yerine gerçekleşen K/Z anlamlı olan rakam.
+   */
+  kapali: boolean;
 }) {
   const ac = useAksiyon();
   const router = useRouter();
-  const sembol = pozisyon.sembol;
 
   /*
    * Varsayılan "Aylık" — Portföy hero'suyla aynı. Segmentler 12 Ağu 2026'da
@@ -113,9 +123,8 @@ export function PozisyonIcerik({
   /** Eylem menüsü açık olan lot — `null` ise sheet kapalı. */
   const [secilenLot, setSecilenLot] = useState<Lot | null>(null);
 
-  /* Dört pencerede ~400 nokta hesaplanıyor; segment değiştikçe yeniden
-     üretmenin anlamı yok — girdi yalnızca sembole bağlı. */
-  const seriler = useMemo(() => fiyatPeriyotlari(sembol), [sembol]);
+  /* Dört pencere tek seferde; segment değiştikçe yeniden üretmenin anlamı yok. */
+  const seriler = useMemo(() => fiyatPeriyotlari(fiyatNoktalari), [fiyatNoktalari]);
   /* En yeni lot üstte: kullanıcı en son ne yaptığını arıyor. Türetim
      kronolojik ilerliyor, gösterim tersi — ikisi farklı işler. */
   const lotlar = useMemo(
@@ -126,7 +135,10 @@ export function PozisyonIcerik({
   const aksiyonlar = kurumsalAksiyonlar.filter((k) => k.sembol === pozisyon.sembol);
   const kurumsalVar = KURUMSAL_TIPLER[pozisyon.sinif].length > 0;
   const kzDelta = pozisyon.kz === null ? null : delta(pozisyon.kz);
+  const realizeDelta = pozisyon.realizeKz === undefined ? null : delta(pozisyon.realizeKz);
   const veri = seriler?.[periyot];
+  /* Hücre sayısı 6 ya da 7 — ızgara satırı tam dolsun, tek hücre alta düşmesin. */
+  const hucreSayisi = 5 + (kapali ? 0 : 1) + (realizeDelta ? 1 : 0);
 
   /*
    * 🔴 "Lot ekle" ARTIK SEMBOLÜ SORMUYOR.
@@ -168,12 +180,16 @@ export function PozisyonIcerik({
       <div className="flex flex-col gap-4 md:grid md:grid-cols-12 md:gap-6">
         {/* ── Künye + fiyat geçmişi ── */}
         <Kart className="flex flex-col md:col-span-12">
-          <Metrik
-            etiket={pozisyon.deger === null ? "Toplam maliyet" : "Piyasa değeri"}
-            deger={pozisyon.deger ?? pozisyon.maliyet}
-            fark={pozisyon.kz ?? undefined}
-            farkOran={pozisyon.kzOran ?? undefined}
-          />
+          {kapali ? (
+            <Metrik etiket="Gerçekleşen kâr/zarar" deger={pozisyon.realizeKz ?? 0n} />
+          ) : (
+            <Metrik
+              etiket={pozisyon.deger === null ? "Toplam maliyet" : "Piyasa değeri"}
+              deger={pozisyon.deger ?? pozisyon.maliyet}
+              fark={pozisyon.kz ?? undefined}
+              farkOran={pozisyon.kzOran ?? undefined}
+            />
+          )}
 
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
             <span
@@ -183,6 +199,7 @@ export function PozisyonIcerik({
               <Ikon ad={VARLIK_SINIFI_IKONU[pozisyon.sinif]} boy={12} />
             </span>
             {pozisyon.ad} · {VARLIK_SINIFI_ADI[pozisyon.sinif]}
+            {kapali && <Rozet>Pozisyon kapandı</Rozet>}
             {pozisyon.fiyatTarihi ? (
               <Rozet>fiyat {tarih(pozisyon.fiyatTarihi)}</Rozet>
             ) : (
@@ -193,7 +210,11 @@ export function PozisyonIcerik({
             <p className="mt-1 text-footnote text-[var(--label-3)]">{pozisyon.not}</p>
           )}
 
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+          <dl
+            className={`mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 ${
+              hucreSayisi === 7 ? "lg:grid-cols-7" : "lg:grid-cols-6"
+            }`}
+          >
             <Deger
               etiket="Adet"
               deger={`${pozisyon.adet.toLocaleString("tr-TR")} ${pozisyon.birim}`}
@@ -201,8 +222,8 @@ export function PozisyonIcerik({
             />
             <Deger
               etiket="Ortalama maliyet"
-              deger={tlFiyat(pozisyon.ortMaliyet)}
-              alt="komisyon dâhil"
+              deger={kapali ? "—" : tlFiyat(pozisyon.ortMaliyet)}
+              alt={kapali ? "elde adet yok" : "komisyon dâhil"}
             />
             <Deger
               etiket="Son fiyat"
@@ -210,14 +231,26 @@ export function PozisyonIcerik({
               alt={pozisyon.fiyatTarihi ? tarih(pozisyon.fiyatTarihi) : "çekilemedi"}
             />
             <Deger etiket="Toplam maliyet" deger={tl(pozisyon.maliyet)} />
-            <Deger
-              etiket="Realize olmamış K/Z"
-              deger={
-                kzDelta && pozisyon.kz !== null ? `${kzDelta.ok} ${tlIsaretli(pozisyon.kz)}` : "—"
-              }
-              renk={kzDelta ? DELTA_RENK[kzDelta.yon] : undefined}
-              alt={pozisyon.kzOran === null ? "fiyat yok" : yuzde(pozisyon.kzOran)}
-            />
+            {!kapali && (
+              <Deger
+                etiket="Realize olmamış K/Z"
+                deger={
+                  kzDelta && pozisyon.kz !== null ? `${kzDelta.ok} ${tlIsaretli(pozisyon.kz)}` : "—"
+                }
+                renk={kzDelta ? DELTA_RENK[kzDelta.yon] : undefined}
+                alt={pozisyon.kzOran === null ? "fiyat yok" : yuzde(pozisyon.kzOran)}
+              />
+            )}
+            {/* Satış yoksa hücre yok — "gerçekleşen: 0" olmamış bir olayı
+                raporlardı. Ele geçen eksi satılan payın ortalama maliyeti. */}
+            {realizeDelta && pozisyon.realizeKz !== undefined && (
+              <Deger
+                etiket="Gerçekleşen K/Z"
+                deger={`${realizeDelta.ok} ${tlIsaretli(pozisyon.realizeKz)}`}
+                renk={DELTA_RENK[realizeDelta.yon]}
+                alt="satışlardan"
+              />
+            )}
             <Deger
               etiket="Temettü"
               deger={tl(pozisyon.temettu)}
@@ -235,7 +268,7 @@ export function PozisyonIcerik({
                 className="mt-5 max-w-sm"
               />
               <p className="mt-3 text-footnote text-[var(--label-2)]">
-                Birim fiyat · {veri.aciklama}. Eğri, aşağıdaki lot fiyatlarının içinden geçer.
+                Günlük kapanış · {veri.aciklama}.
               </p>
               <div className="mt-2">
                 <AlanGrafik
@@ -248,10 +281,16 @@ export function PozisyonIcerik({
             </>
           ) : (
             <div className="mt-5 rounded-ios-md bg-[var(--fill-3)]">
+              {/* İki ayrı sebep, iki ayrı cümle: fiyat HİÇ yoksa çözüm elle
+                  giriş; tek kapanış varsa beklemek yeter. */}
               <BosDurum
                 ikon={<Ikon ad="triangle-warning" boy={32} />}
                 baslik="Fiyat geçmişi çizilemiyor"
-                aciklama="Bu sembolün güncel fiyatı çekilemedi. Eksik günü elle girersen hem geçmiş hem değerleme yerine oturur — 1:1 varsayılmaz."
+                aciklama={
+                  pozisyon.sonFiyat === null
+                    ? "Bu sembolün güncel fiyatı çekilemedi. Eksik günü elle girersen hem geçmiş hem değerleme yerine oturur — 1:1 varsayılmaz."
+                    : "Şimdilik tek kapanış var. Grafik ikinci günün fiyatı geldiğinde çizilir."
+                }
               />
             </div>
           )}
@@ -324,7 +363,7 @@ export function PozisyonIcerik({
                   Ekle
                 </Buton>
               }
-              dipnot="Bedelsiz, bedelli ve split adedi değiştirir, cebinden para çıkarmaz. Girişleri burada: yılda bir-iki kez olan bu olaylar 'Yatırım ekle' akışının kritik yolunu şişiriyordu."
+              dipnot="Bedelsiz, bedelli ve split adedi değiştirir. Bu kayıtları saklama yakında geliyor; o zamana kadar böyle bir olaydan sonra adet ve değer eksik görünür."
             >
               {aksiyonlar.length === 0 ? (
                 <ListeSatir chevronlu={false}>

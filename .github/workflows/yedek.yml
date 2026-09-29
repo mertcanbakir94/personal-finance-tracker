@@ -11,8 +11,8 @@ jobs:
   yedek:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v2
         with: { version: latest }
 
       - name: pg_dump
@@ -22,7 +22,7 @@ jobs:
             --data-only -f "yedek/$(date +%Y-%m-%d)-veri.sql"
 
       - name: Yedek repo'suna gönder
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: yedek-${{ github.run_number }}
           path: yedek/

@@ -1,8 +1,14 @@
 "use client";
 
-import { type KeyboardEvent, useId, useRef } from "react";
+import { type ClipboardEvent, type KeyboardEvent, useId, useRef } from "react";
 import { GIRDI_SINIF } from "@/components/ui/girdi";
-import { kesirBicimle, paraGirisiniIsle, paraTamamla, VARSAYILAN_ONDALIK } from "@/lib/para-girisi";
+import {
+  kesirBicimle,
+  paraGirisiniIsle,
+  paraTamamla,
+  VARSAYILAN_ONDALIK,
+  yapistirmayiIsle,
+} from "@/lib/para-girisi";
 import { sinif } from "@/lib/sinif";
 
 interface ParaGirdiProps {
@@ -54,6 +60,16 @@ interface ParaGirdiProps {
  * `00`a döner. Anlam kaybı yok (boş ≡ 00) ama girilmiş kuruş kaybolabilir.
  * Alternatifi tümünü seçmek olurdu; istek "silinsin" olduğu için o seçilmedi.
  *
+ * 🔴 TEMİZLEME YALNIZCA KULLANICININ DOKUNUŞUNDA (29 Eyl 2026). Yapıştırma iki
+ * alanı birlikte doldurup odağı kuruşa KODLA taşıyor; o odak da temizliyordu —
+ * `1.234,56` yapıştırmak 1.234,00 kaydediyordu. Programatik odak artık
+ * `programatikOdak` bayrağıyla işaretleniyor ve temizleme onu atlıyor.
+ *
+ * 🔴 YAPIŞTIRMA `onPaste`TE, `onChange`te değil. Değer seviyesinde nokta
+ * binliktir (`lib/para-girisi.ts`); `1234.56` yapıştırıldığında maske onu
+ * 123.456 okuyordu. Yapıştırılan metin artık alana düşmeden BÜTÜN olarak
+ * çözülüyor (`yapistirmayiIsle`) — yazma yolu olduğu gibi kaldı.
+ *
  * ⚠️ TEK HANE POZİSYONEL: kuruş alanına `7` yazmak **70** kuruş demek, 7 değil.
  * Alan virgülden sonra duruyor, yani ondalık basamak — `,7` = 70 kuruş.
  *
@@ -86,6 +102,8 @@ export function ParaGirdi({
   const ipucuId = `${girdiId}-ipucu`;
   const tamRef = useRef<HTMLInputElement>(null);
   const kesirRef = useRef<HTMLInputElement>(null);
+  /* Kuruşa odağı KOD taşıyorsa `true` — o odak kuruşu temizlememeli. */
+  const programatikOdak = useRef(false);
 
   const aciklayan = [hata ? hataId : null, ipucu ? ipucuId : null].filter(Boolean).join(" ");
   const ikiAlan = ondalik === VARSAYILAN_ONDALIK;
@@ -107,18 +125,56 @@ export function ParaGirdi({
 
   /* ── İki alanlı dal: tutar ────────────────────────────────────────────── */
 
-  /* Yapıştırılan metinde virgül varsa iki alan birlikte doldurulur ve odak
-     kuruşa geçer — `1.234,56` yapıştırmak tek hamlede çalışsın. */
+  /*
+   * Odağı kuruşa taşır ama TEMİZLETMEZ. `focus()` odak olayını eşzamanlı
+   * tetikliyor, yani bayrak `onFocus` çalışırken dolu; hemen ardından iniyor
+   * ki sonraki gerçek dokunuş yine temizlesin.
+   */
+  const kesireGec = () => {
+    requestAnimationFrame(() => {
+      programatikOdak.current = true;
+      kesirRef.current?.focus();
+      programatikOdak.current = false;
+    });
+  };
+
+  /* Değere virgül düşerse (tuşu yakalanmayan sanal klavye, otomatik doldurma)
+     iki alan birlikte doldurulur ve odak kuruşa geçer. Yapıştırma buraya
+     GELMİYOR — `yapistir` onu önceden karşılıyor. */
   const tamDegistir = (ham: string, imlec: number) => {
     if (ham.includes(",")) {
       const [solHam = "", sagHam = ""] = ham.split(",");
       const sonuc = paraGirisiniIsle(solHam, solHam.length, ondalik);
       degistir(birlestir(sonuc.metin, kesirBicimle(sagHam, ondalik)));
-      requestAnimationFrame(() => kesirRef.current?.focus());
+      kesireGec();
       return;
     }
     const sonuc = paraGirisiniIsle(ham, imlec, ondalik);
     degistir(birlestir(sonuc.metin, kesirKisim));
+    requestAnimationFrame(() => tamRef.current?.setSelectionRange(sonuc.imlec, sonuc.imlec));
+  };
+
+  /*
+   * Yapıştırma — metin alana düşmeden BÜTÜN olarak çözülüyor
+   * (`yapistirmayiIsle`). Ondalıklı bir tutar (`1.234,56`, `1234.56`) alanın
+   * tamamını değiştiriyor ve iki alanlı düzende odak kuruşa geçiyor; ondalıksız
+   * rakamlar seçimin yerine giriyor. Çözülemeyen metinde tarayıcıya
+   * bırakılıyor: `onChange` maskesi rakam dışını zaten atıyor.
+   */
+  const yapistir = (o: ClipboardEvent<HTMLInputElement>) => {
+    const el = o.currentTarget;
+    const bas = el.selectionStart ?? el.value.length;
+    const son = el.selectionEnd ?? bas;
+    const sonuc = yapistirmayiIsle(o.clipboardData.getData("text"), el.value, bas, son, ondalik);
+    if (sonuc === null) return;
+    o.preventDefault();
+
+    if (ikiAlan && sonuc.ondalikli) {
+      degistir(sonuc.metin);
+      kesireGec();
+      return;
+    }
+    degistir(ikiAlan ? birlestir(sonuc.metin, kesirKisim) : sonuc.metin);
     requestAnimationFrame(() => tamRef.current?.setSelectionRange(sonuc.imlec, sonuc.imlec));
   };
 
@@ -163,6 +219,7 @@ export function ParaGirdi({
                 : tekAlanUygula(o.target.value, o.target.selectionStart ?? o.target.value.length)
             }
             onKeyDown={ikiAlan ? tamTusaBas : undefined}
+            onPaste={yapistir}
             /* Tek alanlı dalda ondalık çıkışta tamamlanıyor; iki alanlı dalda
                kuruş kutusu bu işi zaten görüyor. */
             onBlur={ikiAlan ? undefined : () => degistir(paraTamamla(deger, ondalik))}
@@ -196,7 +253,14 @@ export function ParaGirdi({
               value={kesirKisim}
               aria-label={`${etiket} — kuruş`}
               onChange={(o) => degistir(birlestir(tamKisim, kesirBicimle(o.target.value, ondalik)))}
-              onFocus={() => degistir(birlestir(tamKisim, ""))}
+              onFocus={() => {
+                /* Kodun taşıdığı odak (yapıştırma) kuruşu korur — üstteki not. */
+                if (programatikOdak.current) {
+                  programatikOdak.current = false;
+                  return;
+                }
+                degistir(birlestir(tamKisim, ""));
+              }}
               onKeyDown={kesirTusaBas}
               /* `w-11!` + `px-0!`: `GIRDI_SINIF` `w-full` ve `px-4` taşıyor;
                  kare oran ve iki hane için ikisi de ezilmek zorunda. */

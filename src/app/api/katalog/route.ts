@@ -5,7 +5,7 @@ import {
   katalogSinifiMi,
   SONUC_SINIRI,
 } from "@/features/enstrumanlar/tipler";
-import { aramaDeseni, aramaNormalize } from "@/lib/arama";
+import { aramaDeseni, aramaNormalize, likeKacir } from "@/lib/arama";
 import { oturumProfili } from "@/lib/kimlik";
 import { supabaseSunucu } from "@/lib/supabase/server";
 
@@ -37,7 +37,8 @@ import { supabaseSunucu } from "@/lib/supabase/server";
  * Sonuçları alaka sırasına dizer.
  *
  * Postgres tarafında sıralamak ifade bazlı `order` isterdi; PostgREST bunu
- * vermiyor. En fazla 40 satırı bellekte sıralamak hem basit hem yeterli.
+ * vermiyor. En fazla 80 adayı (iki sorgu × 40) bellekte sıralamak hem basit
+ * hem yeterli.
  *
  * Sıra: sembolün tamamı eşleşenler → sembolün başı eşleşenler → sembolün
  * içinde geçenler → yalnızca adında geçenler. "THY" yazan kişi THYAO'yu
@@ -81,22 +82,36 @@ export async function GET(istek: Request) {
     return NextResponse.json({ sonuclar: [] }, { headers: { "cache-control": "no-store" } });
   }
 
+  /*
+   * 🔴 İKİ SORGU, TEK DEĞİL. Tek sorgu `ilike('%Q%').limit(40)` idi ve SIRASIZDI:
+   * "IS" gibi kısa bir aramada yüzlerce ad eşleşiyor, veritabanı rastgele 40
+   * tanesini veriyordu — tam kod eşleşmesi alaka sıralamasına hiç
+   * ulaşamayabiliyordu. Kodu `Q` ile BAŞLAYANLAR ayrıca, `sembol` sırasıyla
+   * isteniyor: tam eşleşme en kısa olduğu için o listenin ilk satırı.
+   */
+  const q = aramaNormalize(ham.trim());
   const db = await supabaseSunucu();
-  const { data, error } = await db
-    .from("enstruman_katalogu")
-    .select("sembol, ad, tur")
-    .eq("sinif", sinif)
-    .eq("aktif", true)
-    .ilike("arama", desen)
-    .limit(ADAY_SINIRI);
+  const katalog = () =>
+    db.from("enstruman_katalogu").select("sembol, ad, tur").eq("sinif", sinif).eq("aktif", true);
+  const [kodla, genel] = await Promise.all([
+    katalog()
+      .ilike("sembol", `${likeKacir(q)}%`)
+      .order("sembol")
+      .limit(ADAY_SINIRI),
+    katalog().ilike("arama", desen).order("sembol").limit(ADAY_SINIRI),
+  ]);
 
-  if (error) {
+  if (kodla.error || genel.error) {
     /* Gövdeye Postgres mesajı yazılmıyor — kullanıcıya bir şey anlatmaz ve
        şema bilgisi sızdırabilir (`api/piyasa` ile aynı yaklaşım). */
     return NextResponse.json({ hata: "Arama yapılamadı" }, { status: 502 });
   }
 
-  const sonuclar = alakayaGoreSirala(data ?? [], ham).slice(0, SONUC_SINIRI);
+  /* Aynı sembol iki listede de olabilir; ilk görülen kalıyor. */
+  const adaylar = [...(kodla.data ?? []), ...(genel.data ?? [])].filter(
+    (s, i, liste) => liste.findIndex((t) => t.sembol === s.sembol) === i,
+  );
+  const sonuclar = alakayaGoreSirala(adaylar, ham).slice(0, SONUC_SINIRI);
 
   // Yanıt kullanıcıya özel bir oturumun arkasında — ara katmanlar saklamasın
   return NextResponse.json({ sonuclar }, { headers: { "cache-control": "no-store" } });

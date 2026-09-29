@@ -11,6 +11,8 @@ interface TakvimHaftaProps {
   bugunIso: string;
   /** Izgaranın tek sekme durağının ISO'su — gezici tabindex. */
   odakIso: string;
+  /** Seçilebilecek en geç gün (dahil); verilmezse sınır yok. */
+  enGec?: string;
   sec: (iso: string) => void;
 }
 
@@ -32,6 +34,7 @@ export function TakvimHafta({
   seciliIso,
   bugunIso,
   odakIso,
+  enGec,
   sec,
 }: TakvimHaftaProps) {
   return (
@@ -48,6 +51,7 @@ export function TakvimHafta({
             secili={iso !== null && iso === seciliIso}
             bugun={iso === bugunIso}
             odakli={iso === odakIso}
+            devreDisi={iso !== null && enGec !== undefined && iso > enGec}
             sec={sec}
           />
         );

@@ -20,9 +20,15 @@ async function cikisYap() {
  * Daralma durumu client'ta tutulduğu için sarmalayıcı `Kabuk` bileşeninde.
  *
  * Profil BURADA okunur ve aşağıya prop olarak iner (AGENTS §5: veri çekme
- * server component'te). Profil yoksa — oturum düşmüş ya da admin hesabı
- * kapatmış — middleware zaten yönlendirir; buradaki kontrol ikinci savunma
- * hattı ve `kullanici` tipini null'dan arındırır.
+ * server component'te). Profil yoksa `/giris`e gidiliyor; buradaki kontrol
+ * aynı zamanda `kullanici` tipini null'dan arındırıyor.
+ *
+ * 🔴 PASİF HESAP BU YÖNLENDİRMEYLE DÖNGÜYE GİRMİYOR. Oturumu düşmüş kullanıcıyı
+ * proxy zaten yakalıyor; buraya profilsiz gelen, oturumu GEÇERLİ ama hesabı
+ * kapatılmış kullanıcı. Proxy eskiden onu `/giris`ten `/`e geri atıyordu
+ * (ERR_TOO_MANY_REDIRECTS). Artık `/giris`te profili okuyor, pasifse oturumu
+ * kapatıp `/giris?durum=pasif`e bırakıyor (`proxy.ts`). Oturumu burada
+ * kapatmak mümkün değil: Server Component çerez yazamıyor.
  */
 export default async function UygulamaLayout({ children }: { children: React.ReactNode }) {
   const profil = await oturumProfili();

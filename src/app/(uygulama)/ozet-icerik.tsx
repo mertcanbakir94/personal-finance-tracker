@@ -210,6 +210,13 @@ export function OzetIcerik({
     .filter((h) => h.grup === "yatirim" && h.netDegereDahil && Number(h.bakiyeKurus) > 0)
     .map((h) => ({ ad: DAGILIM_ADI[h.tip], deger: Number(h.bakiyeKurus) }))
     .sort((a, b) => b.deger - a.deger);
+  /* Dağılımın rozeti EN ESKİ fiyat tarihi — zincirin en zayıf halkası. Eskiden
+     sabit "2026-08-07" yazıyordu ve kart her gün daha bayat görünüyordu
+     (29 Eyl'de "53 gün önce"). Gerçek tarih yoksa rozet hiç çizilmiyor. */
+  const dagilimFiyatTarihi = tazelikKayitlari
+    .map((t) => t.sonGuncelleme)
+    .filter((t): t is string => t !== null)
+    .sort()[0];
   const gorunenAyristirma = ornekVeri ? ayristirma : [];
   const gorunenReel = ornekVeri ? reelGetiri : [];
 
@@ -354,7 +361,7 @@ export function OzetIcerik({
         <GrafikKart
           baslik="Varlık dağılımı"
           className="md:col-span-12 lg:col-span-6"
-          fiyatTarihi="2026-08-07"
+          fiyatTarihi={dagilimFiyatTarihi}
         >
           <Donut dilimler={gorunenDagilim} merkezEtiket="Toplam" />
         </GrafikKart>

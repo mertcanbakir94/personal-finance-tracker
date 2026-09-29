@@ -50,6 +50,8 @@ interface TakvimProps {
   degistir: (iso: string) => void;
   /** Izgarayı adlandıran başlığın id'si — `aria-labelledby` için. */
   etiketId: string;
+  /** Seçilebilecek en geç gün (dahil), ISO. Sonrası görünür ama seçilemez. */
+  enGec?: string;
 }
 
 /**
@@ -76,21 +78,29 @@ interface TakvimProps {
  * zıplıyor ve "Kaydet" düğmesi parmağın altından kaçıyor. Boş satır çizmek
  * yerine yükseklik rezerve ediliyor (`ayIzgarasi` gerekmeyen satırı üretmiyor).
  */
-export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
+export function Takvim({ deger, degistir, etiketId, enGec }: TakvimProps) {
   const bugun = bugunIso();
-  const seciliParca = deger === null ? null : isoAyristir(deger);
-  const bugunParca = isoAyristir(bugun);
 
-  /* Görünen ay: seçim varsa onun ayı, yoksa bu ay. Açıldıktan sonra kullanıcının
-     gezindiği ay olduğu için state — `deger`den her render türetilemez. */
-  const [gorunen, setGorunen] = useState<AyYil>(() => ({
-    yil: seciliParca?.yil ?? bugunParca?.yil ?? new Date().getFullYear(),
-    ay: seciliParca?.ay ?? bugunParca?.ay ?? new Date().getMonth() + 1,
-  }));
+  /* 🔴 SEKME DURAĞI SINIRI AŞAMAZ. Devre dışı gün `disabled` bir düğme ve odak
+     alamıyor; durak oraya düşseydi klavye kullanıcısı ızgaraya hiç giremezdi.
+     Oklar, PageUp/Down ve ay düğmeleri hepsi buradan geçiyor. */
+  const sinira = (iso: string) => (enGec !== undefined && iso > enGec ? enGec : iso);
+
+  /* Görünen ay: seçim varsa onun ayı, yoksa bu ay — ikisi de sınıra çekilmiş.
+     Çekilmeseydi sınırın ötesinde bir seçimle açılan takvim bir ayı gösterir,
+     sekme durağı başka ayda kalırdı. Açıldıktan sonra kullanıcının gezindiği ay
+     olduğu için state — `deger`den her render türetilemez. */
+  const [gorunen, setGorunen] = useState<AyYil>(() => {
+    const p = isoAyristir(sinira(deger ?? bugun));
+    return {
+      yil: p?.yil ?? new Date().getFullYear(),
+      ay: p?.ay ?? new Date().getMonth() + 1,
+    };
+  });
 
   /* Sekme durağı: seçili gün, yoksa bugün. Izgarada HER ZAMAN bir durak olmak
      zorunda — hiç `tabIndex={0}` yoksa klavye kullanıcısı takvime giremez. */
-  const [odakIso, setOdakIso] = useState(deger ?? bugun);
+  const [odakIso, setOdakIso] = useState(() => sinira(deger ?? bugun));
   /* Odağı DOM'a yalnızca klavyeyle gezinildiğinde taşı. Koşulsuz taşınsa takvim
      açılır açılmaz sayfa ızgaraya kayar, mobilde form görünürden çıkar. */
   const klavyeIle = useRef(false);
@@ -103,7 +113,8 @@ export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
       ?.focus();
   }, [odakIso]);
 
-  const odagaGit = (iso: string) => {
+  const odagaGit = (hedef: string) => {
+    const iso = sinira(hedef);
     const p = isoAyristir(iso);
     if (!p) return;
     klavyeIle.current = true;
@@ -118,7 +129,7 @@ export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
     /* Sekme durağı görünmeyen bir aya düşemez: Tab'la ızgaraya girildiğinde
        odak ekranda olmayan bir düğmede olurdu. */
     const p = isoAyristir(odakIso);
-    setOdakIso(ayinAyniGunu(yeni, p?.gun ?? 1));
+    setOdakIso(sinira(ayinAyniGunu(yeni, p?.gun ?? 1)));
   };
 
   const tusaBas = (o: KeyboardEvent<HTMLTableElement>) => {
@@ -151,6 +162,9 @@ export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
   const izgara = ayIzgarasi(gorunen.yil, gorunen.ay);
   const onceki = ayEkle(gorunen, -1);
   const sonraki = ayEkle(gorunen, 1);
+  /* Sonraki ayın tamamı sınırın ötesindeyse o aya gitmenin anlamı yok: bütün
+     günleri soluk bir ızgara "neden seçemiyorum?" sorusu doğurur. */
+  const sonrakiKapali = enGec !== undefined && isoYap(sonraki.yil, sonraki.ay, 1) > enGec;
 
   return (
     <div className="flex flex-col gap-1">
@@ -175,8 +189,9 @@ export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
           <button
             type="button"
             onClick={() => ayaGit(1)}
+            disabled={sonrakiKapali}
             aria-label={`Sonraki ay, ${ayYilEtiketi(sonraki.yil, sonraki.ay)}`}
-            className={OK_SINIF}
+            className={`${OK_SINIF} disabled:text-[var(--label-3)] disabled:hover:bg-transparent`}
           >
             <Ikon ad="angle-right" boy={17} />
           </button>
@@ -227,6 +242,7 @@ export function Takvim({ deger, degistir, etiketId }: TakvimProps) {
                 seciliIso={deger}
                 bugunIso={bugun}
                 odakIso={odakIso}
+                enGec={enGec}
                 sec={degistir}
               />
             ))}

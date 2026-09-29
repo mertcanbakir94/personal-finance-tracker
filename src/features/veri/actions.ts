@@ -16,7 +16,7 @@ import type { SifirlamaSonucu } from "./tipler";
  * kullanıcıdan uzak tutmak için var.
  *
  * 🔴 SERVICE-ROLE YOK. Silme kullanıcının KENDİ oturumuyla yapılıyor; `hesaplar`,
- * `bakiye_snapshotlari` ve `yatirim_islemleri` üzerindeki `sahibi_hepsi`
+ * `islemler`, `bakiye_snapshotlari` ve `yatirim_islemleri` üzerindeki `sahibi_hepsi`
  * politikası (`for all`, `auth.uid() = user_id`) DELETE'i zaten açıyor. RLS'i
  * bypass eden anahtar en az yetki ilkesine aykırı olurdu (AGENTS §9-10) — ve
  * asıl kazanç şu: o anahtarla yazılsaydı bir kod hatası BÜTÜN kullanıcıların
@@ -59,13 +59,16 @@ const YARIM =
 /**
  * Silme SIRASI: çocuklar önce, `hesaplar` en sonda.
  *
- * `bakiye_snapshotlari` ve `yatirim_islemleri` zaten `hesap_id … on delete
- * cascade` taşıyor, yani `hesaplar` tek başına da yeterdi. Yine de tek tek
- * siliniyor: yarıda kalan bir çalışmada geriye "hesabı silinmiş ama işlemi
- * duran" satır kalmasın ve sayım (`sorgular.ts`) ile silme aynı üç tabloya
- * baksın. `kredi_karti_detay`ın satırı `hesaplar` cascade'iyle gidiyor.
+ * `islemler`, `bakiye_snapshotlari` ve `yatirim_islemleri` zaten `hesap_id …
+ * on delete cascade` taşıyor, yani `hesaplar` tek başına da yeterdi. Yine de
+ * tek tek siliniyor: sayım (`sorgular.ts`) ile silme aynı dört tabloya baksın
+ * ve yarıda kalan bir çalışmanın ne bıraktığı sıradan okunabilsin.
+ * `kredi_karti_detay`ın satırı `hesaplar` cascade'iyle gidiyor.
+ *
+ * ⚠️ `islemler` 29 Eyl 2026'ya kadar listede yoktu; cascade yüzünden yine
+ * siliniyordu ama sayılmıyordu — onay kutusu işlemleri hiç anmıyordu.
  */
-const SILME_SIRASI = ["yatirim_islemleri", "bakiye_snapshotlari", "hesaplar"] as const;
+const SILME_SIRASI = ["islemler", "yatirim_islemleri", "bakiye_snapshotlari", "hesaplar"] as const;
 
 export async function tumVeriyiSifirla(): Promise<SifirlamaSonucu> {
   const profil = await oturumProfili();

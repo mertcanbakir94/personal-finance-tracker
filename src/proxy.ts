@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { zorunluOrtam } from "@/lib/ortam";
+import type { Database } from "@/types/database.types";
 
 /**
  * Oturum tazeleme + rota koruması.
@@ -12,7 +13,8 @@ import { zorunluOrtam } from "@/lib/ortam";
  * İki iş yapar:
  *   1. Supabase erişim jetonunu yeniler ve yenilenen çerezleri yanıta yazar.
  *      Bu olmadan jeton süresi dolunca kullanıcı sessizce düşer.
- *   2. Oturumsuz isteği `/giris`e yollar, oturumluyu `/giris`ten geri alır.
+ *   2. Oturumsuz isteği `/giris`e yollar, oturumluyu `/giris`ten geri alır —
+ *      yalnızca profili aktifse. Pasif hesabın oturumunu `/giris`te kapatır.
  *
  * ⚠️ `getUser()` çağrılır, `getSession()` DEĞİL: `getSession()` çerezdeki
  * jetonu doğrulamadan okur, oysa güven sınırı tam burasıdır.
@@ -23,6 +25,12 @@ import { zorunluOrtam } from "@/lib/ortam";
 
 /** Oturum gerektirmeyen tek sayfa (site-haritasi.md:33). */
 const ACIK_ROTALAR = ["/giris"];
+
+/**
+ * `/giris?durum=pasif` — hesabı kapatılmış kullanıcının oturumu kapatıldı.
+ * Giriş sayfası bu değerde sakin bir açıklama gösteriyor (`app/giris/page.tsx`).
+ */
+const PASIF_DURUMU = "pasif";
 
 /**
  * CSP — nonce'lu, istek başına.
@@ -69,7 +77,7 @@ export async function proxy(istek: NextRequest) {
 
   let yanit = NextResponse.next({ request: { headers: istekBasliklari } });
 
-  const supabase = createServerClient(
+  const supabase = createServerClient<Database>(
     zorunluOrtam("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL),
     zorunluOrtam("NEXT_PUBLIC_SUPABASE_ANON_KEY", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     {
@@ -104,10 +112,52 @@ export async function proxy(istek: NextRequest) {
   }
 
   if (user && acikRota) {
+    /*
+     * 🔴 `/giris` → `/` yalnızca profili AKTİF olan için. Eskiden `getUser()`
+     * yetiyordu; pasifleştirilmiş hesabın Supabase oturumu hâlâ geçerli
+     * olduğundan proxy onu `/`e, layout da (`aktif_mi=false`) `/giris`e
+     * yolluyordu — tarayıcıda ERR_TOO_MANY_REDIRECTS. Sorgu yalnızca bu dalda,
+     * yani oturumlu biri `/giris`e düştüğünde çalışıyor; her istekte değil.
+     */
+    const { data: profil, error } = await supabase
+      .from("profiller")
+      .select("aktif_mi")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    /* Okuma hatası: karar verilemiyor. `/`e yollamak döngüyü geri getirirdi,
+       oturumu kapatmak da geçici bir ağ hatasında kullanıcıyı atardı. Giriş
+       sayfası olduğu gibi açılıyor. */
+    if (error) {
+      yanit.headers.set("content-security-policy", csp);
+      return yanit;
+    }
+
+    if (profil?.aktif_mi === true) {
+      const url = istek.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
+    /*
+     * Pasif ya da profilsiz hesap: oturumsuz sayılıyor. Oturum burada
+     * kapatılıyor çünkü çerezi temizleyebilen yer burası — layout bir Server
+     * Component ve çerez yazamıyor. `signOut` hata dönse bile yerel oturumu
+     * siliyor (`auth-js › _signOut`), çerez silme `setAll` üzerinden `yanit`a
+     * yazılıyor ve yönlendirmeye aynen taşınıyor.
+     */
+    await supabase.auth.signOut();
+    if (istek.nextUrl.searchParams.get("durum") === PASIF_DURUMU) {
+      yanit.headers.set("content-security-policy", csp);
+      return yanit;
+    }
     const url = istek.nextUrl.clone();
-    url.pathname = "/";
     url.search = "";
-    return NextResponse.redirect(url);
+    url.searchParams.set("durum", PASIF_DURUMU);
+    const yonlendirme = NextResponse.redirect(url);
+    for (const cerez of yanit.cookies.getAll()) yonlendirme.cookies.set(cerez);
+    return yonlendirme;
   }
 
   // CSP yalnızca belge yanıtına — yönlendirmelerde belge yok, başlık anlamsız

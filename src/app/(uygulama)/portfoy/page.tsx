@@ -1,4 +1,5 @@
-import { portfoyDegerSerisi, portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
+import { portfoyGecmisiGetir, portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
+import { fiyatSparkline } from "@/lib/deger-serisi";
 import { type PortfoyDurum, type PortfoyGorunum, PortfoyIcerik } from "./portfoy-icerik";
 
 export const metadata = { title: "Portföy" };
@@ -27,12 +28,19 @@ export default async function PortfoySayfasi({
 
   /* Veri SUNUCUDA çekiliyor, istemciye hesaplanmış hâliyle iniyor (AGENTS §5).
      RLS kapsamı çizdiği için ayrıca `user_id` süzmesi yok. */
-  const [{ pozisyonlar, lotlar }, degerNoktalari] = await Promise.all([
+  const [{ pozisyonlar, lotlar }, { degerNoktalari, fiyatSerileri }] = await Promise.all([
     portfoyVerisiniGetir(),
-    /* Hero grafiğinin serisi. Pozisyon sorgusundan bağımsız — paralel, çünkü
-       biri diğerinin sonucunu beklemiyor. */
-    portfoyDegerSerisi(),
+    /* Hero grafiğinin serisi ve satır sparkline'larının fiyatları — tek
+       okuma. Pozisyon sorgusundan bağımsız, paralel. */
+    portfoyGecmisiGetir(),
   ]);
+
+  /* 🔴 Sparkline SUNUCUDA hesaplanıyor (AGENTS §5): satır başına bir yıllık
+     fiyatı istemciye taşımak 13 noktalık bir çizgi için gereksiz. Eskiden
+     istemci örnek diziden eğri uyduruyordu (`portfoy-serisi.ts`, kaldırıldı). */
+  const sparklineler = Object.fromEntries(
+    pozisyonlar.map((p) => [p.sembol, fiyatSparkline(fiyatSerileri.get(p.sembol) ?? [])]),
+  );
 
   return (
     <PortfoyIcerik
@@ -41,6 +49,7 @@ export default async function PortfoySayfasi({
       pozisyonlar={pozisyonlar}
       lotlar={lotlar}
       degerNoktalari={degerNoktalari}
+      sparklineler={sparklineler}
     />
   );
 }

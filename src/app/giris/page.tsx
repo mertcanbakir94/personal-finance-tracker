@@ -84,13 +84,25 @@ export default async function GirisSayfasi({
   searchParams,
 }: {
   // Next 16: searchParams bir Promise
-  searchParams: Promise<{ donus?: string }>;
+  searchParams: Promise<{ donus?: string; durum?: string }>;
 }) {
-  const { donus } = await searchParams;
-  return govde(donus);
+  const { donus, durum } = await searchParams;
+  return govde(donus, durum === "pasif" ? PASIF_BILGISI : undefined);
 }
 
-function govde(donus?: string) {
+/**
+ * Hesabı kapatılmış kullanıcının oturumu kapatıldığında (`proxy.ts`,
+ * `eylemler.ts`) gösterilen açıklama.
+ *
+ * Ton nötr: ne suçluyor ne kaygılandırıyor. Ne olduğunu ve kime başvurulacağını
+ * söylüyor; kayıt ol / şifremi unuttum yolu olmadığı için tek yol yönetici.
+ * Kullanıcı adı sayımına kapı açmıyor — metin URL'den geliyor, hiçbir hesap
+ * hakkında bilgi taşımıyor.
+ */
+const PASIF_BILGISI =
+  "Hesabın şu an kapalı, oturumun sonlandırıldı. Yeniden açılması için yöneticiyle görüş.";
+
+function govde(donus?: string, bilgi?: string) {
   return (
     <main className="giris-zemin relative min-h-dvh">
       <KlavyeIzleyici />
@@ -160,7 +172,7 @@ function govde(donus?: string) {
             </p>
           </div>
 
-          <GirisFormu donus={donus} />
+          <GirisFormu donus={donus} bilgi={bilgi} />
         </section>
       </div>
     </main>

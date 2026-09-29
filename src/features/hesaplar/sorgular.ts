@@ -1,9 +1,14 @@
 import type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
+import type { IslemKaydi } from "@/features/islemler/tipler";
 import { hesapPozisyonDegerleri, portfoyDegerSerisi } from "@/features/yatirimlar/sorgular";
+import { type BakiyeNoktasi, donemFarki, sonNoktalar } from "@/lib/bakiye-defteri";
+import { bugunIso } from "@/lib/bicimle";
 import type { DegerNoktasi } from "@/lib/deger-serisi";
+import { tumSatirlariOku } from "@/lib/supabase/sayfali";
 import { supabaseSunucu } from "@/lib/supabase/server";
 import { okumayiYenidenDene } from "@/lib/yeniden-dene";
-import type { HesapKaydi } from "./tipler";
+import { kurusaCevir } from "./bakiye-yazimi";
+import type { HesapDetayi, HesapKaydi } from "./tipler";
 
 /**
  * Hesapların OKUNMASI — yalnızca Server Component'lerden.
@@ -26,42 +31,31 @@ const YATIRIM_TIPLERI: readonly HesapTipi[] = ["hisse", "yatirim_fonu"];
 /** Sparkline'da gösterilecek en fazla nokta — kart dar, fazlası okunmuyor. */
 const SERI_UZUNLUGU = 7;
 
-interface SnapshotNoktasi {
-  tarih: string;
-  kurus: bigint;
-}
-
-/**
- * PostgREST `bigint`i JSON sayısı olarak döndürüyor; `numeric` ise sürüme göre
- * sayı ya da metin olabiliyor. İkisini de kuruşa çeviren tek kapı.
- *
- * Kuruş değerleri en fazla 11 hane (`999.999.999,99` — `para-girisi.ts ›
- * MAKS_TAMSAYI_BASAMAK`), yani 2⁵³'ün çok altında: `Number` üzerinden geçmek
- * bu aralıkta kayıp üretmiyor.
- */
-const kurusaCevir = (deger: number | string | null | undefined): bigint =>
-  deger === null || deger === undefined ? 0n : BigInt(Math.round(Number(deger)));
-
 /**
  * Snapshot listesinden bakiye/fark/seri üçlüsünü çıkarır.
  *
  * Hiç snapshot yoksa açılış bilgisine düşülüyor: hesap az önce açılmış ve
  * snapshot yazımı başarısız olmuş olabilir. O durumda bakiyeyi boş göstermek
  * "hesabım kayboldu" diye okunurdu.
+ *
+ * 🔴 FARK SON 30 GÜNÜN DEĞİŞİMİ, SON İKİ NOKTANIN FARKI DEĞİL (29 Eyl 2026).
+ * Eski fark, geriye tarihli bir harcama araya nokta sokunca "0 − (−54.066) =
+ * ▲ +54.066" gibi yön değiştiriyordu. Hesap detayı zaten "Delta son 30 günün
+ * değişimi" diyordu; artık doğru söylüyor (`lib/bakiye-defteri.ts ›
+ * donemFarki`).
  */
-function ozet(noktalar: readonly SnapshotNoktasi[], acilis: SnapshotNoktasi) {
-  const seri = noktalar.length === 0 ? [acilis] : noktalar.slice(-SERI_UZUNLUGU);
-  const son = seri.at(-1) ?? acilis;
-  const onceki = seri.length >= 2 ? seri.at(-2) : undefined;
+function ozet(noktalar: readonly BakiyeNoktasi[], acilis: BakiyeNoktasi, bugun: string) {
+  const son = noktalar.at(-1) ?? acilis;
 
   return {
     bakiyeKurus: son.kurus.toString(),
-    /* Tek nokta varsa kıyas yok — uydurma bir delta yazmaktansa "0" doğru.
-       `bicimle.ts › delta()` bunu "—" olarak çiziyor, yanıltıcı bir ok değil. */
-    farkKurus: (onceki === undefined ? 0n : son.kurus - onceki.kurus).toString(),
+    /* Kıyas noktası açılışa düşüyorsa (yeni hesap) fark sıfır — `bicimle.ts ›
+       delta()` bunu "—" çiziyor, hesabın açılışı artış gibi okunmuyor. */
+    farkKurus: donemFarki(noktalar, acilis.kurus, bugun).toString(),
     sonSnapshot: son.tarih,
+    acilisKurus: acilis.kurus.toString(),
     /* Grafik ölçeği TL: `Hesap.seri` sözleşmesi böyle (`lib/ornek-veri.ts`). */
-    seri: seri.map((n) => Number(n.kurus) / 100),
+    seri: sonNoktalar(noktalar, acilis.kurus, SERI_UZUNLUGU).map((k) => Number(k) / 100),
   };
 }
 
@@ -105,9 +99,13 @@ export async function hesaplariGetir(): Promise<HesapKaydi[]> {
   if (!satirlar || satirlar.length === 0) return [];
 
   /* İkinci sorgu da aynı korumayı alıyor: ilki geçtikten sonra kopan bir
-     bağlantı, ekranı yine komple hata ekranına çevirirdi. */
-  const { data: snapshotlar, error: snapshotHatasi } = await okumayiYenidenDene(
-    () =>
+     bağlantı, ekranı yine komple hata ekranına çevirirdi.
+
+     🔴 SAYFALI. PostgREST 1000 satırda sessizce kesiyor ve artan tarih
+     sırasında kesilen kısım EN YENİ satırlar: seri büyüdükçe "güncel bakiye"
+     geriye kayardı (`lib/supabase/sayfali.ts`). */
+  const { data: snapshotlar, error: snapshotHatasi } = await tumSatirlariOku(
+    (bas, son) =>
       supabase
         .from("bakiye_snapshotlari")
         .select("hesap_id, tarih, tl_karsiligi")
@@ -115,15 +113,17 @@ export async function hesaplariGetir(): Promise<HesapKaydi[]> {
           "hesap_id",
           satirlar.map((s) => s.id),
         )
-        .order("tarih", { ascending: true }),
+        .order("tarih", { ascending: true })
+        .order("hesap_id", { ascending: true })
+        .range(bas, son),
     "bakiye_snapshotlari",
   );
 
   if (snapshotHatasi) throw new Error(`Bakiye geçmişi okunamadı: ${snapshotHatasi.message}`);
 
   /* Tek sorgu + bellekte gruplama; hesap başına ayrı sorgu N+1 olurdu. */
-  const gruplu = new Map<string, SnapshotNoktasi[]>();
-  for (const s of snapshotlar ?? []) {
+  const gruplu = new Map<string, BakiyeNoktasi[]>();
+  for (const s of snapshotlar) {
     const liste = gruplu.get(s.hesap_id) ?? [];
     liste.push({ tarih: s.tarih, kurus: kurusaCevir(s.tl_karsiligi) });
     gruplu.set(s.hesap_id, liste);
@@ -141,13 +141,15 @@ export async function hesaplariGetir(): Promise<HesapKaydi[]> {
    * lot düzenlendiğinde geçmiş yanlış kalırdı. Değer her okumada türetiliyor.
    */
   const pozisyonDegerleri = await hesapPozisyonDegerleri();
+  const bugun = bugunIso();
 
   return satirlar.map((satir) => {
     const tip = satir.tip as HesapTipi;
-    const temel = ozet(gruplu.get(satir.id) ?? [], {
-      tarih: satir.acilis_tarihi,
-      kurus: kurusaCevir(satir.acilis_bakiyesi),
-    });
+    const temel = ozet(
+      gruplu.get(satir.id) ?? [],
+      { tarih: satir.acilis_tarihi, kurus: kurusaCevir(satir.acilis_bakiyesi) },
+      bugun,
+    );
     const pozisyonDegeri = pozisyonDegerleri.get(satir.id);
 
     return {
@@ -234,44 +236,63 @@ export async function kabukHesaplari(): Promise<HesapKaydi[]> {
 export async function netServetSerisi(): Promise<DegerNoktasi[]> {
   const supabase = await supabaseSunucu();
 
-  const [yatirimNoktalari, { data: hesapSatirlari }] = await Promise.all([
-    portfoyDegerSerisi(),
-    supabase
-      .from("hesaplar")
-      .select("id, tip, acilis_bakiyesi, acilis_tarihi")
-      .eq("aktif", true)
-      .eq("net_degere_dahil", true),
+  /* 🔴 HATA YUTULMUYOR (29 Eyl 2026). Eskiden iki sorgunun da hatası
+     görmezden geliniyordu: hesap okuması düşerse eğri yalnızca yatırımdan,
+     snapshot okuması düşerse açılış bakiyelerinden çiziliyor ve başlıktaki
+     rakamla sessizce çelişiyordu. Artık geçici hatada tekrar deneniyor,
+     kalıcı hatada `hesaplariGetir` gibi fırlatılıyor. */
+  const [yatirimNoktalari, { data: hesapSatirlari, error: hesapHatasi }] = await Promise.all([
+    /* Başlıktaki toplam `net_degere_dahil = false` hesabı saymıyor; eğri de
+       saymamalı — yoksa ikisi aynı kartta birbirini yalanlıyordu. */
+    portfoyDegerSerisi({ yalnizNetDegereDahil: true }),
+    okumayiYenidenDene(
+      () =>
+        supabase
+          .from("hesaplar")
+          .select("id, tip, acilis_bakiyesi, acilis_tarihi")
+          .eq("aktif", true)
+          .eq("net_degere_dahil", true),
+      "hesaplar",
+    ),
   ]);
+
+  if (hesapHatasi) throw new Error(`Hesaplar okunamadı: ${hesapHatasi.message}`);
 
   const nakitHesaplar = (hesapSatirlari ?? []).filter(
     (h) => !YATIRIM_TIPLERI.includes(h.tip as HesapTipi),
   );
 
-  const { data: snapshotlar } =
+  /* Sayfalı — gerekçe `hesaplariGetir`teki aynı okumada. */
+  const { data: snapshotlar, error: snapshotHatasi } =
     nakitHesaplar.length === 0
-      ? { data: [] }
-      : await supabase
-          .from("bakiye_snapshotlari")
-          .select("hesap_id, tarih, tl_karsiligi")
-          .in(
-            "hesap_id",
-            nakitHesaplar.map((h) => h.id),
-          )
-          .order("tarih", { ascending: true });
+      ? { data: [], error: null }
+      : await tumSatirlariOku(
+          (bas, son) =>
+            supabase
+              .from("bakiye_snapshotlari")
+              .select("hesap_id, tarih, tl_karsiligi")
+              .in(
+                "hesap_id",
+                nakitHesaplar.map((h) => h.id),
+              )
+              .order("tarih", { ascending: true })
+              .order("hesap_id", { ascending: true })
+              .range(bas, son),
+          "bakiye_snapshotlari",
+        );
+
+  if (snapshotHatasi) throw new Error(`Bakiye geçmişi okunamadı: ${snapshotHatasi.message}`);
 
   /* hesap → kronolojik snapshot listesi. Tek sorgu + bellekte gruplama. */
-  const gruplu = new Map<string, SnapshotNoktasi[]>();
-  for (const s of snapshotlar ?? []) {
+  const gruplu = new Map<string, BakiyeNoktasi[]>();
+  for (const s of snapshotlar) {
     const liste = gruplu.get(s.hesap_id) ?? [];
     liste.push({ tarih: s.tarih, kurus: kurusaCevir(s.tl_karsiligi) });
     gruplu.set(s.hesap_id, liste);
   }
 
   const eksen = [
-    ...new Set([
-      ...yatirimNoktalari.map((n) => n.tarih),
-      ...(snapshotlar ?? []).map((s) => s.tarih),
-    ]),
+    ...new Set([...yatirimNoktalari.map((n) => n.tarih), ...snapshotlar.map((s) => s.tarih)]),
   ].sort();
   if (eksen.length === 0) return [];
 
@@ -336,9 +357,85 @@ export async function arsivlenmisHesaplariGetir(): Promise<HesapKaydi[]> {
     kurumAnahtari: s.kurum_anahtari === null ? null : String(s.kurum_anahtari),
     bakiyeKurus: "0",
     farkKurus: "0",
+    acilisKurus: "0",
     seri: [],
     sonSnapshot: String(s.acilis_tarihi),
   }));
+}
+
+/** Hesap detayında gösterilen en yeni işlem sayısı — tamamı dışa aktarımda. */
+const ISLEM_LISTESI = 50;
+
+/**
+ * `/hesap/[id]` — bir hesabın TÜM bakiye noktaları ve son işlemleri.
+ *
+ * 🔴 NEDEN AYRI (29 Eyl 2026). Detay sayfası `hesaplariGetir`in sparkline için
+ * kestiği yedi TL değerini `lib/hesap-serisi.ts`e veriyordu; o dosya örnek veri
+ * için yazılmıştı ve TARİH UYDURUYORDU (her noktayı bir önceki aya koyarak)
+ * ve eski değerleri bir oranla ÖLÇEKLİYORDU. 25 Eyl'deki gerçek bir kayıt
+ * "29 Ağu" diye, tutarı da değişmiş olarak listeleniyordu. Burada noktalar
+ * olduğu gibi, gerçek tarihleriyle dönüyor.
+ *
+ * İşlemler de ilk kez burada OKUNUYOR: tablo yazılıyordu ama hiçbir ekran
+ * göstermiyordu; yanlış girilen bir gider görülemiyor, silinemiyordu.
+ *
+ * Hesap bulunamazsa (başkasının, arşivlenmiş ya da hiç olmayan) `null`.
+ */
+export async function hesapDetayiGetir(id: string): Promise<HesapDetayi | null> {
+  const kayit = (await hesaplariGetir()).find((h) => h.id === id);
+  if (!kayit) return null;
+
+  const supabase = await supabaseSunucu();
+
+  const [noktaOkuma, islemOkuma] = await Promise.all([
+    tumSatirlariOku(
+      (bas, son) =>
+        supabase
+          .from("bakiye_snapshotlari")
+          .select("tarih, tl_karsiligi")
+          .eq("hesap_id", id)
+          .order("tarih", { ascending: true })
+          .range(bas, son),
+      "bakiye_snapshotlari",
+    ),
+    okumayiYenidenDene(
+      () =>
+        supabase
+          .from("islemler")
+          .select("id, tip, kategori, tarih, tutar, odeme_yontemi, tekrar_gunu, not_metni", {
+            count: "exact",
+          })
+          .eq("hesap_id", id)
+          .order("tarih", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(ISLEM_LISTESI),
+      "islemler",
+    ),
+  ]);
+
+  if (noktaOkuma.error) throw new Error(`Bakiye geçmişi okunamadı: ${noktaOkuma.error.message}`);
+  if (islemOkuma.error) throw new Error(`İşlemler okunamadı: ${islemOkuma.error.message}`);
+
+  const islemler: IslemKaydi[] = (islemOkuma.data ?? []).map((i) => ({
+    id: i.id,
+    tip: i.tip,
+    kategoriId: i.kategori,
+    tarih: i.tarih,
+    tutarKurus: kurusaCevir(i.tutar).toString(),
+    odemeYontemi: i.odeme_yontemi,
+    tekrarGunu: i.tekrar_gunu,
+    not: i.not_metni,
+  }));
+
+  return {
+    kayit,
+    noktalar: noktaOkuma.data.map((s) => ({
+      tarih: s.tarih,
+      kurus: kurusaCevir(s.tl_karsiligi).toString(),
+    })),
+    islemler,
+    islemSayisi: islemOkuma.count ?? islemler.length,
+  };
 }
 
 export async function hesapVarMi(): Promise<boolean> {

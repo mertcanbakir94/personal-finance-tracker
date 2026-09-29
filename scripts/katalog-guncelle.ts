@@ -13,9 +13,22 @@
  *
  * Kadans: haftada bir yeter. Yeni halka arz ve yeni fon nadir; günlük
  * çalıştırmanın kazancı yok, TEFAS'ın istek bütçesini boşuna harcar.
+ *
+ * 🔴 HER PARÇA AYRI YAZILIR. 16 Ağu – 27 Eyl 2026 arası her Pazar YAT
+ *    çekildikten sonra EMK'da TEFAS bağlantısı zaman aşımına düştü ve tek
+ *    istisna TÜM fon listesini çöpe attı; job da kırmızı bitti. Şimdi çekilen
+ *    tip yazılıyor, düşen tip uyarı olarak raporlanıyor. Job yalnızca bir
+ *    kaynağın TAMAMI düşerse kırmızı biter.
  */
 
-import { FON_TIPLERI, TEFAS_ISTEKLER_ARASI_MS, tefasFiyatlari } from "./_lib/saglayici-tefas";
+import { hataMetni, uyu } from "./_lib/ag";
+import { basariBildir, hataBildir, ozetBasligi, uyariBildir } from "./_lib/rapor";
+import {
+  FON_TIPLERI,
+  type FonTipi,
+  TEFAS_ISTEKLER_ARASI_MS,
+  tefasFiyatlari,
+} from "./_lib/saglayici-tefas";
 import { tradingviewBist } from "./_lib/saglayici-tradingview";
 import { supabaseAdmin } from "./_lib/supabase-admin";
 
@@ -66,33 +79,47 @@ async function bistSatirlari(simdi: string): Promise<KatalogSatiri[]> {
 }
 
 /**
- * TEFAS fonları — dört tipin tamamı.
+ * TEFAS fonları — dört tipin tamamı, her tip bağımsız.
  *
  * Aynı fon pencerede birden çok gün için dönüyor; `Map` en son görüleni
  * tutuyor. Fon unvanı zaman içinde değişebiliyor, en güncel olanı istiyoruz.
+ *
+ * ⚠️ Boş dönen tip de HATA sayılır: 7 günlük pencerede bir tipin hiç fonu
+ *    olmaması gerçek değil. Başarılı sayılsaydı o tipin bütün fonları
+ *    "kaynakta yok" diye pasife çekilirdi.
  */
-async function fonSatirlari(simdi: string): Promise<KatalogSatiri[]> {
+async function fonSatirlari(
+  simdi: string,
+): Promise<{ satirlar: KatalogSatiri[]; cekilenTipler: FonTipi[]; hatalar: string[] }> {
   const bugun = bugunTsi();
   const baslangic = gunEkle(bugun, -AD_PENCERESI_GUN);
   const gorulen = new Map<string, KatalogSatiri>();
+  const cekilenTipler: FonTipi[] = [];
+  const hatalar: string[] = [];
 
   for (const [sira, tip] of FON_TIPLERI.entries()) {
-    if (sira > 0) await new Promise((c) => setTimeout(c, TEFAS_ISTEKLER_ARASI_MS));
-    const kayitlar = await tefasFiyatlari(tip, baslangic, bugun);
-    for (const k of kayitlar) {
-      gorulen.set(k.sembol, {
-        sembol: k.sembol,
-        sinif: "tefas_fon",
-        ad: k.ad,
-        tur: k.tur,
-        aktif: true,
-        guncellendi: simdi,
-      });
+    if (sira > 0) await uyu(TEFAS_ISTEKLER_ARASI_MS);
+    try {
+      const kayitlar = await tefasFiyatlari(tip, baslangic, bugun);
+      if (kayitlar.length === 0) throw new Error(`TEFAS ${tip}: boş sonuç`);
+      for (const k of kayitlar) {
+        gorulen.set(k.sembol, {
+          sembol: k.sembol,
+          sinif: "tefas_fon",
+          ad: k.ad,
+          tur: k.tur,
+          aktif: true,
+          guncellendi: simdi,
+        });
+      }
+      cekilenTipler.push(tip);
+      console.log(`   ${tip}: ${kayitlar.length} kayıt`);
+    } catch (e) {
+      hatalar.push(hataMetni(e, `TEFAS ${tip}`));
     }
-    console.log(`   ${tip}: ${kayitlar.length} kayıt`);
   }
 
-  return [...gorulen.values()];
+  return { satirlar: [...gorulen.values()], cekilenTipler, hatalar };
 }
 
 async function upsertEt(satirlar: readonly KatalogSatiri[]): Promise<void> {
@@ -110,14 +137,20 @@ async function upsertEt(satirlar: readonly KatalogSatiri[]): Promise<void> {
  *
  * 🔴 SİLMEZ. Silinseydi o sembolde pozisyonu olan kullanıcının geçmişi adsız
  *    kalırdı — portföy ekranında kod görünür, isim boş gelirdi.
+ *
+ * 🔴 `turler` verilirse YALNIZCA o tiplere bakar. Çekilemeyen tipin fonları
+ *    `guncel` kümesinde yok; süzülmeseydi hepsi "kaynaktan düştü" sanılıp
+ *    pasife çekilir, arama kutusundan kaybolurdu.
  */
-async function dusenleriPasifeCek(sinif: Sinif, guncel: ReadonlySet<string>): Promise<void> {
+async function dusenleriPasifeCek(
+  sinif: Sinif,
+  guncel: ReadonlySet<string>,
+  turler?: readonly string[],
+): Promise<void> {
   const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("enstruman_katalogu")
-    .select("sembol")
-    .eq("sinif", sinif)
-    .eq("aktif", true);
+  let sorgu = db.from("enstruman_katalogu").select("sembol").eq("sinif", sinif).eq("aktif", true);
+  if (turler) sorgu = sorgu.in("tur", turler);
+  const { data, error } = await sorgu;
   if (error) throw error;
 
   const dusenler = (data ?? [])
@@ -136,25 +169,47 @@ async function dusenleriPasifeCek(sinif: Sinif, guncel: ReadonlySet<string>): Pr
   console.log(`   ${sinif}: ${dusenler.length} sembol pasife çekildi`);
 }
 
-async function main() {
-  const simdi = new Date().toISOString();
-
-  console.log("→ BIST hisseleri (TradingView)");
+async function hisseleriGuncelle(simdi: string): Promise<void> {
   const hisseler = await bistSatirlari(simdi);
   await upsertEt(hisseler);
   await dusenleriPasifeCek("bist_hisse", new Set(hisseler.map((h) => h.sembol)));
-  console.log(`✓ BIST — ${hisseler.length} hisse`);
-
-  console.log("→ TEFAS fonları");
-  const fonlar = await fonSatirlari(simdi);
-  await upsertEt(fonlar);
-  await dusenleriPasifeCek("tefas_fon", new Set(fonlar.map((f) => f.sembol)));
-  console.log(`✓ TEFAS — ${fonlar.length} fon`);
-
-  console.log(`✓ Katalog toplam ${hisseler.length + fonlar.length} sembol`);
+  basariBildir(`BIST — ${hisseler.length} hisse`);
 }
 
-main().catch((e) => {
-  console.error("✗ Katalog güncellenemedi:", e);
-  process.exit(1);
-});
+async function fonlariGuncelle(simdi: string): Promise<void> {
+  const { satirlar, cekilenTipler, hatalar } = await fonSatirlari(simdi);
+  for (const h of hatalar) uyariBildir(`${h} — bu tipin katalogu geçen haftaki haliyle kaldı`);
+  if (cekilenTipler.length === 0) throw new Error("hiçbir fon tipi çekilemedi");
+
+  await upsertEt(satirlar);
+  await dusenleriPasifeCek("tefas_fon", new Set(satirlar.map((f) => f.sembol)), cekilenTipler);
+  basariBildir(`TEFAS — ${satirlar.length} fon (${cekilenTipler.join(", ")})`);
+}
+
+async function main() {
+  ozetBasligi("Katalog güncelle");
+  const simdi = new Date().toISOString();
+  const dusenler: string[] = [];
+
+  // BIST düştü diye fonlar, fonlar düştü diye BIST atılmasın
+  const bolum = async (ad: string, fn: () => Promise<void>) => {
+    console.log(`→ ${ad}`);
+    try {
+      await fn();
+    } catch (e) {
+      console.error(e);
+      hataBildir(hataMetni(e, ad));
+      dusenler.push(ad);
+    }
+  };
+
+  await bolum("BIST hisseleri (TradingView)", () => hisseleriGuncelle(simdi));
+  await bolum("TEFAS fonları", () => fonlariGuncelle(simdi));
+
+  if (dusenler.length > 0) {
+    console.error(`✗ Katalog kısmen güncellenemedi: ${dusenler.join(", ")}`);
+    process.exit(1);
+  }
+}
+
+main();

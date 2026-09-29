@@ -1,5 +1,6 @@
 import { bankaAdi } from "@/config/bankalar";
 import type { HesapGrubu, HesapTipi } from "@/config/taksonomi";
+import type { IslemKaydi } from "@/features/islemler/tipler";
 import type { Hesap } from "@/lib/ornek-veri";
 
 /**
@@ -40,13 +41,33 @@ export interface HesapKaydi {
   paraBirimi: string;
   /** Son snapshot'ın TL karşılığı, kuruş — string (yukarıdaki nota bakınız) */
   bakiyeKurus: string;
-  /** Son iki snapshot arasındaki değişim, kuruş — tek snapshot varsa `"0"` */
+  /**
+   * Son 30 günün değişimi, kuruş (`lib/bakiye-defteri.ts › donemFarki`).
+   * Eskiden son iki snapshot'ın farkıydı ve geriye tarihli bir harcamada yön
+   * değiştiriyordu.
+   */
   farkKurus: string;
+  /** Kayıtlı ilk hareketten önceki bakiye, kuruş — serinin başlangıcı */
+  acilisKurus: string;
   /** Son snapshot'ın günü, ISO `YYYY-MM-DD` */
   sonSnapshot: string;
   netDegereDahil: boolean;
   /** Sparkline — kronolojik **TL** değerleri (kuruş değil; grafik ölçeği) */
   seri: readonly number[];
+}
+
+/**
+ * `/hesap/[id]` verisi — `sorgular.ts › hesapDetayiGetir`.
+ *
+ * `noktalar` hesabın TÜM bakiye noktaları, gerçek tarihleriyle ve kronolojik;
+ * `kayit.seri` gibi sparkline için kesilmiş değil. İşlemler en yeniden eskiye,
+ * en fazla birkaç düzine; `islemSayisi` toplamı söylüyor.
+ */
+export interface HesapDetayi {
+  kayit: HesapKaydi;
+  noktalar: readonly { tarih: string; kurus: string }[];
+  islemler: readonly IslemKaydi[];
+  islemSayisi: number;
 }
 
 /**
@@ -135,7 +156,11 @@ export interface KartGirdisi {
  */
 export interface BakiyeGirdisi {
   hesapId: string;
-  /** Yeni bakiye, kuruş — string (yukarıdaki nota bakınız) */
+  /**
+   * Yeni bakiye, kuruş — string, İŞARETSİZ. Borç hesabında (kart, KMH,
+   * kredi) bu GÜNCEL BORÇ; eksiye sunucu çeviriyor (`actions.ts ›
+   * bakiyeGuncelle`). Form eksi işareti kabul etmiyor.
+   */
   kurusMetni: string;
 }
 

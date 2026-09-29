@@ -141,9 +141,11 @@ export function NakitEkleSheet({
     setKaydediliyor(true);
     setHata(null);
 
+    /* Ağ koptuğunda Server Action fırlatıyor; yakalanmazsa buton
+       "Kaydediliyor…"da kalıyordu (`gelir-ekle-sheet.tsx`teki aynı düzeltme). */
     const sonuc = await bakiyeGuncelle([
       { hesapId, kurusMetni: (paraKurusa(tutar) ?? 0n).toString() },
-    ]);
+    ]).catch(() => ({ hata: "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." }));
 
     setKaydediliyor(false);
     if (sonuc.hata !== undefined) {

@@ -20,7 +20,7 @@ import { Rozet } from "@/components/ui/rozet";
 import { SegmentliKontrol } from "@/components/ui/segmentli-kontrol";
 import { delta, tarih, tarihUzun, tl, tlFiyat, tlIsaretli, yuzde } from "@/lib/bicimle";
 import { type DegerNoktasi, degerPeriyotlari } from "@/lib/deger-serisi";
-import { fiyatSparkline, PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
+import { PORTFOY_PERIYOTLARI, type PortfoyPeriyot } from "@/lib/portfoy-serisi";
 import { portfoyTuret } from "@/lib/portfoy-turet";
 import {
   HAREKET_SERILERI,
@@ -152,14 +152,18 @@ export function PortfoyIcerik({
   pozisyonlar,
   lotlar,
   degerNoktalari,
+  sparklineler,
 }: {
   gorunum: PortfoyGorunum;
   durum: PortfoyDurum;
-  /** Gerçek pozisyonlar — `features/yatirimlar/sorgular.ts`ten sunucuda geliyor. */
+  /** AÇIK pozisyonlar — `features/yatirimlar/sorgular.ts`ten sunucuda geliyor. */
   pozisyonlar: readonly Pozisyon[];
+  /** Kapanmış pozisyonlarınki dâhil bütün lotlar — geçmiş görünümü için. */
   lotlar: readonly Lot[];
   /** Hero grafiğinin günlük değer noktaları — aynı sorgu dosyasından. */
   degerNoktalari: readonly DegerNoktasi[];
+  /** Sembol → son bir yılın kapanışları (TL), sunucuda seyreltilmiş. */
+  sparklineler: Readonly<Record<string, readonly number[]>>;
 }) {
   const ac = useAksiyon();
   const router = useRouter();
@@ -217,6 +221,17 @@ export function PortfoyIcerik({
   const sonDeger = degerNoktalari.at(-1);
 
   /*
+   * Kartlardaki tazelik rozeti GERÇEK son fiyat gününden. Eskiden sabit
+   * "2026-08-07" yazıyordu: fiyatlar her akşam yenilenirken rozet kalıcı
+   * olarak "bayat" uyarısı veriyordu. Fiyatlı pozisyon yoksa rozet de yok.
+   */
+  const sonFiyatTarihi = fiyatliPozisyonlar
+    .map((p) => p.fiyatTarihi)
+    .filter((t): t is string => t !== null)
+    .sort()
+    .at(-1);
+
+  /*
    * Görünüm URL'de tutuluyor (site-haritasi §5): yenilenince kaybolmuyor,
    * paylaşılabiliyor. `replace` + `scroll: false` — geri yığınını görünüm
    * değişiklikleriyle doldurmak geri tuşunu işe yaramaz hâle getirirdi.
@@ -240,18 +255,40 @@ export function PortfoyIcerik({
     </Buton>
   );
 
-  if (durum === "bos" || gorunenPozisyonlar.length === 0) {
+  /*
+   * 🔴 BOŞ DURUM AÇIK POZİSYONA BAKIYOR. Tamamı satılmış pozisyon eskiden
+   * "0 adet · 0,00 ₺ · fiyat yok" satırı olarak listede kalıyor ve bu ekranı
+   * hiç açtırmıyordu. Artık sunucu kapalıları ayırıyor (`sorgular.ts`); ama
+   * geçmiş kaybolmasın diye lot görünümü açık kalıyor — yanlış girilmiş bir
+   * satışı düzeltmenin yolu oradan geçiyor.
+   */
+  const gecmisVar = lotlar.length > 0;
+  if (
+    durum === "bos" ||
+    (gorunenPozisyonlar.length === 0 && !(gecmisVar && gorunum === "lotlar"))
+  ) {
     return (
       <Sayfa baslik="Portföy" ekleButonu={false}>
         <BosDurum
           ikon={<Ikon ad="chart-pie" boy={44} />}
-          baslik="Henüz pozisyon yok"
-          aciklama="İlk yatırımını ekle; maliyetini, kâr-zararını ve dağılımını buradan izle."
+          baslik={gecmisVar && durum !== "bos" ? "Açık pozisyon yok" : "Henüz pozisyon yok"}
+          aciklama={
+            gecmisVar && durum !== "bos"
+              ? "Tuttuğun her şey satılmış görünüyor. Geçmiş işlemlerin lot geçmişinde duruyor."
+              : "İlk yatırımını ekle; maliyetini, kâr-zararını ve dağılımını buradan izle."
+          }
           eylem={
-            <Buton boy="lg" onClick={() => ac("yatirim")}>
-              <Ikon ad="plus" />
-              İlk yatırımını ekle
-            </Buton>
+            <span className="flex flex-col items-center gap-2">
+              <Buton boy="lg" onClick={() => ac("yatirim")}>
+                <Ikon ad="plus" />
+                {gecmisVar ? "Yatırım ekle" : "İlk yatırımını ekle"}
+              </Buton>
+              {gecmisVar && durum !== "bos" && (
+                <Buton gorunum="renkli" boy="md" onClick={() => gorunumDegistir("lotlar")}>
+                  Lot geçmişini gör
+                </Buton>
+              )}
+            </span>
           }
         />
       </Sayfa>
@@ -310,6 +347,13 @@ export function PortfoyIcerik({
               <Rozet ton="uyari">{fiyatsizPozisyonlar.length} pozisyon fiyatsız</Rozet>
             )}
           </p>
+          {/* 🔴 Fark KAZANÇ, değer farkı değil: dönemdeki alış eklenmiyor,
+              satış ve temettü düşülmüyor (`deger-serisi.ts`). Eskiden 5.000 ₺'lik
+              yeni alış "▲ +5.000 (+%50)" diye kazanç görünüyordu. Cümle, rakamın
+              neyi ölçtüğünü söylemek için burada. */}
+          <p className="mt-0.5 text-caption-1 text-[var(--label-3)]">
+            Fark yeni alım ve satışları saymaz; fiyat hareketini ve temettüyü gösterir.
+          </p>
 
           <SegmentliKontrol
             etiket="Zaman aralığı"
@@ -346,7 +390,7 @@ export function PortfoyIcerik({
           <GrafikKart
             baslik="Varlık dağılımı"
             className="md:col-span-12 lg:col-span-6"
-            fiyatTarihi="2026-08-07"
+            fiyatTarihi={sonFiyatTarihi}
           >
             <Donut dilimler={yatirimDagilimi} merkezEtiket="Yatırım" />
           </GrafikKart>
@@ -368,7 +412,7 @@ export function PortfoyIcerik({
           <GrafikKart
             baslik="Kâr ve zarar katkısı"
             className="md:col-span-12 lg:col-span-6"
-            fiyatTarihi="2026-08-07"
+            fiyatTarihi={sonFiyatTarihi}
           >
             <YiginBar veri={kzKatkisi} seriler={KZ_SERILERI} />
             <p className="mt-3 text-footnote text-[var(--label-2)]">
@@ -561,7 +605,7 @@ export function PortfoyIcerik({
                               {/* Sparkline dekoratif: yönü anlatan asıl taşıyıcı
                                   yanındaki yüzde metni (WCAG 1.4.1). */}
                               <Sparkline
-                                noktalar={fiyatSparkline(p.sembol)}
+                                noktalar={sparklineler[p.sembol] ?? []}
                                 className="hidden sm:block"
                               />
                               <span className="text-right">

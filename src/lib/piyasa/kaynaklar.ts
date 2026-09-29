@@ -240,6 +240,26 @@ export async function piyasaVerisi(taze = false): Promise<PiyasaSonucu> {
   let pano: Awaited<ReturnType<typeof truncgil>> | null = null;
   try {
     pano = await truncgil(taze);
+
+    /*
+     * 🔴 ÖNBELLEK "ESKİ AMA SUNULABİLİR" DÖNEBİLİYOR (29 Eyl 2026, ölçüldü).
+     * Next'in veri önbelleği `revalidate`i stale-while-revalidate olarak
+     * uyguluyor: süresi dolmuş kayıt SUNULUYOR, tazelemesi arka planda
+     * yapılıyor. Seyrek açılan bir kişisel uygulamada bu, günün ilk
+     * açılışında kaydın ne kadar eski olursa olsun gösterilmesi demek —
+     * kart "USD 48,10 ₺ · 35 gün önce" gösterirken kaynak 49,00'ı veriyordu.
+     * Rozet dürüsttü ama rakam bayattı ve yenilemeye basmak gerekiyordu.
+     *
+     * Çözüm: kaydın KENDİ zaman damgasına bakmak. Önbellek ömrünün iki
+     * katından eskiyse bir kez canlı çekiliyor; o da düşerse elimizdeki bayat
+     * pano rozetiyle birlikte gösteriliyor (hiç göstermemekten iyi).
+     */
+    const zamanMs = pano.zaman === null ? Number.NaN : new Date(pano.zaman).getTime();
+    const bayat = !(Date.now() - zamanMs <= ONBELLEK_SN * 2 * 1000);
+    if (!taze && bayat) {
+      const onbellekten = pano;
+      pano = await truncgil(true).catch(() => onbellekten);
+    }
   } catch {
     /*
      * Kaynak düştü. Kart yine de altı satırıyla çiziliyor, hepsi "fiyat yok"

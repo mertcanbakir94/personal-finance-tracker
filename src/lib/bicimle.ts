@@ -241,13 +241,27 @@ export const tarihUzun = (d: Date | string): string =>
  *
  * `toISOString()` bilerek kullanılmıyor: o UTC'ye çeviriyor ve Türkiye saatiyle
  * gece yarısından hemen sonra girilen bir kayda **bir önceki günün** tarihini
- * yazıyor. Yerel bileşenlerden kurmak bu sınıf hatayı tamamen kapatıyor.
+ * yazıyor.
+ *
+ * 🔴 SAAT DİLİMİ SABİT: `Europe/Istanbul` (29 Eyl 2026). Önceki hâl cihazın
+ * yerel saatinden kuruyordu; tarayıcıda doğruydu ama aynı fonksiyon SUNUCUDA
+ * (Vercel, UTC) 00:00–03:00 arası dünü veriyordu. Sunucu eylemleri bu yüzden
+ * `toISOString()`e dönmüştü ve istemciyle sunucu farklı "bugün"ler görüyordu:
+ * gece 01:00'de yapılan bakiye güncellemesi, aynı gece girilen giderin
+ * GERİSİNE yazılıyordu. Uygulama Türkiye'ye özgü; gün her yerde Türkiye günü.
  */
+const istanbulGunFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function bugunIso(): string {
-  const d = new Date();
-  const ay = `${d.getMonth() + 1}`.padStart(2, "0");
-  const gun = `${d.getDate()}`.padStart(2, "0");
-  return `${d.getFullYear()}-${ay}-${gun}`;
+  const parcalar = istanbulGunFmt.formatToParts(new Date());
+  const parca = (tip: Intl.DateTimeFormatPartTypes) =>
+    parcalar.find((p) => p.type === tip)?.value ?? "";
+  return `${parca("year")}-${parca("month")}-${parca("day")}`;
 }
 
 /** "3 gün önce" — veri tazeliği göstergesi için */

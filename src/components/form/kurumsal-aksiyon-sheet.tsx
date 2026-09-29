@@ -35,8 +35,17 @@ import {
  * geçmiş değerleme iki kez düzeltilmiş olur ve portföy geriye dönük şişer.
  * Kural kullanıcıya da yazılı gösteriliyor — sonucu okuyacak olan o.
  *
- * ⚠️ Faz 1: kayıt yok. Faz 2'de şemadaki `yatirim_islem_tipi` enum'una yazılacak
- * (enum dört değeri de taşımaya devam ediyor, kaldırılmadı).
+ * ⛔ KAYIT YOK — VE DÜĞME ARTIK BUNU SÖYLÜYOR (29 Eyl 2026). "Kaydet"
+ * `onClick={kapat}` idi: girilen oran sessizce çöpe gidiyor, bilgi kutusu ise
+ * "ortalama maliyetin yeniden hesaplanır" diyordu. Kaydetmeyen bir düğme
+ * kaydediyormuş gibi davranamaz; düğme kapalı ve "yakında" yazıyor.
+ *
+ * Neden şimdi yazılmıyor: şemadaki `yatirim_islem_tipi` split/bedelsiz/bedelli
+ * taşıyor ama adet farkını sabit `miktar_delta` olarak yazmak, sonradan
+ * girilen eski bir lotu bölünmenin dışında bırakırdı; pozisyon birden fazla
+ * hesaba dağılabiliyor; kaydı listeleyip silecek bir yol da yok (liste örnek
+ * `kurumsalAksiyonlar` dizisini okuyor). Üçü birlikte çözülmeden yazmak
+ * maliyet tabanını bozar.
  */
 
 /**
@@ -96,18 +105,8 @@ export function KurumsalAksiyonSheet({
    * Tam gerekçe `layout/aksiyon-sheet.tsx`.
    */
 
-  /* Her tipin kendi zorunlu alanı var; tek bir "hepsi dolu mu" kontrolü o tipte
-     hiç sorulmayan alanları da arardı ve buton hiç açılmazdı. */
-  const hazir =
-    tip === "bedelsiz"
-      ? oran.trim() !== ""
-      : tip === "bedelli"
-        ? oran.trim() !== "" && rucanFiyati.trim() !== ""
-        : tip === "split"
-          ? carpan.trim() !== ""
-          : tip === "fon_birlesme"
-            ? hedefFon.trim() !== "" && carpan.trim() !== ""
-            : false;
+  /* `hazir` (tip başına zorunlu alan kontrolü) kaydetme gelince geri dönecek;
+     düğme şimdilik hep kapalı olduğu için okunmayan bir değişken kalmasın. */
 
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Kurumsal aksiyon">
@@ -115,6 +114,21 @@ export function KurumsalAksiyonSheet({
         <span className="num font-[590]">{pozisyon.sembol}</span> · {pozisyon.ad} ·{" "}
         <span className="num">{pozisyon.adet.toLocaleString("tr-TR")}</span> {pozisyon.birim}
       </p>
+
+      {/* Alanları doldurmadan ÖNCE söyleniyor: sonunda kapalı bir düğmeyle
+          karşılaşmak, yazılanı boşa yazdırmak olurdu. */}
+      <div className="mb-3 flex gap-3 rounded-ios-md bg-[color-mix(in_srgb,var(--orange)_12%,transparent)] p-3">
+        <Ikon
+          ad="triangle-warning"
+          boy={18}
+          className="mt-0.5 shrink-0 text-[var(--orange-metin)]"
+        />
+        <p className="text-footnote text-[var(--label)]">
+          <span className="font-[590] text-[var(--orange-metin)]">Kaydetme henüz yok.</span>{" "}
+          Bedelsiz, bedelli ve bölünme kaydı yakında geliyor. O zamana kadar böyle bir olaydan sonra
+          adet ve değer eksik görünür.
+        </p>
+      </div>
 
       <Sihirbaz>
         <Adim
@@ -189,15 +203,22 @@ export function KurumsalAksiyonSheet({
 
               {/* "Hak kullanım tarihi", "işlem tarihi" değil: burada bir alım
                   satım yok, hakkın doğduğu gün var. */}
-              <TarihGirdi etiket="Hak kullanım tarihi" deger={tarih} degistir={setTarih} />
+              <TarihGirdi
+                etiket="Hak kullanım tarihi"
+                deger={tarih}
+                degistir={setTarih}
+                enGec={bugunIso()}
+              />
 
+              {/* "Ortalama maliyetin yeniden hesaplanır" cümlesi ÇIKTI: kayıt
+                  yazılmıyorken hiçbir şey yeniden hesaplanmıyor. */}
               <div className="flex gap-3 rounded-ios-md bg-[color-mix(in_srgb,var(--blue)_10%,transparent)] p-3">
                 <Ikon ad="info" boy={18} className="mt-0.5 shrink-0 text-[var(--blue-metin)]" />
                 <p className="text-footnote text-[var(--label)]">
-                  Bu kayıt <span className="font-[590]">adedi</span> değiştirir, cebinden para
+                  Bu olay <span className="font-[590]">adedi</span> değiştirir, cebinden para
                   çıkarmaz{tip === "bedelli" ? " — bedellide ödenen rüçhan bedeli hariç" : ""}.
                   Değerleme ham fiyatla yapılır: hak kullanım gününde birim fiyat düşer, adet artar,
-                  çarpım korunur. Ortalama maliyetin bu kayıttan sonra yeniden hesaplanır.
+                  çarpım korunur.
                 </p>
               </div>
 
@@ -213,8 +234,9 @@ export function KurumsalAksiyonSheet({
       </Sihirbaz>
 
       <div className="pt-4">
-        <Buton boy="lg" className="w-full" disabled={!hazir} onClick={kapat}>
-          Kurumsal aksiyonu kaydet
+        {/* Hep kapalı: `onClick={kapat}` girilen her şeyi sessizce atıyordu. */}
+        <Buton boy="lg" className="w-full" disabled>
+          Kaydetme yakında
         </Buton>
       </div>
     </Sheet>

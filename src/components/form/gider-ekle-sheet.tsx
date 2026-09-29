@@ -34,8 +34,9 @@ import { paraKurusa } from "@/lib/para-girisi";
  *   nakit       → cüzdan bakiyesinden düşer
  *   kredi kartı → ekstreye eklenir, cüzdana dokunulmaz
  *
- * ⚠️ Faz 1: kayıt yok. Faz 2'de nakit `islemler` + cüzdan snapshot'ı, kart ise
- * `islemler` + kartın ekstre dönemi (kesim gününe göre) olarak yazılacak.
+ * Kayıt gerçek (`features/islemler/actions.ts`): nakit seçilen hesabın, kart
+ * kartın bakiyesini düşürüyor — kartta bakiye borç olduğu için bu, borcun
+ * artması demek. Ekstre dönemi (kesim gününe göre) henüz hesaplanmıyor.
  */
 
 type KaynakTipi = "nakit" | "kredi_karti";
@@ -50,7 +51,9 @@ const KAYNAK_SONUCU: Record<KaynakTipi, string> = {
      hesapların TOPLAM nakdinin adı. Eski cümle "toplamdan mı düşüyor" diye
      okunurdu; oysa düşen, seçilen hesabın bakiyesi. */
   nakit: "Seçtiğin hesabın bakiyesinden düşülür.",
-  kredi_karti: "Ekstreye eklenir, hesap bakiyen değişmez.",
+  /* "Ekstreye eklenir" tek başına kartın borcunun arttığını söylemiyordu;
+     kart bakiyesi kullanıcıya "borç" olarak görünüyor, cümle de onu kullanıyor. */
+  kredi_karti: "Kartın borcuna eklenir, banka hesabın değişmez.",
 };
 
 const GIDER_TURLERI: readonly SecimSecenegi<string>[] = kategoriler
@@ -212,24 +215,31 @@ export function GiderEkleSheet({
     setKaydediliyor(true);
     setHata(null);
 
-    const sonuc = await islemKaydet({
-      tip: "gider",
-      kategoriId,
-      hesapId: kaynakId,
-      kurusMetni: kurus.toString(),
-      tarih,
-      odemeYontemi: kaynakTipi,
-      /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
-         "tekrarlamaz" demek, ikinci bir bayrak yok.
+    /* `finally` ŞART — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde: ağ
+       koptuğunda çağrı fırlatıyor ve kilit hiç çözülmüyordu. */
+    let sonuc: Awaited<ReturnType<typeof islemKaydet>>;
+    try {
+      sonuc = await islemKaydet({
+        tip: "gider",
+        kategoriId,
+        hesapId: kaynakId,
+        kurusMetni: kurus.toString(),
+        tarih,
+        odemeYontemi: kaynakTipi,
+        /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
+           "tekrarlamaz" demek, ikinci bir bayrak yok.
 
-         🔴 `Number()` YOK — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde:
-         `"son"` sayıya çevrilince `NaN` oluyor ve doğrulamayı geçiyordu. */
-      tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
-      not: not.trim() === "" ? undefined : not,
-    });
-
-    kaydetKilidi.current = false;
-    setKaydediliyor(false);
+           🔴 `Number()` YOK — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde:
+           `"son"` sayıya çevrilince `NaN` oluyor ve doğrulamayı geçiyordu. */
+        tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
+        not: not.trim() === "" ? undefined : not,
+      });
+    } catch {
+      sonuc = { hata: "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene." };
+    } finally {
+      kaydetKilidi.current = false;
+      setKaydediliyor(false);
+    }
 
     /* Hata sheet'in İÇİNDE kalıyor — düzeltme burada yapılacak. */
     if (sonuc.hata !== undefined) {
@@ -238,17 +248,11 @@ export function GiderEkleSheet({
     }
 
     kapat();
-    /* `uyari` doluysa ton değişiyor — gerekçe `gelir-ekle-sheet.tsx`teki
-       ikizinde: kayıt başarılı ama geçmiş tarih yüzünden bakiye değişmedi. */
-    bildir(
-      sonuc.uyari !== undefined
-        ? { ton: "uyari", baslik: "Gider kaydedildi", aciklama: sonuc.uyari }
-        : {
-            ton: "basari",
-            baslik: "Gider kaydedildi",
-            aciklama: `${kategori?.ad ?? "Gider"} · ${tl(kurus)}`,
-          },
-    );
+    bildir({
+      ton: "basari",
+      baslik: "Gider kaydedildi",
+      aciklama: `${kategori?.ad ?? "Gider"} · ${tl(kurus)}`,
+    });
   };
 
   return (
@@ -357,7 +361,7 @@ export function GiderEkleSheet({
                 autoFocus
               />
 
-              <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} />
+              <TarihGirdi etiket="Tarih" deger={tarih} degistir={setTarih} enGec={bugunIso()} />
 
               <Tekrar
                 acik={tekrarAcik}

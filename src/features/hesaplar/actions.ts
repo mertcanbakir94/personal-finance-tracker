@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { bankaAnahtariGecerli } from "@/config/bankalar";
+import { bakiyeyiSabitle } from "@/lib/bakiye-defteri";
+import { bugunIso } from "@/lib/bicimle";
 import { oturumProfili } from "@/lib/kimlik";
 import { supabaseSunucu } from "@/lib/supabase/server";
+import { hesapNoktalari, kurusaCevir, noktalariYaz, snapshotSatiri } from "./bakiye-yazimi";
 import {
   asgariOran,
   type BakiyeGirdisi,
@@ -64,19 +67,6 @@ function kurusCoz(metin: string): bigint | null {
  * tarihi sunucuda `new Date()` ile üretiyor, yani doğrulanacak bir kullanıcı
  * girdisi kalmadı. Geri gelirse (ör. geçmiş tarihli mutabakat) yeniden yazılır.
  */
-
-/**
- * Kuruş → `numeric` metni: `8742000n` → `"87420.00"`.
- *
- * `bakiye_snapshotlari.miktar` "gram/adet/birim" taşıyor; ₺ hesaplarda bu,
- * liranın kendisi. Float'a çevirip yazmak yerine metin üretiliyor — kolona
- * giden değer hiçbir noktada ikili kayan noktadan geçmiyor.
- */
-function liraMetni(kurus: bigint): string {
-  const negatif = kurus < 0n;
-  const mutlak = negatif ? -kurus : kurus;
-  return `${negatif ? "-" : ""}${mutlak / 100n}.${(mutlak % 100n).toString().padStart(2, "0")}`;
-}
 
 /**
  * `type="month"` girdisi (`"2029-11"`) → ayın SON GÜNÜ (`"2029-11-30"`).
@@ -152,8 +142,9 @@ export async function hesapOlustur(girdi: HesapGirdisi): Promise<EylemSonucu> {
   if (nakit === null) return { hata: "Girdiğin tutar geçerli değil." };
 
   const supabase = await supabaseSunucu();
-  /* Tutar "şu an ne kadar var" olduğu için serinin ilk noktası bugüne düşer. */
-  const bugun = new Date().toISOString().slice(0, 10);
+  /* Tutar "şu an ne kadar var" olduğu için serinin ilk noktası bugüne düşer.
+     Türkiye günü: `toISOString()` 00:00–03:00 arası dünü veriyordu. */
+  const bugun = bugunIso();
 
   const { data: hesap, error } = await supabase
     .from("hesaplar")
@@ -176,14 +167,9 @@ export async function hesapOlustur(girdi: HesapGirdisi): Promise<EylemSonucu> {
 
   if (error || !hesap) return { hata: "Hesap kaydedilemedi. Tekrar dene." };
 
-  const { error: snapshotHatasi } = await supabase.from("bakiye_snapshotlari").insert({
-    user_id: profil.id,
-    hesap_id: hesap.id,
-    tarih: bugun,
-    miktar: liraMetni(nakit),
-    birim: "TRY",
-    tl_karsiligi: Number(nakit),
-  });
+  const { error: snapshotHatasi } = await supabase
+    .from("bakiye_snapshotlari")
+    .insert(snapshotSatiri(profil.id, hesap.id, { tarih: bugun, kurus: nakit }));
 
   if (snapshotHatasi) {
     await supabase.from("hesaplar").delete().eq("id", hesap.id);
@@ -210,8 +196,22 @@ export async function hesapOlustur(girdi: HesapGirdisi): Promise<EylemSonucu> {
  *
  * ⚠️ `upsert` + `onConflict: "hesap_id,tarih"`: şemada `unique (hesap_id,
  * tarih)` var. Aynı gün ikinci kez girilen değer yeni satır açmıyor, o günün
- * satırını düzeltiyor — "sabah yanlış yazdım" hâli. Geçmiş günler el
- * değmeden kalıyor.
+ * satırını düzeltiyor — "sabah yanlış yazdım" hâli.
+ *
+ * 🔴 BORÇ HESABINDA GİRDİ BORÇTUR, EKSİ OLARAK SAKLANIR (29 Eyl 2026). Kart,
+ * KMH ve kredide bakiye borç ve şemada eksi duruyor; form ise eksi işareti
+ * kabul etmiyor. Karta "54.066" yazan kullanıcının borcu +54.066 ₺ VARLIK
+ * olarak kaydediliyor, net servet 108.132 ₺ şişiyordu. Sheet o satırı "güncel
+ * borç" diye soruyor (`bakiye-guncelle-sheet.tsx`), işaret burada çevriliyor.
+ *
+ * 🔴 SONRAKİ NOKTALAR AYNI FARKLA KAYIYOR (`lib/bakiye-defteri.ts ›
+ * bakiyeyiSabitle`). Beyan bugüne yazılıyor; bugünden sonra bir nokta ancak
+ * eski veride (ileri tarihli işlem artık reddediliyor) kalmış olabilir ve
+ * kaydırılmasaydı "en son" nokta olarak bu beyanı ekrandan saklardı.
+ *
+ * ⛔ HİSSE VE FON HESABI REDDEDİLİYOR: değerleri pozisyonlardan türüyor
+ * (`sorgular.ts`), yazılan rakam ekranda hiç görünmez ve net servet eğrisiyle
+ * başlık ayrışırdı. Onları lot defteri güncelliyor.
  */
 export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promise<EylemSonucu> {
   const profil = await oturumProfili();
@@ -228,7 +228,7 @@ export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promis
 
   const { data: sahipOlunanlar, error: sahiplikHatasi } = await supabase
     .from("hesaplar")
-    .select("id, para_birimi")
+    .select("id, tip, grup, para_birimi, acilis_bakiyesi")
     .in(
       "id",
       cozulmus.map((c) => c.hesapId),
@@ -236,28 +236,45 @@ export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promis
 
   if (sahiplikHatasi) return { hata: "Hesaplar okunamadı. Tekrar dene." };
 
-  const birimler = new Map((sahipOlunanlar ?? []).map((h) => [h.id, h.para_birimi]));
-  if (birimler.size !== cozulmus.length) {
+  const hesapHaritasi = new Map((sahipOlunanlar ?? []).map((h) => [h.id, h]));
+  if (hesapHaritasi.size !== cozulmus.length) {
     return { hata: "Güncellenemeyen bir hesap var. Sayfayı yenile." };
   }
 
-  /* Mutabakat bugüne yazılıyor: form geçmiş tarih sormuyor. */
-  const bugun = new Date().toISOString().slice(0, 10);
+  for (const h of hesapHaritasi.values()) {
+    if (h.tip === "hisse" || h.tip === "yatirim_fonu") {
+      return {
+        hata: `${h.tip === "hisse" ? "Hisse" : "Fon"} hesabının değeri pozisyonlardan gelir; bakiyesi elle girilmez.`,
+      };
+    }
+    /* Döviz/altın hesabında `miktar` birimin kendisi ve kur ister; bu form
+       yalnızca ₺ tutar soruyor (`features/islemler` ile aynı kural). */
+    if (h.para_birimi !== "TRY")
+      return { hata: "Yalnızca ₺ hesapların bakiyesi buradan güncellenir." };
+  }
 
-  const { error } = await supabase.from("bakiye_snapshotlari").upsert(
-    cozulmus.map((c) => ({
-      user_id: profil.id,
-      hesap_id: c.hesapId,
-      tarih: bugun,
-      /* `c.kurus` yukarıda null olmadığı doğrulandı; tip daraltması için `?? 0n`. */
-      miktar: liraMetni(c.kurus ?? 0n),
-      birim: birimler.get(c.hesapId) ?? "TRY",
-      tl_karsiligi: Number(c.kurus ?? 0n),
-    })),
-    { onConflict: "hesap_id,tarih" },
-  );
+  /* Mutabakat bugüne yazılıyor: form geçmiş tarih sormuyor. Türkiye günü. */
+  const bugun = bugunIso();
 
-  if (error) return { hata: "Bakiyeler kaydedilemedi. Tekrar dene." };
+  const satirlar: ReturnType<typeof snapshotSatiri>[] = [];
+  for (const c of cozulmus) {
+    const hesap = hesapHaritasi.get(c.hesapId);
+    if (!hesap || c.kurus === null) continue;
+
+    const okuma = await hesapNoktalari(supabase, c.hesapId);
+    if ("hata" in okuma) return { hata: "Bakiye geçmişi okunamadı. Tekrar dene." };
+
+    const beyan = hesap.grup === "gider" ? -c.kurus : c.kurus;
+    satirlar.push(
+      ...bakiyeyiSabitle(okuma.noktalar, kurusaCevir(hesap.acilis_bakiyesi), bugun, beyan).map(
+        (n) => snapshotSatiri(profil.id, c.hesapId, n),
+      ),
+    );
+  }
+
+  /* Bütün hesaplar tek istekte: ya hepsi güncellenir ya hiçbiri. */
+  const hata = await noktalariYaz(supabase, satirlar);
+  if (hata) return { hata: "Bakiyeler kaydedilemedi. Tekrar dene." };
 
   tazele();
   return {};
@@ -294,8 +311,10 @@ export async function krediKartiOlustur(girdi: KartGirdisi): Promise<EylemSonucu
   }
 
   const supabase = await supabaseSunucu();
-  /* Kartın açılış günü bugün: geçmiş tarihli bir kart tanımı sorulmuyor. */
-  const bugun = new Date().toISOString().slice(0, 10);
+  /* Kartın açılış günü bugün (Türkiye günü): geçmiş tarihli bir kart tanımı
+     sorulmuyor. Karta daha önceki harcamalar girilirse seri o güne uzanıyor
+     ve bu 0 da kayıyor (`lib/bakiye-defteri.ts`). */
+  const bugun = bugunIso();
 
   const { data: hesap, error } = await supabase
     .from("hesaplar")
@@ -333,14 +352,9 @@ export async function krediKartiOlustur(girdi: KartGirdisi): Promise<EylemSonucu
     return { hata: "Kart bilgileri kaydedilemedi. Tekrar dene." };
   }
 
-  const { error: snapshotHatasi } = await supabase.from("bakiye_snapshotlari").insert({
-    user_id: profil.id,
-    hesap_id: hesap.id,
-    tarih: bugun,
-    miktar: "0.00",
-    birim: "TRY",
-    tl_karsiligi: 0,
-  });
+  const { error: snapshotHatasi } = await supabase
+    .from("bakiye_snapshotlari")
+    .insert(snapshotSatiri(profil.id, hesap.id, { tarih: bugun, kurus: 0n }));
 
   if (snapshotHatasi) {
     await supabase.from("hesaplar").delete().eq("id", hesap.id);

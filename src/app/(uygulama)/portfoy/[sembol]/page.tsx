@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { portfoyVerisiniGetir } from "@/features/yatirimlar/sorgular";
+import { portfoyVerisiniGetir, sembolFiyatGecmisi } from "@/features/yatirimlar/sorgular";
 import { PozisyonIcerik } from "./pozisyon-icerik";
 
 /*
@@ -40,10 +40,14 @@ import { PozisyonIcerik } from "./pozisyon-icerik";
  * (büyük harf) sembol üzerinden.
  */
 async function pozisyonuGetir(sembol: string) {
-  const { pozisyonlar, lotlar } = await portfoyVerisiniGetir();
+  const { pozisyonlar, kapaliPozisyonlar, lotlar } = await portfoyVerisiniGetir();
   const kanonik = sembol.toLocaleUpperCase("tr");
+  const acik = pozisyonlar.find((p) => p.sembol === kanonik);
   return {
-    pozisyon: pozisyonlar.find((p) => p.sembol === kanonik),
+    /* Kapanmış pozisyon da AÇILIYOR: listede yok ama lot defteri burada —
+       yanlış girilmiş bir satışı düzeltmenin ya da silmenin tek yolu bu sayfa. */
+    pozisyon: acik ?? kapaliPozisyonlar.find((p) => p.sembol === kanonik),
+    kapali: acik === undefined,
     lotlar: lotlar.filter((l) => l.sembol === kanonik),
   };
 }
@@ -56,12 +60,24 @@ export async function generateMetadata({ params }: { params: Promise<{ sembol: s
 
 export default async function PozisyonSayfasi({ params }: { params: Promise<{ sembol: string }> }) {
   const { sembol } = await params;
-  const { pozisyon, lotlar } = await pozisyonuGetir(sembol);
+  /* Fiyat geçmişi pozisyondan bağımsız okunuyor — paralel. Bilinmeyen
+     sembolde boşa giden tek bir küçük sorgu, sıralı beklemekten ucuz. */
+  const [{ pozisyon, kapali, lotlar }, fiyatNoktalari] = await Promise.all([
+    pozisyonuGetir(sembol),
+    sembolFiyatGecmisi(sembol.toLocaleUpperCase("tr")),
+  ]);
 
   /* 🔴 Bilinmeyen sembol 404, boş bir detay ekranı DEĞİL: "THYAOO" yazan bir
      link var olmayan pozisyonu sıfır adetle göstermemeli — kullanıcı kaydını
      kaybettiğini sanar. */
   if (!pozisyon) notFound();
 
-  return <PozisyonIcerik pozisyon={pozisyon} lotlar={lotlar} />;
+  return (
+    <PozisyonIcerik
+      pozisyon={pozisyon}
+      lotlar={lotlar}
+      fiyatNoktalari={fiyatNoktalari}
+      kapali={kapali}
+    />
+  );
 }
