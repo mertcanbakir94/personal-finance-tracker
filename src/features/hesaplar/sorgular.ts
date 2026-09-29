@@ -4,8 +4,11 @@ import { hesapPozisyonDegerleri, portfoyDegerSerisi } from "@/features/yatirimla
 import { type BakiyeNoktasi, donemFarki, sonNoktalar } from "@/lib/bakiye-defteri";
 import { bugunIso } from "@/lib/bicimle";
 import type { DegerNoktasi } from "@/lib/deger-serisi";
+import type { Kurus } from "@/lib/para";
+import { PENCERE } from "@/lib/portfoy-serisi";
 import { tumSatirlariOku } from "@/lib/supabase/sayfali";
 import { supabaseSunucu } from "@/lib/supabase/server";
+import { gunEkle } from "@/lib/takvim";
 import { okumayiYenidenDene } from "@/lib/yeniden-dene";
 import { kurusaCevir } from "./bakiye-yazimi";
 import type { HesapDetayi, HesapKaydi } from "./tipler";
@@ -165,11 +168,13 @@ export async function hesaplariGetir(): Promise<HesapKaydi[]> {
          değeri korunuyor — 0 yazmak "param kayboldu" diye okunurdu. */
       ...(YATIRIM_TIPLERI.includes(tip) && pozisyonDegeri !== undefined
         ? {
-            bakiyeKurus: pozisyonDegeri.toString(),
+            bakiyeKurus: pozisyonDegeri.deger.toString(),
             /* Değer geçmişi henüz türetilmiyor; uydurma bir delta yerine 0 —
                `bicimle.ts › delta()` sıfırı "—" olarak çiziyor. */
             farkKurus: "0",
-            seri: [Number(pozisyonDegeri) / 100],
+            /* Açılış günü değil, değerin dayandığı fiyat günü. */
+            sonSnapshot: pozisyonDegeri.tarih,
+            seri: [Number(pozisyonDegeri.deger) / 100],
           }
         : {}),
     };
@@ -291,31 +296,68 @@ export async function netServetSerisi(): Promise<DegerNoktasi[]> {
     gruplu.set(s.hesap_id, liste);
   }
 
-  const eksen = [
-    ...new Set([...yatirimNoktalari.map((n) => n.tarih), ...snapshotlar.map((s) => s.tarih)]),
-  ].sort();
-  if (eksen.length === 0) return [];
+  /* 🔴 EKSEN GÜNLÜK (29 Eyl 2026, grafik testi). Eskiden yalnızca kayıt olan
+     günlerdi; grafik ekseni kategorik olduğu için 52 günlük boşluk ile 1 günlük
+     aralık aynı eni kaplıyordu ve "Haftalık" pencere son KAYDA göre sayılıyordu.
+     Artık ilk veriden bugüne her gün; nakit tarafı kayıt olmayan günde bir
+     önceki kaydı taşıyor. Yıllık pencereden eskisi hiçbir sekmede çizilmiyor,
+     eksen de oradan başlıyor — `yatirimlar/sorgular.ts › GECMIS_GUN` ile aynı. */
+  const bugun = bugunIso();
+  const tarihler = [...yatirimNoktalari.map((n) => n.tarih), ...snapshotlar.map((s) => s.tarih)];
+  if (tarihler.length === 0) return [];
+  const ilkVeri = tarihler.reduce((a, b) => (b < a ? b : a));
+  const sonVeri = tarihler.reduce((a, b) => (b > a ? b : a));
+  const enEski = gunEkle(bugun, -PENCERE.yillik);
+  const bas = ilkVeri > enEski ? ilkVeri : enEski;
+  const bitis = sonVeri > bugun ? sonVeri : bugun;
 
   const yatirimHaritasi = new Map(yatirimNoktalari.map((n) => [n.tarih, n.kurus]));
+  const yatirimIlk = yatirimNoktalari[0]?.tarih;
+  const yatirimSon = yatirimNoktalari.at(-1)?.tarih;
 
-  return eksen.map((gun) => {
-    let toplam = yatirimHaritasi.get(gun) ?? 0n;
+  /* Hesap başına imleç: her gün yalnızca YENİ snapshot okunuyor (366 gün ×
+     hesap × satır süzmek yerine) — `defter.ts › degerSerisiTuret` deseni. */
+  const imlecler = nakitHesaplar.map((h) => ({
+    liste: gruplu.get(h.id) ?? [],
+    acilisTarihi: h.acilis_tarihi,
+    acilis: kurusaCevir(h.acilis_bakiyesi),
+    i: 0,
+    son: undefined as Kurus | undefined,
+  }));
 
-    for (const h of nakitHesaplar) {
+  const noktalar: DegerNoktasi[] = [];
+  for (let gun = bas; gun <= bitis; gun = gunEkle(gun, 1)) {
+    const yatirim = yatirimHaritasi.get(gun);
+    /* Yatırım serisinin İÇİNDE eksik gün = o gün açık pozisyonların hiçbiri
+       fiyatlanamadı (`degerSerisiTuret`). Yatırımı 0 sayıp nakitle yazmak
+       sahte bir çöküş çizerdi; gün atlanıyor. */
+    const yatirimBosluk =
+      yatirim === undefined &&
+      yatirimIlk !== undefined &&
+      yatirimSon !== undefined &&
+      gun >= yatirimIlk &&
+      gun <= yatirimSon;
+
+    let toplam = yatirim ?? 0n;
+    for (const h of imlecler) {
       /* ISO `YYYY-MM-DD` sabit genişlikte — sözlüksel kıyas kronolojik. */
-      const son = (gruplu.get(h.id) ?? []).filter((s) => s.tarih <= gun).at(-1);
-      if (son !== undefined) {
-        toplam += son.kurus;
-        continue;
+      for (let s = h.liste[h.i]; s !== undefined && s.tarih <= gun; s = h.liste[h.i]) {
+        h.son = s.kurus;
+        h.i += 1;
       }
-      /* Snapshot'tan önceki günler: hesap o tarihte açıksa açılış bakiyesi.
-         Açılıştan öncesi için 0 — hesap henüz yoktu, uydurma bir bakiye
-         geçmişi net serveti geriye doğru şişirirdi. */
-      if (h.acilis_tarihi <= gun) toplam += kurusaCevir(h.acilis_bakiyesi);
+      if (h.son !== undefined) {
+        toplam += h.son;
+      } else if (h.acilisTarihi <= gun) {
+        /* Snapshot'tan önceki günler: hesap o tarihte açıksa açılış bakiyesi.
+           Açılıştan öncesi için 0 — hesap henüz yoktu, uydurma bir bakiye
+           geçmişi net serveti geriye doğru şişirirdi. */
+        toplam += h.acilis;
+      }
     }
 
-    return { tarih: gun, kurus: toplam };
-  });
+    if (!yatirimBosluk) noktalar.push({ tarih: gun, kurus: toplam });
+  }
+  return noktalar;
 }
 
 /**

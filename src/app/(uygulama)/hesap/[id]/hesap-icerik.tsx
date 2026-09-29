@@ -19,8 +19,8 @@ import { hesapArsivle } from "@/features/hesaplar/actions";
 import { type HesapDetayi, kayittanHesap } from "@/features/hesaplar/tipler";
 import { islemSil } from "@/features/islemler/actions";
 import type { IslemKaydi } from "@/features/islemler/tipler";
-import { type BakiyeNoktasi, islemEtkisi } from "@/lib/bakiye-defteri";
-import { delta, tarih, tarihUzun, tl, tlIsaretli } from "@/lib/bicimle";
+import { type BakiyeNoktasi, gunlukNoktalar, islemEtkisi } from "@/lib/bakiye-defteri";
+import { bugunIso, delta, tarih, tarihUzun, tl, tlIsaretli } from "@/lib/bicimle";
 import { HESAP_TIPI_ADI, HESAP_TIPI_IKONU, kategoriler } from "@/lib/ornek-veri";
 
 const DELTA_RENK = {
@@ -55,18 +55,29 @@ function gecmisSatirlari(noktalar: readonly BakiyeNoktasi[], acilis: bigint): Ge
 }
 
 /**
- * Grafik serisi — gerçek günler, gün-ay etiketiyle.
+ * Grafik serisi — ilk kayıttan bugüne HER GÜN, gün-ay etiketiyle.
  *
- * İlk nokta açılıştan farklıysa seri "Açılış" ile başlıyor: tek harcamalı bir
- * kartta tek nokta kalırdı ve eğri hiç çizilmezdi.
+ * Günlük doldurma eksenin zamanla orantılı olması için
+ * (`bakiye-defteri.ts › gunlukNoktalar`). İlk nokta açılıştan farklıysa seri
+ * bir gün önce "Açılış" ile başlıyor: tek harcamalı bir kartta düşüş
+ * görünmezdi.
  */
-function grafikSerisi(noktalar: readonly BakiyeNoktasi[], acilis: bigint): AlanNoktasi[] {
+function grafikSerisi(
+  noktalar: readonly BakiyeNoktasi[],
+  acilis: bigint,
+  bugun: string,
+): AlanNoktasi[] {
   const ilk = noktalar[0];
+  const son = noktalar.at(-1);
+  if (ilk === undefined || son === undefined) return [];
+  /* İleri tarihli eski bir kayıt varsa seri onu da kapsıyor, kesilmiyor. */
+  const bitis = son.tarih > bugun ? son.tarih : bugun;
   return [
-    ...(ilk !== undefined && ilk.kurus !== acilis
-      ? [{ etiket: "Açılış", deger: Number(acilis) }]
-      : []),
-    ...noktalar.map((n) => ({ etiket: tarih(n.tarih), deger: Number(n.kurus) })),
+    ...(ilk.kurus !== acilis ? [{ etiket: "Açılış", deger: Number(acilis) }] : []),
+    ...gunlukNoktalar(noktalar, acilis, ilk.tarih, bitis).map((n) => ({
+      etiket: tarih(n.tarih),
+      deger: Number(n.kurus),
+    })),
   ];
 }
 
@@ -166,7 +177,7 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
     setSilinecek(null);
   };
 
-  const seri = grafikSerisi(noktalar, acilis);
+  const seri = grafikSerisi(noktalar, acilis, bugunIso());
   const gecmis = gecmisSatirlari(noktalar, acilis);
 
   /* Oran yalnızca pozitif bir başlangıçtan anlamlı. Borçta (eksi taban) ya da
@@ -214,7 +225,7 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
           <p className="mt-3 text-footnote text-[var(--label-2)]">
             {pozisyondan
               ? "Değer pozisyonlardan hesaplanıyor; lotları Portföy'de."
-              : "Değişim son 30 günün farkı; eğri kayıtlı bakiye noktaları."}
+              : "Değişim son 30 günün farkı; eğri günlük bakiye, kayıt olmayan gün bir öncekini taşır."}
             {borcHesabi && " Eksi bakiye borç demek: harcama eksiyi büyütür."}
           </p>
 

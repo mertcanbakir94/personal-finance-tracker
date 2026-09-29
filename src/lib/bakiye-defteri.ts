@@ -145,3 +145,78 @@ export function sonNoktalar(
   const tum = degerler[0] === acilis ? degerler : [acilis, ...degerler];
   return tum.slice(-adet);
 }
+
+/**
+ * Seyrek noktalar → `bas`tan `bitis`e HER GÜN bir nokta, o günün bakiyesiyle
+ * (`bakiyeAsOf` ile aynı kural: ilk noktadan önce açılış).
+ *
+ * 🔴 NEDEN (29 Eyl 2026, grafik testi). Grafiğin X ekseni kategorik: her nokta
+ * eşit aralıkla çiziliyor. 20 Tem, 10 Eyl, 28 Eyl'deki üç kayıt ekranda eşit
+ * boşluklu duruyor, 52 günlük sessizlikle 18 günlük aralık aynı eni kaplıyordu.
+ * Günlük doldurunca eksen zamanla orantılı; kayıt olmayan gün de gerçekten bir
+ * önceki kaydın bakiyesinde duruyor — ara noktaları düz çizgiyle birleştirmek
+ * olmamış bir kademeli değişim çizerdi.
+ */
+export function gunlukNoktalar(
+  noktalar: readonly BakiyeNoktasi[],
+  acilis: Kurus,
+  bas: string,
+  bitis: string,
+): BakiyeNoktasi[] {
+  const sonuc: BakiyeNoktasi[] = [];
+  let i = 0;
+  let deger = acilis;
+  for (let gun = bas; gun <= bitis; gun = gunEkle(gun, 1)) {
+    for (let n = noktalar[i]; n !== undefined && n.tarih <= gun; n = noktalar[i]) {
+      deger = n.kurus;
+      i += 1;
+    }
+    sonuc.push({ tarih: gun, kurus: deger });
+  }
+  return sonuc;
+}
+
+/**
+ * Açılışı BEYAN EDİLMEMİŞ hesapta bu bakiye beyanı açılışın kendisi mi?
+ *
+ * 🔴 NEDEN (29 Eyl 2026, kart testi). Kredi kartı formu mevcut borcu sormuyor,
+ * kartı 0 ile açıyor (`features/hesaplar/actions.ts › krediKartiOlustur`).
+ * Kullanıcı borcunu hemen "Bakiye güncelle" ile girince 0 → −54.066 bir
+ * HAREKET gibi işleniyordu: kart "son 30 günde ▼ −54.066", net servet
+ * "▼ −74.269" gösteriyor, grafik bugün bir çöküş çiziyordu. Uygulama o borcun
+ * ne zaman oluştuğunu bilmiyor; o 0'ı kullanıcı söylemedi, form yazdı.
+ *
+ * Koşullar — hepsi birden:
+ *   · hiç işlem yok
+ *   · tek kayıt açılış gününde ve açılış değerinde (başka bir günde beyan
+ *     yapıldıysa o gün bir nokta yazıldı, açılış artık beyan edilmiş)
+ *   · açılış hâlâ formun yazdığı 0 ya da beyan açılış GÜNÜNDE (aynı gün düzeltme)
+ *
+ * ⚠️ Son koşul şart: yalnız bakiye güncelleyerek kart tutan kullanıcının
+ * ertesi ayki beyanı açılışı yeniden yazsaydı her ay geçmiş silinirdi.
+ */
+export function ilkBeyanMi(
+  noktalar: readonly BakiyeNoktasi[],
+  acilis: Kurus,
+  acilisTarihi: string,
+  bugun: string,
+  islemVar: boolean,
+): boolean {
+  if (islemVar) return false;
+  if (!noktalar.every((n) => n.tarih === acilisTarihi && n.kurus === acilis)) return false;
+  return acilis === 0n || bugun === acilisTarihi;
+}
+
+/**
+ * İlk beyanın yazılacak noktaları: mevcut her gün ve `bugun`, hepsi `beyan`.
+ * Tarihler tekil — aynı istekte bir satırı iki kez upsert etmek Postgres'te
+ * hata (`ON CONFLICT DO UPDATE ... cannot affect row a second time`).
+ */
+export function acilisBeyani(
+  noktalar: readonly BakiyeNoktasi[],
+  bugun: string,
+  beyan: Kurus,
+): BakiyeNoktasi[] {
+  const tarihler = new Set([...noktalar.map((n) => n.tarih), bugun]);
+  return [...tarihler].sort().map((tarih) => ({ tarih, kurus: beyan }));
+}

@@ -91,6 +91,18 @@ const EN_COK_ETIKET = 12;
  */
 const DAR_TICK_SAYISI = 3;
 
+/** Eksende yazılacak en çok ondalık — mikro-lira, fiyatın kendi hassasiyeti. */
+const EN_COK_HANE = 6;
+
+/** Adımı tam yazmak için gereken ondalık hane — `0,005` → 3, `0,0025` → 4. */
+function adimOndaligi(adim: number): number {
+  for (let hane = 0; hane < EN_COK_HANE; hane++) {
+    const olcekli = adim * 10 ** hane;
+    if (Math.abs(olcekli - Math.round(olcekli)) < 1e-9 * Math.max(1, olcekli)) return hane;
+  }
+  return EN_COK_HANE;
+}
+
 /**
  * Ekseni kur: alan, tick'ler, biçim ve genişlik.
  *
@@ -131,12 +143,23 @@ function eksenOlcegi(
   const alan = kompaktYeter ? genisAlan : eksenAlani(enAzTl, enCokTl, PAY_ORANI, DAR_TICK_SAYISI);
 
   /* Düz sayıda ondalık, tick adımından: adım 1 ₺'nin üstündeyse kuruş hanesi
-     bilgi taşımıyor, altındaysa iki tick'i ayıran tek şey o. */
-  const duzBasamak = alan.adim >= 1 ? 0 : 2;
+     bilgi taşımıyor, altındaysa iki tick'i ayıran tek şey o.
+     🔴 KURUŞ TABAN, TAVAN DEĞİL (29 Eyl 2026, grafik testi). Fon fiyatı
+     1,31–1,33 ₺ arasında oynarken adım 0,005 ₺ çıkıyor; iki haneyle üç tick
+     de "1,32" yazıyordu. Hane sayısı adımın kendi ondalığından geliyor. */
+  const duzBasamak =
+    alan.adim >= 1 ? adimOndaligi(alan.adim) : Math.max(2, adimOndaligi(alan.adim));
 
-  const bicimle = kompaktYeter
-    ? (v: number) => kompakt(v / 100, alan.adim / birim >= 0.1 ? 1 : 2)
-    : (v: number) => eksenSayisi(v / 100, duzBasamak);
+  /* 🔴 Bin ₺'nin altında kompakt biçim hiçbir şeyi kısaltmıyor (ek yok) ama
+     sondaki sıfırı yutuyordu: fon ekseni "1,29 · 1,3 · 1,31" yazıyordu
+     (29 Eyl 2026, grafik testi). Orada düz sayı, sabit haneyle.
+     Kompakt hane de adımdan: 250 ₺'lik adım tek haneyle "5,3 B · 5,8 B"
+     basıyordu — gerçekte 5,25 ve 5,75 B. */
+  const kompaktBasamak = Math.max(1, adimOndaligi(alan.adim / birim));
+  const bicimle =
+    kompaktYeter && birim > 1
+      ? (v: number) => kompakt(v / 100, kompaktBasamak)
+      : (v: number) => eksenSayisi(v / 100, duzBasamak);
 
   /* Genişlik BÜTÜN tick'lerden ölçülüyor, yalnızca uçlardan değil: yuvarlanmış
      alanda en uzun etiket ortada olabiliyor. `bicimle` kuruş bekliyor, TL

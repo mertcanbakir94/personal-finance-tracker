@@ -162,7 +162,9 @@ const eksenHavuz = new Map<number, Intl.NumberFormat>();
  * `11.386,86` yazmak hem kısa hem doğru.
  */
 export function eksenSayisi(n: number, basamak: number): string {
-  const b = Math.min(2, Math.max(0, Math.round(basamak)));
+  /* Tavan 6: fon fiyatı mikro-lira hassasiyetinde, dar aralıkta tick'leri
+     ayıran hane kuruşun altında kalabiliyor (`alan-grafik.tsx › eksenOlcegi`). */
+  const b = Math.min(6, Math.max(0, Math.round(basamak)));
   let fmt = eksenHavuz.get(b);
   if (!fmt) {
     fmt = new Intl.NumberFormat("tr-TR", {
@@ -264,8 +266,22 @@ export function bugunIso(): string {
   return `${parca("year")}-${parca("month")}-${parca("day")}`;
 }
 
-/** "3 gün önce" — veri tazeliği göstergesi için */
+const YALNIZ_GUN = /^\d{4}-\d{2}-\d{2}$/;
+const GUN_MS = 86_400_000;
+
+/**
+ * "3 gün önce" — veri tazeliği göstergesi için.
+ *
+ * 🔴 SAATSİZ TARİH TAKVİM GÜNÜYLE (29 Eyl 2026, grafik testi). `price_date`
+ * gibi `YYYY-MM-DD` değerler `new Date()` ile UTC gece yarısı, yani İstanbul
+ * 03:00 okunuyordu; bugünün fiyatı öğleden sonra "10 saat önce" yazıyordu —
+ * fiyatın saati yok, o saat uydurmaydı. Artık bugün/dün/N gün önce.
+ * İki taraf da UTC gece yarısı olduğu için fark tam gün katı.
+ */
 export function gorelizaman(d: Date | string): string {
+  if (typeof d === "string" && YALNIZ_GUN.test(d)) {
+    return goreliFmt.format(Math.round((Date.parse(d) - Date.parse(bugunIso())) / GUN_MS), "day");
+  }
   const t = typeof d === "string" ? new Date(d) : d;
   const farkMs = t.getTime() - Date.now();
   const dk = Math.round(farkMs / 60_000);

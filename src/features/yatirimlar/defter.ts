@@ -57,10 +57,27 @@ export interface DefterSonucu {
   olcekliAdet: bigint;
   /** Eldeki adedin toplam maliyeti, kuruş */
   maliyet: Kurus;
+  /** Birim başına ağırlıklı ortalama maliyet, mikro-lira; elde adet yoksa 0 */
+  ortMaliyet: BirimFiyat;
   temettu: Kurus;
   /** Satışlarda ele geçen − düşülen maliyet, kuruş */
   realize: Kurus;
 }
+
+/**
+ * Maliyetin iç hassasiyeti: kuruşun milyonda biri.
+ *
+ * 🔴 NEDEN (29 Eyl 2026, grafik testi). Maliyet her satışta kuruşa
+ * yuvarlanıyordu. 10.000 payı 1,25'ten alınan fonun 2.500,5 payı satılınca
+ * kalan maliyet 9.374,375 ₺ → 9.374,37 oluyor, ortalama maliyet de 1,25 yerine
+ * "1,249999 ₺" görünüyordu — ağırlıklı ortalamada satış birim maliyeti
+ * DEĞİŞTİRMEZ, ekran değiştirmiş gibi gösteriyordu. İçeride hassas tutulup
+ * yalnızca çıktıda bir kez yuvarlanıyor; birden çok satışta hata da birikmiyor.
+ */
+const MALIYET_OLCEK = 1_000_000n;
+
+/** Ölçekli kuruş → kuruş, yarı yukarı (`para.ts › oranla` ile aynı kural). */
+const kurusaIndir = (olcekli: bigint): Kurus => oranla(olcekli, 1n, MALIYET_OLCEK);
 
 /**
  * Ağırlıklı ortalama maliyet defteri (FIFO değil — `sorgular.ts` başlığı).
@@ -70,9 +87,9 @@ export interface DefterSonucu {
  */
 export function defteriIsle(satirlar: readonly DefterSatiri[]): DefterSonucu {
   let adet = 0n;
-  let maliyet = 0n;
+  let maliyet = 0n; // kuruş × MALIYET_OLCEK
   let temettu = 0n;
-  let realize = 0n;
+  let realize = 0n; // kuruş × MALIYET_OLCEK
 
   for (const s of [...satirlar].sort(hareketSirasi)) {
     if (s.tip === "temettu") {
@@ -81,7 +98,7 @@ export function defteriIsle(satirlar: readonly DefterSatiri[]): DefterSonucu {
     }
     if (s.olcekli > 0n) {
       adet += s.olcekli;
-      maliyet += olcekliFiyatToplami(s.birimFiyat, s.olcekli);
+      maliyet += olcekliFiyatToplami(s.birimFiyat, s.olcekli) * MALIYET_OLCEK;
       continue;
     }
     /* Elde olmayan satılamaz — yazma yolu bunu artık reddediyor
@@ -91,12 +108,19 @@ export function defteriIsle(satirlar: readonly DefterSatiri[]): DefterSonucu {
     const istenen = -s.olcekli;
     const satilan = istenen < adet ? istenen : adet;
     const dusen = oranla(maliyet, satilan, adet);
-    realize += oranla(s.nakit, satilan, istenen) - dusen;
+    realize += oranla(s.nakit, satilan, istenen) * MALIYET_OLCEK - dusen;
     maliyet -= dusen;
     adet -= satilan;
   }
 
-  return { olcekliAdet: adet, maliyet, temettu, realize };
+  return {
+    olcekliAdet: adet,
+    maliyet: kurusaIndir(maliyet),
+    /* kuruş·1e6 / (adet·1e8) × 1e4 mikro-lira/kuruş = maliyet·1e6 / adet(ölçekli). */
+    ortMaliyet: adet > 0n ? oranla(maliyet, 1_000_000n, adet) : 0n,
+    temettu,
+    realize: kurusaIndir(realize),
+  };
 }
 
 /**

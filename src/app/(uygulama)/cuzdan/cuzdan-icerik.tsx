@@ -81,8 +81,13 @@ export function CuzdanIcerik({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
   const nakitHesaplar = gorunenHesaplar.filter((h) => h.grup === "cuzdan");
   const kartlar = gorunenHesaplar.filter((h) => h.tip === "kredi_karti");
 
-  const toplamNakit = topla(nakitHesaplar, (h) => h.bakiye);
-  const toplamFark = topla(nakitHesaplar, (h) => h.fark);
+  /* 🔴 Toplam, satırlardan değil NET SERVETE GİRENLERDEN (29 Eyl 2026, grafik
+     testi). "Net servete girmiyor" rozetli hesap listede duruyor ama Özet'teki
+     net servet onu saymıyor; burada sayılınca aynı nakit iki ekranda iki ayrı
+     toplam veriyordu. Kural `ozet-icerik.tsx › netDegereGirenler` ile aynı. */
+  const toplanacakNakit = nakitHesaplar.filter((h) => h.netDegereDahil);
+  const toplamNakit = topla(toplanacakNakit, (h) => h.bakiye);
+  const toplamFark = topla(toplanacakNakit, (h) => h.fark);
 
   /*
    * Kart bakiyesi borçken NEGATİF (`negatif_bakiye_izinli`, `actions.ts ›
@@ -90,13 +95,14 @@ export function CuzdanIcerik({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
    * bir kart toplamı eksiye düşürebilir; `tl()` işareti gösteriyor, mutlak
    * değer alıp gerçeği gizlemiyoruz.
    */
-  const kartBorcu = topla(kartlar, (h) => -h.bakiye);
+  const toplanacakKartlar = kartlar.filter((h) => h.netDegereDahil);
+  const kartBorcu = topla(toplanacakKartlar, (h) => -h.bakiye);
 
   /* En taze snapshot günü. ISO `YYYY-MM-DD` sabit genişlikte, o yüzden
      sözlüksel sıra kronolojik sırayla aynı — tarih ayrıştırmaya gerek yok. */
-  const sonGuncelleme = nakitHesaplar.reduce(
+  const sonGuncelleme = toplanacakNakit.reduce(
     (enSon, h) => (h.sonSnapshot > enSon ? h.sonSnapshot : enSon),
-    nakitHesaplar[0]?.sonSnapshot ?? "",
+    toplanacakNakit[0]?.sonSnapshot ?? "",
   );
 
   if (gorunenHesaplar.length === 0) {
@@ -131,9 +137,12 @@ export function CuzdanIcerik({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
 
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
             <Ikon ad="clock" boy={12} />
-            {nakitHesaplar.length} hesap
+            {toplanacakNakit.length} hesap
+            {toplanacakNakit.length < nakitHesaplar.length && (
+              <> · {nakitHesaplar.length - toplanacakNakit.length} hesap toplama girmiyor</>
+            )}
             {sonGuncelleme !== "" && <> · son güncelleme {tarih(sonGuncelleme)}</>}
-            {kartlar.length > 0 && <Rozet ton="uyari">Kart borcu {tl(kartBorcu)}</Rozet>}
+            {toplanacakKartlar.length > 0 && <Rozet ton="uyari">Kart borcu {tl(kartBorcu)}</Rozet>}
           </p>
 
           {/*
@@ -206,7 +215,12 @@ export function CuzdanIcerik({ kayitlar }: { kayitlar: readonly HesapKaydi[] }) 
                 sol={<SatirIkonu hesap={kart} />}
                 sag={<TutarSutunu tutar={kart.bakiye} gun={kart.sonSnapshot} />}
               >
-                <span className="block truncate text-body">{kart.ad}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-body">{kart.ad}</span>
+                  {/* Rozetteki borç toplamına girmeyen kart da işaretleniyor —
+                      nakit listesindeki kuralın aynısı. */}
+                  {!kart.netDegereDahil && <Rozet>Net servete girmiyor</Rozet>}
+                </span>
                 <span className="block truncate text-footnote text-[var(--label-2)]">
                   {HESAP_TIPI_ADI[kart.tip]} · {kart.kurum}
                 </span>

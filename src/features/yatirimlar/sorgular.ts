@@ -10,7 +10,6 @@ import type { DegerNoktasi, FiyatNoktasi } from "@/lib/deger-serisi";
 import {
   adetOlcekle,
   type BirimFiyat,
-  birimMaliyet,
   fiyatCevir,
   type Kurus,
   olcekliAdetSayiya,
@@ -188,7 +187,9 @@ const defterSatiri = (i: HamIslem): DefterSatiri => ({
 /** Bir enstrümanın işlemlerinden pozisyon türetir. */
 function pozisyonKur(islemler: readonly HamIslem[], fiyat: SonFiyat | undefined): Pozisyon {
   const enst = islemler[0]?.enstrumanlar;
-  const { olcekliAdet, maliyet, temettu, realize } = defteriIsle(islemler.map(defterSatiri));
+  const { olcekliAdet, maliyet, ortMaliyet, temettu, realize } = defteriIsle(
+    islemler.map(defterSatiri),
+  );
 
   const adet = olcekliAdetSayiya(olcekliAdet);
   const sonFiyat = fiyat?.kapanis ?? null;
@@ -204,7 +205,9 @@ function pozisyonKur(islemler: readonly HamIslem[], fiyat: SonFiyat | undefined)
     birim: enst?.birim ?? "adet",
     lotSayisi: islemler.length,
     maliyet,
-    ortMaliyet: birimMaliyet(maliyet, adet),
+    /* Defterin hassas maliyetinden — kuruşa yuvarlanmış `maliyet`ten bölünseydi
+       satıştan sonra 1,25 ₺ "1,249999 ₺" görünürdü (`defter.ts › MALIYET_OLCEK`). */
+    ortMaliyet,
     sonFiyat,
     deger,
     kz,
@@ -359,8 +362,19 @@ async function fiyatGecmisi(
  *
  * Fiyatı çekilemeyen enstrüman toplama KATILMAZ — 1:1 ya da sıfır varsayılmaz
  * (AGENTS §3).
+ *
+ * 🔴 `tarih` = değere giren EN ESKİ fiyat günü (29 Eyl 2026, grafik testi).
+ * Hesap satırı "kurum · tarih" yazıyor; tarih yokken açılış günü görünüyordu
+ * ("20 Tem") ve bugünün fiyatıyla hesaplanmış değer iki ay eski sanılıyordu.
+ * En yenisi değil en eskisi: toplam, en bayat girdisi kadar taze.
  */
-export async function hesapPozisyonDegerleri(): Promise<Map<string, Kurus>> {
+export interface PozisyonDegeri {
+  deger: Kurus;
+  /** ISO `YYYY-MM-DD` */
+  tarih: string;
+}
+
+export async function hesapPozisyonDegerleri(): Promise<Map<string, PozisyonDegeri>> {
   const db = await supabaseSunucu();
   const islemler = await islemleriOku(db);
 
@@ -382,11 +396,15 @@ export async function hesapPozisyonDegerleri(): Promise<Map<string, Kurus>> {
   const semboller = [...new Set([...adetler.values()].map((a) => a.sembol))];
   const fiyatlar = await asOfFiyatlar(db, semboller, bugunIso());
 
-  const sonuc = new Map<string, Kurus>();
+  const sonuc = new Map<string, PozisyonDegeri>();
   for (const { hesapId, sembol, adet } of adetler.values()) {
     const fiyat = fiyatlar.get(sembol);
     if (fiyat === undefined || adet <= 0n) continue;
-    sonuc.set(hesapId, (sonuc.get(hesapId) ?? 0n) + olcekliFiyatToplami(fiyat.kapanis, adet));
+    const onceki = sonuc.get(hesapId);
+    sonuc.set(hesapId, {
+      deger: (onceki?.deger ?? 0n) + olcekliFiyatToplami(fiyat.kapanis, adet),
+      tarih: onceki === undefined || fiyat.tarih < onceki.tarih ? fiyat.tarih : onceki.tarih,
+    });
   }
   return sonuc;
 }

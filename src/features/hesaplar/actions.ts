@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { bankaAnahtariGecerli } from "@/config/bankalar";
-import { bakiyeyiSabitle } from "@/lib/bakiye-defteri";
+import { acilisBeyani, bakiyeyiSabitle, ilkBeyanMi } from "@/lib/bakiye-defteri";
 import { bugunIso } from "@/lib/bicimle";
 import { oturumProfili } from "@/lib/kimlik";
 import { supabaseSunucu } from "@/lib/supabase/server";
@@ -209,6 +209,11 @@ export async function hesapOlustur(girdi: HesapGirdisi): Promise<EylemSonucu> {
  * eski veride (ileri tarihli işlem artık reddediliyor) kalmış olabilir ve
  * kaydırılmasaydı "en son" nokta olarak bu beyanı ekrandan saklardı.
  *
+ * 🔴 KARTIN İLK BORÇ BEYANI AÇILIŞTIR (29 Eyl 2026, kart testi). Kart 0 ile
+ * açılıyor; hiç işlem girilmeden gelen ilk beyan hem açılış bakiyesini hem
+ * mevcut noktaları o değere çekiyor. Yoksa kurulum günü girilen borç "son 30
+ * günde ▼ −54.066" ve net servette düşüş olarak okunuyordu.
+ *
  * ⛔ HİSSE VE FON HESABI REDDEDİLİYOR: değerleri pozisyonlardan türüyor
  * (`sorgular.ts`), yazılan rakam ekranda hiç görünmez ve net servet eğrisiyle
  * başlık ayrışırdı. Onları lot defteri güncelliyor.
@@ -228,7 +233,7 @@ export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promis
 
   const { data: sahipOlunanlar, error: sahiplikHatasi } = await supabase
     .from("hesaplar")
-    .select("id, tip, grup, para_birimi, acilis_bakiyesi")
+    .select("id, tip, grup, para_birimi, acilis_bakiyesi, acilis_tarihi")
     .in(
       "id",
       cozulmus.map((c) => c.hesapId),
@@ -257,6 +262,7 @@ export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promis
   const bugun = bugunIso();
 
   const satirlar: ReturnType<typeof snapshotSatiri>[] = [];
+  const acilislar: { hesapId: string; eski: bigint; yeni: bigint }[] = [];
   for (const c of cozulmus) {
     const hesap = hesapHaritasi.get(c.hesapId);
     if (!hesap || c.kurus === null) continue;
@@ -265,19 +271,90 @@ export async function bakiyeGuncelle(girdiler: readonly BakiyeGirdisi[]): Promis
     if ("hata" in okuma) return { hata: "Bakiye geçmişi okunamadı. Tekrar dene." };
 
     const beyan = hesap.grup === "gider" ? -c.kurus : c.kurus;
+    const acilis = kurusaCevir(hesap.acilis_bakiyesi);
+
+    /* Kartın ilk borç beyanı AÇILIŞ (`bakiye-defteri.ts › ilkBeyanMi`): kart
+       formu borcu sormuyor, 0 onun yazdığı yer tutucu. İşlem sorgusu yalnız
+       noktalar hâlâ açılıştayken atılıyor. */
+    if (
+      hesap.tip === "kredi_karti" &&
+      ilkBeyanMi(okuma.noktalar, acilis, hesap.acilis_tarihi, bugun, false)
+    ) {
+      const islemVar = await islemVarMi(supabase, c.hesapId);
+      if (islemVar === null) return { hata: "Kartın işlemleri okunamadı. Tekrar dene." };
+      if (!islemVar) {
+        acilislar.push({ hesapId: c.hesapId, eski: acilis, yeni: beyan });
+        satirlar.push(
+          ...acilisBeyani(okuma.noktalar, bugun, beyan).map((n) =>
+            snapshotSatiri(profil.id, c.hesapId, n),
+          ),
+        );
+        continue;
+      }
+    }
+
     satirlar.push(
-      ...bakiyeyiSabitle(okuma.noktalar, kurusaCevir(hesap.acilis_bakiyesi), bugun, beyan).map(
-        (n) => snapshotSatiri(profil.id, c.hesapId, n),
+      ...bakiyeyiSabitle(okuma.noktalar, acilis, bugun, beyan).map((n) =>
+        snapshotSatiri(profil.id, c.hesapId, n),
       ),
     );
   }
 
-  /* Bütün hesaplar tek istekte: ya hepsi güncellenir ya hiçbiri. */
+  /* Açılışlar ÖNCE: burada düşerse henüz hiçbir nokta yazılmadı. Satır
+     döndürmeyen güncelleme de hata sayılıyor (`hesapArsivle` ile aynı denetim). */
+  const acilisYaz = (deger: (a: (typeof acilislar)[number]) => bigint) =>
+    Promise.allSettled(
+      acilislar.map(async (a) => {
+        const { data, error } = await supabase
+          .from("hesaplar")
+          .update({ acilis_bakiyesi: Number(deger(a)) })
+          .eq("id", a.hesapId)
+          .select("id");
+        if (error || !data || data.length === 0) {
+          throw new Error(error?.message ?? "satır güncellenmedi");
+        }
+      }),
+    );
+
+  /* Geri almanın kendisi de düşebilir. Kalan hâl (açılış yeni, noktalar eski)
+     kullanıcı yeniden kaydettiğinde `bakiyeyiSabitle` yolundan tutarlı hâle
+     geliyor — noktalar artık açılışa eşit değil — ama iz bırakılıyor. */
+  const acilislariGeriAl = async () => {
+    const sonuc = await acilisYaz((a) => a.eski);
+    const dusenler = acilislar.filter((_, i) => sonuc[i]?.status === "rejected");
+    if (dusenler.length > 0) {
+      console.error("[hesaplar] açılış geri alınamadı:", dusenler.map((a) => a.hesapId).join(", "));
+    }
+  };
+
+  const acilisSonucu = await acilisYaz((a) => a.yeni);
+  if (acilisSonucu.some((s) => s.status === "rejected")) {
+    await acilislariGeriAl();
+    return { hata: "Bakiyeler kaydedilemedi. Tekrar dene." };
+  }
+
+  /* Bütün hesaplar tek istekte: ya hepsi güncellenir ya hiçbiri. Düşerse
+     açılışlar da geri alınıyor — yarım kalan beyan kartı yanlış açardı. */
   const hata = await noktalariYaz(supabase, satirlar);
-  if (hata) return { hata: "Bakiyeler kaydedilemedi. Tekrar dene." };
+  if (hata) {
+    await acilislariGeriAl();
+    return { hata: "Bakiyeler kaydedilemedi. Tekrar dene." };
+  }
 
   tazele();
   return {};
+}
+
+/** Hesapta en az bir gelir/gider var mı — `null`: okunamadı. */
+async function islemVarMi(
+  db: Awaited<ReturnType<typeof supabaseSunucu>>,
+  hesapId: string,
+): Promise<boolean | null> {
+  const { count, error } = await db
+    .from("islemler")
+    .select("id", { count: "exact", head: true })
+    .eq("hesap_id", hesapId);
+  return error ? null : (count ?? 0) > 0;
 }
 
 /**

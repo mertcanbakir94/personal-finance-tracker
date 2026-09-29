@@ -11,7 +11,9 @@ import { Secme, type SecmeSecenegi } from "@/components/ui/secme";
 import { Sheet } from "@/components/ui/sheet";
 import { BANKALAR, bankaAdi } from "@/config/bankalar";
 import { krediKartiOlustur } from "@/features/hesaplar/actions";
+import { bugunIso } from "@/lib/bicimle";
 import { paraKurusa } from "@/lib/para-girisi";
+import { ayGunSayisi, gunEkle, isoYap } from "@/lib/takvim";
 
 /**
  * Kredi kartı ekle — üç adım: **banka → kart bilgileri → ekstre**.
@@ -48,10 +50,20 @@ const GUNLER: readonly SecmeSecenegi[] = Array.from({ length: 31 }, (_, i) => ({
   etiket: String(i + 1),
 }));
 
-/** TR'de yaygın: son ödeme günü kesimden 10 gün sonra. Ay taşarsa başa döner. */
+/** TR'de yaygın: son ödeme kesimden bu kadar TAKVİM günü sonra. */
+const SON_ODEME_ARALIGI = 10;
+
+/**
+ * Son ödeme günü önerisi: bu ayın kesim gününe 10 takvim günü eklenmiş gün.
+ *
+ * 🔴 (29 Eyl 2026, kart testi) Eskiden her ay 31 gün sayılıyordu: Eylül'de
+ * 26'sında kesilen kartın ödemesi 6 Ekim iken "5" öneriliyordu. Kesim ayın
+ * son gününü aşıyorsa (31 → Eylül'de 30) o son güne çekiliyor.
+ */
 function varsayilanSonOdeme(kesim: string): string {
-  const g = Number(kesim) + 10;
-  return String(g > 31 ? g - 31 : g);
+  const [yil = 2000, ay = 1] = bugunIso().split("-").map(Number);
+  const kesimGunu = Math.min(Number(kesim), ayGunSayisi(yil, ay));
+  return String(Number(gunEkle(isoYap(yil, ay, kesimGunu), SON_ODEME_ARALIGI).slice(8)));
 }
 
 export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => void }) {
