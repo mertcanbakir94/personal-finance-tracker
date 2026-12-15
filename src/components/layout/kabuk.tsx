@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { type AksiyonHedef, AksiyonSheet } from "@/components/layout/aksiyon-sheet";
 import { BildirimSaglayici } from "@/components/layout/bildirimler";
+import { CekipYenile } from "@/components/layout/cekip-yenile";
 import { type Kullanici, Sidebar } from "@/components/layout/sidebar";
 import { TabBar } from "@/components/layout/tab-bar";
 import type { HesapKaydi } from "@/features/hesaplar/tipler";
@@ -152,6 +153,7 @@ export function Kabuk({ kullanici, hesapKayitlari, cikisYap, children }: KabukPr
                 </div>
               </main>
 
+              <CekipYenile />
               <TabBar aksiyonAc={() => setAksiyon("secim")} />
               <AksiyonSheet hedef={aksiyon} degistir={setAksiyon} />
             </div>

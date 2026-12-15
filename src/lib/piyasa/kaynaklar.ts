@@ -21,13 +21,47 @@ import type { PiyasaKalemi, PiyasaSonucu } from "./tipler";
  * söyler. Çözüm: ons fiyatını da BU kaynaktan türetmek (aşağıda).
  */
 
-/** Ağ beklemesinin üst sınırı. Sayfa yükünü tek bir yavaş servise bağlamıyoruz. */
-const ZAMAN_ASIMI_MS = 6000;
+/** Tek denemenin üst sınırı. Kaynak sağlıklıyken 30–100 ms'de dönüyor. */
+const DENEME_ZAMAN_ASIMI_MS = 3000;
 
-/** Önbellek ömrü. Truncgil'in yayımlanmış bir kotası yok; kibar davranıyoruz. */
-const ONBELLEK_SN = 300;
+/**
+ * Bütün denemelerin toplam bütçesi. Sayfa bu veriyi beklerken çiziliyor;
+ * kaynak bozukken kullanıcıyı saniyelerce bekletmektense son iyi veriyi
+ * göstermek daha iyi.
+ */
+const TOPLAM_BUTCE_MS = 2500;
+
+/** Denemeler arası bekleme (ms) — artan. İlk deneme beklemesiz. */
+const BEKLEMELER_MS = [300, 900] as const;
+
+/**
+ * Bellekteki panonun ömrü. Truncgil'in yayımlanmış bir kotası yok; kibar
+ * davranıyoruz. Kullanıcı Yenile'ye basarsa (`taze`) atlanıyor.
+ *
+ * ⚠️ Bir dakika, beş değil: çekip-yenile (`router.refresh()`) sayfayı
+ * `taze` OLMADAN yeniden çiziyor. Uzun ömürde aşağı çekmek fiyatları
+ * tazelemez, kullanıcı hareketin işe yaramadığını düşünürdü.
+ */
+const ONBELLEK_MS = 60_000;
 
 const TRUNCGIL_URL = "https://finans.truncgil.com/v4/today.json";
+
+/**
+ * Aynı sağlayıcının eski ucu — YEDEK. Ölçümde (16 Ara 2026, 58 istek) hiç
+ * düşmedi ama v4ten seyrek tazeleniyor (ölçümde 15 dk), BIST 100 içermiyor ve sayıları Türkçe
+ * metin olarak veriyor ("6.104,17", "%-0,01"). Yalnızca v4 bütçesi içinde
+ * cevap vermezse kullanılıyor; satırların zamanı v3'ün kendi zamanı, yani
+ * tazelik rozeti verinin yaşını dürüstçe gösteriyor.
+ */
+const TRUNCGIL_YEDEK_URL = "https://finans.truncgil.com/v3/today.json";
+
+/** v4 kodu → v3 anahtarı. Listede olmayan (BIST 100) yedekte yok. */
+const YEDEK_ANAHTAR: Readonly<Record<string, string>> = {
+  USD: "USD",
+  EUR: "EUR",
+  GBP: "GBP",
+  GRA: "gram-altin",
+};
 
 /** Bir troy ons kaç gram. Gram altın ↔ ons dönüşümünün sabiti. */
 const ONS_GRAM = 31.1035;
@@ -77,79 +111,179 @@ function fiyat(kalem: TruncgilKalem | null): number | null {
  * kabul edip +03:00 ekliyoruz; olduğu gibi `new Date()`'e vermek sunucunun
  * saat dilimine göre yorumlanır ve Vercel'de (UTC) üç saat geriye kayardı.
  */
+/** Çözülmüş ve doğrulanmış pano. */
+interface Pano {
+  kalem: (kod: string) => TruncgilKalem | null;
+  zaman: string | null;
+  /** v3 yedeğinden mi geldi. */
+  yedek: boolean;
+}
+
+/** Ham JSON'dan kalem okuyucu kurar. v4 ve v3 burada ayrışıyor. */
+type KalemOkuyucu = (kayit: Record<string, unknown>) => (kod: string) => TruncgilKalem | null;
+
+const v4Okuyucu: KalemOkuyucu = (kayit) => (kod) => {
+  const k = kayit[kod];
+  return k !== null && typeof k === "object" ? (k as TruncgilKalem) : null;
+};
+
 /**
- * Kaynağın BİLİNÇLİ reddi — HTTP 4xx/5xx.
- *
- * Ağ katmanı hatasından ayrı tutuluyor çünkü ikisine verilecek cevap farklı:
- * soket koptuysa yeniden denemek işe yarar, sunucu 429 döndüyse yalnızca yük
- * bindirir.
+ * Türkçe sayı metni → sayı. "6.104,17" → 6104.17, "%-0,01" → -0.01.
+ * Çözülemeyen değer `undefined` — aşağıdaki `sayiVeyaNull`/`oran` onu zaten
+ * "veri yok" sayıyor.
+ */
+function trSayi(deger: unknown): number | undefined {
+  if (typeof deger === "number") return deger;
+  if (typeof deger !== "string") return undefined;
+  const temiz = deger.replace("%", "").replaceAll(".", "").replace(",", ".").trim();
+  if (temiz === "") return undefined;
+  const sayi = Number(temiz);
+  return Number.isFinite(sayi) ? sayi : undefined;
+}
+
+const v3Okuyucu: KalemOkuyucu = (kayit) => (kod) => {
+  const anahtar = YEDEK_ANAHTAR[kod];
+  const k = anahtar === undefined ? null : kayit[anahtar];
+  if (k === null || typeof k !== "object") return null;
+  const ham = k as Record<string, unknown>;
+  return { Buying: trSayi(ham.Buying), Selling: trSayi(ham.Selling), Change: trSayi(ham.Change) };
+};
+
+/**
+ * Kaynağın BİLİNÇLİ reddi — HTTP 4xx (429 dâhil). Tekrar sormak düzeltmez,
+ * yalnızca yük bindirir; hemen vazgeçiliyor. 5xx bundan ayrı: sunucu o an
+ * hazır değil demek, geçici sayılıyor.
  */
 class KaynakReddi extends Error {}
 
-/** Tek deneme. Retry kararı `truncgil()`de. */
-async function truncgilIstek(taze: boolean): Promise<{
-  kalem: (kod: string) => TruncgilKalem | null;
-  zaman: string | null;
-}> {
-  const yanit = await fetch(TRUNCGIL_URL, {
-    signal: AbortSignal.timeout(ZAMAN_ASIMI_MS),
+/** Gövde geldi ama kullanılamaz: yarım JSON ya da beklenen kalemler yok. */
+class BozukYanit extends Error {}
+
+const bekle = (ms: number) => new Promise<void>((coz) => setTimeout(coz, ms));
+
+/**
+ * Tek deneme. Gövde `json()` ile değil METİN olarak okunup elle çözülüyor:
+ * bozukluk `BozukYanit` olarak sınıflansın, yeniden denensin.
+ *
+ * `cache: "no-store"` — Next'in veri önbelleği KULLANILMIYOR. Önbellek
+ * yanıtı çözülmeden, HAM saklıyor; yarım gelen bir gövde 200 döndüğü için
+ * olduğu gibi kaydediliyor ve ömrü boyunca her açılışta aynı hata
+ * tekrarlanıyordu. Önbellek artık aşağıda, yalnızca DOĞRULANMIŞ panoyu tutuyor.
+ */
+async function truncgilIstek(url: string, okuyucu: KalemOkuyucu): Promise<Pano> {
+  const yanit = await fetch(url, {
+    signal: AbortSignal.timeout(DENEME_ZAMAN_ASIMI_MS),
     headers: { accept: "application/json" },
-    ...(taze ? { cache: "no-store" as const } : { next: { revalidate: ONBELLEK_SN } }),
+    cache: "no-store",
   });
-  if (!yanit.ok) throw new KaynakReddi(`${TRUNCGIL_URL} → HTTP ${yanit.status}`);
+  if (yanit.status >= 400 && yanit.status < 500) {
+    throw new KaynakReddi(`HTTP ${yanit.status}`);
+  }
+  if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
 
-  const ham = (await yanit.json()) as Record<string, unknown>;
-  const hamZaman = typeof ham.Update_Date === "string" ? ham.Update_Date : null;
+  const metin = await yanit.text();
+  let ham: unknown;
+  try {
+    ham = JSON.parse(metin);
+  } catch {
+    throw new BozukYanit(`yarım JSON (${metin.length} bayt)`);
+  }
+  if (ham === null || typeof ham !== "object") throw new BozukYanit("gövde nesne değil");
 
+  const kayit = ham as Record<string, unknown>;
+  const kalem = okuyucu(kayit);
+  // Dolar yoksa pano işe yaramaz (ons da ondan türüyor) — geçici sayılıyor
+  if (fiyat(kalem("USD")) === null) throw new BozukYanit("USD kalemi yok");
+
+  const hamZaman = typeof kayit.Update_Date === "string" ? kayit.Update_Date : null;
   return {
-    kalem: (kod) => {
-      const k = ham[kod];
-      return k !== null && typeof k === "object" ? (k as TruncgilKalem) : null;
-    },
+    kalem,
     zaman: gecerliZaman(hamZaman === null ? null : `${hamZaman.replace(" ", "T")}+03:00`),
+    yedek: okuyucu === v3Okuyucu,
   };
 }
 
-/**
- * 🔴 ÖLÜ KEEP-ALIVE SOKETİNE KARŞI TEK RETRY.
- *
- * Bildirilen hata: *"canlı piyasa verilerinde … sıfırlanma durumu var … her
- * seferinde yenile yapmak gerekiyor."* Kullanıcı bunu tema değişimiyle
- * ilişkilendirmişti; tema tamamen istemcide yaşıyor (`lib/tema.ts` —
- * localStorage + `data-tema`) ve sunucuya hiç dokunmuyor. Gerçek tetikleyici
- * **bekleme süresi**: başka bir ekranda oyalanıp Özet'e dönmek.
- *
- * Sunucu logundan yakalandı:
- *
- *   TypeError: fetch failed
- *     [cause] SocketError: other side closed  (UND_ERR_SOCKET)
- *     remoteAddress: 185.149.103.198 · bytesWritten: 204 · bytesRead: 0
- *
- * Node'un `undici` istemcisi keep-alive bağlantı havuzu tutuyor. Truncgil boşta
- * bekleyen soketi kapatıyor ama havuz bunu bilmiyor; sonraki istek ölü sokete
- * yazılıyor (204 bayt gitti, 0 bayt geldi) ve bağlantı kopuyor. `curl` ile
- * yeniden üretilemedi çünkü o her seferinde yeni bağlantı açıyor — kaynağın
- * kendisi sağlıklı (ölçüldü: 8/8 başarılı, 30–40 ms).
- *
- * Ölçülen etki: önbellek soğukken ilk çağrı **0/6** kalemle dönüyordu, hemen
- * ardındakiler **6/6**. Yani hata tam da ağa çıkılan anda oluyor; önbellek
- * doluyken görünmüyor, 300 sn dolup yeniden çıkılınca geri geliyor.
- *
- * İkinci deneme havuzdan yeni bağlantı alıyor ve geçiyor. `KaynakReddi`
- * TEKRARLANMIYOR: sunucu bilinçli reddettiyse (429, 5xx) hemen yeniden sormak
- * yalnızca yük bindirir. İkinci deneme de düşerse hata yukarı gidiyor ve
- * `piyasaVerisi` bugünkü davranışına — "fiyat yok" satırları — düşüyor.
- */
-async function truncgil(taze: boolean): Promise<{
-  kalem: (kod: string) => TruncgilKalem | null;
-  zaman: string | null;
-}> {
-  try {
-    return await truncgilIstek(taze);
-  } catch (hata) {
-    if (hata instanceof KaynakReddi) throw hata;
-    return await truncgilIstek(taze);
+/** Hata zincirindeki ilk `code` — `fetch failed`ın asıl sebebi `cause`ta. */
+function hataOzeti(hata: unknown): string {
+  const parcalar: string[] = [];
+  let simdiki: unknown = hata;
+  for (let d = 0; d < 3 && simdiki instanceof Error; d++) {
+    const kod = (simdiki as Error & { code?: unknown }).code;
+    parcalar.push(typeof kod === "string" ? `${simdiki.message} [${kod}]` : simdiki.message);
+    simdiki = simdiki.cause;
   }
+  return parcalar.join(" ← ") || String(hata);
+}
+
+/**
+ * 🔴 KAYNAK SIK SIK GEÇİCİ OLARAK BOZUK (16 Ara 2026, ölçüldü).
+ *
+ * Bildirilen: *"Bazen piyasa verilerini alırken hata veriyor ilk
+ * yenilemede."* 3 saniye arayla 58 istekte v4 uç noktası **10 kez** düştü:
+ *
+ *   · 6 × `UND_ERR_SOCKET` "other side closed" — art arda ~15 sn.
+ *   · 4 × YARIM JSON: HTTP 200, gövde ~6.730 baytta kesik (tam hâli
+ *     ~6.900). Kaynak dosyayı yerinde yeniden yazarken okunuyor gibi;
+ *     bir ölçümde aynı bozuk gövde 25+ sn sürdü.
+ *
+ * Önceki savunma tek bir ANINDA yeniden denemeydi (ölü keep-alive soketi
+ * için yazılmıştı, o vaka hâlâ kapsanıyor). İkisine de yetmiyordu: ikinci
+ * deneme aynı bozuk dosyaya çarpıyor, pano "fiyat yok"a düşüyordu.
+ *
+ * Şimdi: artan beklemeyle birkaç deneme, toplam `TOPLAM_BUTCE_MS` içinde;
+ * olmazsa aynı sağlayıcının v3 ucu (`TRUNCGIL_YEDEK_URL`); o da olmazsa
+ * `piyasaVerisi` bellekteki son iyi panoya düşüyor.
+ *
+ * ⚠️ Bellek yedeği tek başına yetmiyordu: Vercel'de soğuk başlayan bir
+ * örneğin belleği boş — "ilk yenilemede hata" tam olarak bu. v3 ise her
+ * örnekte erişilebilir.
+ */
+async function truncgil(): Promise<Pano> {
+  const bitis = Date.now() + TOPLAM_BUTCE_MS;
+  let sonHata: unknown;
+
+  for (let deneme = 0; deneme <= BEKLEMELER_MS.length; deneme++) {
+    if (deneme > 0) {
+      const ara = BEKLEMELER_MS[deneme - 1] ?? 0;
+      if (Date.now() + ara + DENEME_ZAMAN_ASIMI_MS / 2 > bitis) break;
+      await bekle(ara);
+    }
+    try {
+      return await truncgilIstek(TRUNCGIL_URL, v4Okuyucu);
+    } catch (hata) {
+      sonHata = hata;
+      console.error(`[piyasa] truncgil ${deneme + 1}. deneme düştü — ${hataOzeti(hata)}`);
+      if (hata instanceof KaynakReddi) break;
+    }
+  }
+
+  try {
+    const yedek = await truncgilIstek(TRUNCGIL_YEDEK_URL, v3Okuyucu);
+    console.error("[piyasa] v4 düştü, v3 yedeğinden sunuluyor");
+    return yedek;
+  } catch (hata) {
+    console.error(`[piyasa] v3 yedeği de düştü — ${hataOzeti(hata)}`);
+    throw sonHata;
+  }
+}
+
+/**
+ * Son DOĞRULANMIŞ pano — süreç belleğinde.
+ *
+ * İki iş görüyor: (1) `ONBELLEK_MS` boyunca kaynağa tekrar gitmeden sunmak,
+ * (2) kaynak düştüğünde "fiyat yok" yerine son iyi veriyi göstermek. İkinci
+ * durumda satırların `fiyatZamani` panonun kendi zamanı olduğu için tazelik
+ * rozeti verinin yaşını dürüstçe söylüyor.
+ *
+ * ⚠️ Sunucusuz ortamda her örneğin kendi belleği var; soğuk başlayan bir
+ * örnekte bu yedek boş. Kaynak o anda da bozuksa tek çare yeniden denemeler.
+ */
+let sonIyi: { pano: Pano; alinmaMs: number } | null = null;
+
+/** Panonun kaynak zamanı (ms); bilinmiyorsa en eski sayılır. */
+function zamanMs(pano: Pano): number {
+  const ms = pano.zaman === null ? Number.NaN : new Date(pano.zaman).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
 /** Doğrudan okunan beş satırın tanımı. Sıra ekrandaki sıradır. */
@@ -237,35 +371,29 @@ function spotAltin(
 export async function piyasaVerisi(taze = false): Promise<PiyasaSonucu> {
   const alindi = new Date().toISOString();
 
-  let pano: Awaited<ReturnType<typeof truncgil>> | null = null;
-  try {
-    pano = await truncgil(taze);
-
-    /*
-     * 🔴 ÖNBELLEK "ESKİ AMA SUNULABİLİR" DÖNEBİLİYOR (29 Eyl 2026, ölçüldü).
-     * Next'in veri önbelleği `revalidate`i stale-while-revalidate olarak
-     * uyguluyor: süresi dolmuş kayıt SUNULUYOR, tazelemesi arka planda
-     * yapılıyor. Seyrek açılan bir kişisel uygulamada bu, günün ilk
-     * açılışında kaydın ne kadar eski olursa olsun gösterilmesi demek —
-     * kart "USD 48,10 ₺ · 35 gün önce" gösterirken kaynak 49,00'ı veriyordu.
-     * Rozet dürüsttü ama rakam bayattı ve yenilemeye basmak gerekiyordu.
-     *
-     * Çözüm: kaydın KENDİ zaman damgasına bakmak. Önbellek ömrünün iki
-     * katından eskiyse bir kez canlı çekiliyor; o da düşerse elimizdeki bayat
-     * pano rozetiyle birlikte gösteriliyor (hiç göstermemekten iyi).
-     */
-    const zamanMs = pano.zaman === null ? Number.NaN : new Date(pano.zaman).getTime();
-    const bayat = !(Date.now() - zamanMs <= ONBELLEK_SN * 2 * 1000);
-    if (!taze && bayat) {
-      const onbellekten = pano;
-      pano = await truncgil(true).catch(() => onbellekten);
+  let pano: Pano | null = null;
+  if (!taze && sonIyi && Date.now() - sonIyi.alinmaMs < ONBELLEK_MS) {
+    pano = sonIyi.pano;
+  } else {
+    try {
+      const gelen = await truncgil();
+      /*
+       * Yedek (v3) bellekteki ana kaynak panosundan daha eskiyse onu EZMESİN:
+       * v3 daha seyrek tazeleniyor ve BIST 100 taşımıyor. Önbellek zamanı da
+       * güncellenmiyor ki bir sonraki istek v4'ü yeniden denesin.
+       */
+      const eldeki = sonIyi?.pano;
+      if (gelen.yedek && eldeki && !eldeki.yedek && zamanMs(eldeki) >= zamanMs(gelen)) {
+        pano = eldeki;
+      } else {
+        pano = gelen;
+        sonIyi = { pano, alinmaMs: Date.now() };
+      }
+    } catch {
+      // Ayrıntı `truncgil()` içinde günlüğe yazıldı. Son iyi pano varsa o
+      // gösteriliyor; yoksa aşağıda altı satır da "fiyat yok" diyor.
+      pano = sonIyi?.pano ?? null;
     }
-  } catch {
-    /*
-     * Kaynak düştü. Kart yine de altı satırıyla çiziliyor, hepsi "fiyat yok"
-     * diyor — boş bir kart göstermek kullanıcıya neyin eksik olduğunu
-     * anlatmazdı.
-     */
   }
 
   if (pano === null) {
@@ -311,7 +439,12 @@ export async function piyasaVerisi(taze = false): Promise<PiyasaSonucu> {
       degisimOrani: deger === null ? null : oran(ham?.Change),
       fiyatZamani: deger === null ? null : pano.zaman,
       ...(deger === null
-        ? { not: "Kaynak bu sembol için değer döndürmedi.", notTonu: "hata" as const }
+        ? {
+            not: pano.yedek
+              ? "Ana kaynağa şu an ulaşılamıyor; yedek kaynakta bu sembol yok."
+              : "Kaynak bu sembol için değer döndürmedi.",
+            notTonu: "hata" as const,
+          }
         : {}),
     };
   });

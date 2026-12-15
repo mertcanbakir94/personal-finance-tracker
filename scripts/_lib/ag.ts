@@ -10,7 +10,7 @@
  *        denense geçecekti.
  *
  * Yalnızca GEÇİCİ olan tekrarlanır: bağlantı kurulamadı/koptu, zaman aşımı,
- * 429 ve 5xx. 404 ya da bozuk gövde tekrar sormakla düzelmez — hemen fırlatır.
+ * 429, 5xx ve yarım gelen JSON. 404 tekrar sormakla düzelmez — hemen fırlatır.
  */
 
 /** Sunucunun "şimdi olmaz, sonra sor" dediği durumlar. */
@@ -74,6 +74,12 @@ function hataKodu(e: unknown): string | null {
 /** Tekrar sormanın işe yarayacağı hata mı? */
 export function geciciMi(e: unknown): boolean {
   if (e instanceof HttpHatasi) return GECICI_HTTP.has(e.durum);
+  /*
+   * Yarım gövde: `res.json()` 200 yanıtta kesik JSON'a çarpınca SyntaxError.
+   * Truncgil'de ölçüldü (16 Ara 2026, ~%7 istek) — kaynak dosyayı yeniden
+   * yazarken okunuyor. Saniyeler sonra tam gövde geliyor; tekrar sormaya değer.
+   */
+  if (e instanceof SyntaxError) return true;
   // `AbortSignal.timeout` → DOMException "TimeoutError"
   if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return true;
   const kod = hataKodu(e);

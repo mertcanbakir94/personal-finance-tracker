@@ -186,6 +186,19 @@ export function PiyasaKart({
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
+  /*
+   * 🔴 Sunucudan YENİ başlangıç gelince onu al. `useState(baslangic)` yalnızca
+   * ilk mount'ta okunuyor; çekip-yenile `router.refresh()` ile sayfayı yerinde
+   * tazeliyor ve kart bu olmadan eski fiyatları göstermeye devam ederdi.
+   * React'in "prop değişince durumu ayarla" deseni — effect'siz, ek render'sız.
+   */
+  const [oncekiBaslangic, setOncekiBaslangic] = useState(baslangic);
+  if (baslangic !== oncekiBaslangic) {
+    setOncekiBaslangic(baslangic);
+    setSonuc(baslangic);
+    setHata(null);
+  }
+
   const yenile = async () => {
     setYukleniyor(true);
     setHata(null);
