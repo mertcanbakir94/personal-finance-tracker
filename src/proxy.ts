@@ -170,8 +170,12 @@ export const config = {
    * Statik varlıklar hariç her şey. Arka plan JPEG'leri de dışarıda: her
    * istekte Supabase'e gitmenin anlamı yok ve giriş sayfasının kendi zemini
    * oradan geliyor — koruma altına alınırsa oturumsuz kullanıcı zemini göremez.
+   *
+   * 🔴 `manifest.webmanifest` de dışarıda: içinde kişisel veri yok ve iOS/Android
+   * onu "Ana Ekrana Ekle" anında, çoğu zaman oturum çerezi olmadan okuyor.
+   * Korunurken `/giris`e yönleniyor, uygulama adı ve ikon hiç okunamıyordu.
    */
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons/|gorsel/|.*\\.(?:svg|png|jpg|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|gorsel/|.*\\.(?:svg|png|jpg|webp)$).*)",
   ],
 };
