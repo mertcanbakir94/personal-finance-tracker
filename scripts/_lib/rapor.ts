@@ -14,6 +14,15 @@ import { appendFileSync } from "node:fs";
 
 const GITHUB_MI = process.env.GITHUB_ACTIONS === "true";
 
+/**
+ * Kişisel ayrıntı (hesap adı, kategori, portföydeki sembol) — Actions'ta genel
+ * metne iner. Repo public: run logları ve özetler herkese açık. Yerelde ayrıntı
+ * aynen görünür.
+ */
+export function gizli(ayrinti: string, genel: string): string {
+  return GITHUB_MI ? genel : ayrinti;
+}
+
 /** Workflow komutunun veri kısmı — `%`, CR ve LF kaçırılmazsa mesaj bölünür. */
 function kacir(metin: string): string {
   return metin.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");

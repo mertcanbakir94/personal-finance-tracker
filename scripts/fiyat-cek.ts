@@ -30,7 +30,7 @@
  */
 
 import { hataMetni, uyu } from "./_lib/ag";
-import { basariBildir, hataBildir, ozetBasligi, uyariBildir } from "./_lib/rapor";
+import { basariBildir, gizli, hataBildir, ozetBasligi, uyariBildir } from "./_lib/rapor";
 import { isyatirimCoklu, kurumsalAksiyonBayraklari } from "./_lib/saglayici-isyatirim";
 import { type KurKaydi, tcmbArsivKurlari, tcmbGunlukKurlar } from "./_lib/saglayici-tcmb";
 import {
@@ -253,8 +253,11 @@ function kurumsalAksiyonlariBildir(
   for (const sembol of semboller) {
     for (const b of kurumsalAksiyonBayraklari(gunler.filter((g) => g.sembol === sembol))) {
       console.log(
-        `⚑ Kurumsal aksiyon: ${b.sembol} ${b.price_date} — ima edilen çarpan ` +
-          `${b.imaEdilenCarpan.toFixed(4)}. Doğru işlem tipini (bedelsiz/bedelli/temettü) elle gir.`,
+        gizli(
+          `⚑ Kurumsal aksiyon: ${b.sembol} ${b.price_date} — ima edilen çarpan ` +
+            `${b.imaEdilenCarpan.toFixed(4)}. Doğru işlem tipini (bedelsiz/bedelli/temettü) elle gir.`,
+          "⚑ Kurumsal aksiyon var — ayrıntı için betiği yerelde çalıştır.",
+        ),
       );
     }
   }
@@ -340,12 +343,13 @@ async function tefas(): Promise<void> {
     );
   }
   if (eksikler.length === 0) return;
+  const eksikMetni = gizli(eksikler.join(", "), `${eksikler.length} fon`);
 
   /* Fiyatı gelmeyen fon + düşen istek = portföydeki fon bayat kaldı. Bu
      kırmızı olmalı: eskiden yalnızca "⚠" basılıyor, job yeşil bitiyordu. */
-  if (hatalar.length > 0) throw new Error(`TEFAS: ${eksikler.join(", ")} fiyatı alınamadı`);
+  if (hatalar.length > 0) throw new Error(`TEFAS: ${eksikMetni} fiyatı alınamadı`);
   uyariBildir(
-    `TEFAS: ${eksikler.join(", ")} için kayıt gelmedi — fon kapanmış ya da tipi değişmiş olabilir`,
+    `TEFAS: ${eksikMetni} için kayıt gelmedi — fon kapanmış ya da tipi değişmiş olabilir`,
   );
 }
 

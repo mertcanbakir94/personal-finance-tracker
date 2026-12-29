@@ -24,6 +24,7 @@
  */
 
 import { geciciMi, hataMetni, istekAt, uyu } from "./ag";
+import { gizli } from "./rapor";
 
 /** İstek başına gecikme. Yayımlanmış bir kota yok; kibar davranıyoruz. */
 const ISTEKLER_ARASI_MS = 300;
@@ -40,6 +41,9 @@ const TEMEL_URL =
 
 /** Kurumsal aksiyon sayılacak en küçük oran sapması. */
 const ORAN_ESIGI = 0.001;
+
+/** Hata metinlerinin başı — sembol portföyü ele verdiği için Actions'ta yazılmaz. */
+const kaynakEtiketi = (sembol: string): string => gizli(`İş Yatırım ${sembol}`, "İş Yatırım");
 
 export type HisseGunu = {
   sembol: string;
@@ -105,7 +109,7 @@ export async function isyatirimGunluk(
 
   // Tek deneme — yeniden deneme `isyatirimCoklu`nun turlarında
   const govde = await istekAt(
-    `İş Yatırım ${sembol}`,
+    kaynakEtiketi(sembol),
     url,
     { headers: { "User-Agent": "finance.mertcanbakir.com" } },
     async (res) => (await res.json()) as { value?: unknown },
@@ -117,7 +121,7 @@ export async function isyatirimGunluk(
      sessizce geçilirse o sembolün fiyatı haftalarca güncellenmez. */
   if (satirlar.length === 0) {
     throw new Error(
-      `İş Yatırım ${sembol}: veri yok (HTTP 200, boş dizi). Sembol yanlış ya da işlem görmüyor olabilir.`,
+      `${kaynakEtiketi(sembol)}: veri yok (HTTP 200, boş dizi). Sembol yanlış ya da işlem görmüyor olabilir.`,
     );
   }
 
@@ -135,7 +139,7 @@ export async function isyatirimGunluk(
     });
   }
 
-  if (gunler.length === 0) throw new Error(`İş Yatırım ${sembol}: hiçbir satır çözümlenemedi`);
+  if (gunler.length === 0) throw new Error(`${kaynakEtiketi(sembol)}: hiçbir satır çözümlenemedi`);
   return gunler.sort((a, b) => a.price_date.localeCompare(b.price_date));
 }
 
@@ -191,9 +195,9 @@ export async function isyatirimCoklu(
       } catch (e) {
         if (!sonTur && geciciMi(e)) {
           tekrar.push(sembol);
-          console.log(`↻ ${hataMetni(e, `İş Yatırım ${sembol}`)}`);
+          console.log(`↻ ${hataMetni(e, kaynakEtiketi(sembol))}`);
         } else {
-          hatalar.push(hataMetni(e, `İş Yatırım ${sembol}`));
+          hatalar.push(hataMetni(e, kaynakEtiketi(sembol)));
         }
       }
       await uyu(ISTEKLER_ARASI_MS);

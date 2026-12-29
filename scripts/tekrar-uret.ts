@@ -33,7 +33,7 @@
 
 import { type BakiyeNoktasi, hareketiIsle, islemEtkisi } from "../src/lib/bakiye-defteri";
 import { bugunIso } from "../src/lib/bicimle";
-import { basariBildir, hataBildir, ozetBasligi, uyariBildir } from "./_lib/rapor";
+import { basariBildir, gizli, hataBildir, ozetBasligi, uyariBildir } from "./_lib/rapor";
 import { supabaseAdmin } from "./_lib/supabase-admin";
 
 const SON_GUN = "son";
@@ -236,7 +236,9 @@ async function main() {
             .update({ tekrar_gunu: oncekiKural.tekrar_gunu })
             .eq("id", oncekiKural.id),
         ]);
-        hataBildir(`${hesap.ad} · ${tarih}: ${e instanceof Error ? e.message : String(e)}`);
+        hataBildir(
+          `${gizli(`${hesap.ad} · ${tarih}`, "Tekrar")}: ${e instanceof Error ? e.message : String(e)}`,
+        );
         hata += 1;
         break;
       }
@@ -248,7 +250,9 @@ async function main() {
     }
 
     if (kural.tarih !== ilk.tarih && !kuru) {
-      basariBildir(`${hesap.ad} · ${ilk.kategori}: ${ilk.tarih} → ${kural.tarih}`);
+      basariBildir(
+        gizli(`${hesap.ad} · ${ilk.kategori}: ${ilk.tarih} → ${kural.tarih}`, "Tekrar yazıldı."),
+      );
     }
   }
 
