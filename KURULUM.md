@@ -170,7 +170,7 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → **service_role** |
-| `SUPABASE_DB_URL` | Supabase → Settings → Database → Connection string (URI) |
+| `SUPABASE_DB_URL` | Bu repoya DEĞİL, private yedek reposuna — Supabase → Settings → Database → Connection string (URI) |
 | `EVDS_API_KEY` | [evds3.tcmb.gov.tr](https://evds3.tcmb.gov.tr) → ücretsiz kayıt → profil |
 
 ⚠️ EVDS anahtarı **HTTP header** olarak gönderilir (`{ key: ... }`), URL

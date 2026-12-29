@@ -37,7 +37,7 @@ supabase/         → migration'lar
 | 19:30 Pzt–Cum | `30 16 * * 1-5` | BIST + TCMB + altın | T |
 | 11:07 Pzt–Cum | `7 8 * * 1-5` | TEFAS fon NAV | **T−1** |
 | Cts 12:00 | `0 9 * * 6` | Hafta sonu snapshot | T |
-| Paz 06:00 | `0 3 * * 0` | pg_dump yedek | — |
+| Paz 06:00 | `0 3 * * 0` | pg_dump yedek (ayrı private repoda) | — |
 
 Elle çalıştır: Actions → "Fiyat çek" → Run workflow.
 
