@@ -14,7 +14,7 @@
     "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "uygulama-ikonu:uret": "node scripts/uygulama-ikonu-uret.mjs",
-    "ikon:uret": "node scripts/ikon-uret.mjs && biome check --write src/components/ikon/yollar.ts src/components/ikon/kaynak docs/ikonlar.js",
+    "ikon:uret": "node scripts/ikon-uret.mjs && biome check --write src/components/ikon/yollar.ts src/components/ikon/kaynak",
     "admin:olustur": "tsx --env-file=.env.local scripts/admin-olustur.ts",
     "bakiye:onar": "tsx --env-file=.env.local scripts/bakiye-onar.ts",
     "tekrar:uret": "tsx scripts/tekrar-uret.ts",

@@ -16,7 +16,7 @@ const TIP_SECENEKLERI = [
   { deger: "gelir" as const, etiket: "Gelir" },
 ];
 
-/** Üst gruba göre kümele; grup sırası Türkçe alfabetik, içerik son kullanıma göre. */
+/** Groups by parent group in Turkish alphabetical order; items are ordered by last use. */
 function ustGruplara(liste: readonly Kategori[]): ReadonlyArray<[string, Kategori[]]> {
   const harita = new Map<string, Kategori[]>();
   for (const k of liste) {
@@ -29,11 +29,7 @@ function ustGruplara(liste: readonly Kategori[]): ReadonlyArray<[string, Kategor
     .sort(([a], [b]) => trSirala(a, b))
     .map(([ust, altlar]) => [
       ust,
-      /*
-       * Hiç kullanılmamışlar sona. `sonKullanilan` küçükse yakın zamanda
-       * kullanılmış demek; null'u MAX_SAFE_INTEGER saymak ikisini tek
-       * karşılaştırmada topluyor.
-       */
+      /* Unused categories go last. */
       [...altlar].sort(
         (a, b) =>
           (a.sonKullanilan ?? Number.MAX_SAFE_INTEGER) -
@@ -42,19 +38,7 @@ function ustGruplara(liste: readonly Kategori[]): ReadonlyArray<[string, Kategor
     ]);
 }
 
-/**
- * Kategori yönetimi — iki seviye: üst grup → kategori.
- *
- * 🔴 Gelir ve gider AYRI ağaçlar, tek liste değil. "Maaş" ile "Market" aynı
- * seçicide görünseydi işlem girerken yanlış tarafı seçmek bir dokunuş
- * uzaklıkta olurdu; A7'nin <5 saniye hedefi de zaten yanlış seçimi düzeltmeye
- * giderdi.
- *
- * 🔴 Silme yerine **gizleme** (Faz 2): silinen kategoriye bağlı geçmiş
- * işlemler kategorisiz kalır ve geçmiş raporlar sessizce değişir. Hiç
- * kullanılmamış bir kategori ise güvenle silinebilir — rozet tam da bu ikisini
- * ayırt etmek için var.
- */
+/** Category management with two levels. Income and expense are separate trees. */
 export default function KategoriAyarlariSayfasi() {
   const [tip, setTip] = useState<IslemTipi>("gider");
 
@@ -73,11 +57,6 @@ export default function KategoriAyarlariSayfasi() {
       }
     >
       <div className="flex flex-col gap-6">
-        {/*
-          Segment kartların DIŞINDA: bir kartın içine girseydi kendisi de bir
-          ayar satırı gibi okunurdu, oysa aşağıdaki bütün kartların neyi
-          gösterdiğini o belirliyor.
-        */}
         <SegmentliKontrol
           etiket="Kategori tipi"
           secenekler={TIP_SECENEKLERI}

@@ -2,19 +2,15 @@ import type { ReactNode } from "react";
 import { sinif } from "@/lib/sinif";
 
 interface BosDurumProps {
-  /** Phosphor ikonu vb. — boyutu tüketen belirler (önerilen 40+) */
+  /** Icon; the caller sets its size. */
   ikon?: ReactNode;
   baslik: string;
   aciklama?: string;
-  /** CTA — genellikle <Buton> */
+  /** Call to action, usually a <Buton>. */
   eylem?: ReactNode;
   className?: string;
 }
 
-/**
- * Boş durum — ikon + başlık + açıklama + CTA.
- * Mikro-copy tonu sakin ve nötr: ne kutlama ne suçlama.
- */
 export function BosDurum({ ikon, baslik, aciklama, eylem, className }: BosDurumProps) {
   return (
     <div

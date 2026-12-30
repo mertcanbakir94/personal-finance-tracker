@@ -1,44 +1,23 @@
 import type { DisaTablo } from "./tipler";
 
 /**
- * Dışa aktarım BİÇİMİ — okunan satırları JSON ve CSV metnine çevirir.
- *
- * Saf modül: ağ yok, oturum yok, `server-only` yok. Okuma `disa-aktarim.ts`te,
- * HTTP `app/api/disa-aktar/route.ts`te. Ayrı tutuldu çünkü asıl risk burada —
- * para kolonunun birimi, CSV kaçışı, formül enjeksiyonu — ve bunlar veritabanı
- * olmadan sınanabilmeli.
- *
- * 🔴 PARA BELİRSİZ OLAMAZ. `bigint` kuruş kolonları sunucudan `::text` ile
- * metin olarak geliyor (float'a hiç girmiyor) ve öyle çıkıyor:
- *   - JSON: kolon adı şemadakiyle aynı, değer tamsayı KURUŞ metni ("45000").
- *     Hangi kolonların kuruş olduğu dosyanın içinde yazılı (`para_kolonlari`).
- *   - CSV: her para kolonu İKİ sütun — `tutar_kurus` (tamsayı) ve `tutar_tl`
- *     (ondalık ayırıcı NOKTA, "450.00"). Birimi başlık söylüyor; hangi dilde
- *     açılırsa açılsın `_kurus` sütunu yanlış okunamıyor.
- * Ondalıklı kolonlar (`miktar`, `kur`, `birim_fiyat` …) Postgres'in kendi
- * metniyle geliyor — ondalık ayırıcı nokta, hane kaybı yok.
+ * Export format: converts rows to JSON and CSV text. Pure module without network or session
+ * access.
  */
 
 export type HucreDegeri = string | number | boolean | null;
 export type DisaSatir = Readonly<Record<string, HucreDegeri>>;
 
-/** Okuma katmanının teslim ettiği tablo kümesi. İstenmeyen tablo boş gelir. */
 export interface DisaAktarimVerisi {
   hesaplar: readonly DisaSatir[];
   islemler: readonly DisaSatir[];
   bakiye_snapshotlari: readonly DisaSatir[];
   yatirim_islemleri: readonly DisaSatir[];
   kredi_karti_detay: readonly DisaSatir[];
-  /** Referans: yatırım işlemlerindeki `enstruman_id`lerin sembolü ve adı. */
   enstrumanlar: readonly DisaSatir[];
 }
 
-/**
- * Kolon türü CSV'de iki şeye karar veriyor:
- *   - `kurus` → iki sütun (kuruş + TL).
- *   - `metin` → formül enjeksiyonuna karşı korunuyor; `sayi` KORUNMUYOR —
- *     `-5406600` gibi bir tutarın başına tırnak koymak sayıyı metne çevirir.
- */
+/** Column type: decides how a value is written to CSV. */
 type KolonTuru = "metin" | "sayi" | "kurus";
 
 interface KolonTanimi {
@@ -50,11 +29,7 @@ const metin = (ad: string): KolonTanimi => ({ ad, tur: "metin" });
 const sayi = (ad: string): KolonTanimi => ({ ad, tur: "sayi" });
 const kurus = (ad: string): KolonTanimi => ({ ad, tur: "kurus" });
 
-/**
- * CSV kolonları. `hesap_adi` ve `sembol` tabloda yok — CSV'yi bir tabloda
- * okuyan kişi kimlik (uuid) değil ad görmek istiyor; JSON'da ise başvuru
- * tabloları (`hesaplar`, `enstrumanlar`) zaten yanında.
- */
+/** CSV columns. Account names and symbols are included for readability. */
 const CSV_KOLONLARI: Record<DisaTablo, readonly KolonTanimi[]> = {
   islemler: [
     metin("id"),
@@ -128,19 +103,11 @@ const CSV_KOLONLARI: Record<DisaTablo, readonly KolonTanimi[]> = {
   ],
 };
 
-/* ── Para ───────────────────────────────────────────────────────────────── */
+/* Money */
 
 const TAMSAYI = /^-?\d+$/;
 
-/**
- * Kuruş metni → TL metni: `"-5406600"` → `"-54066.00"`, `"5"` → `"0.05"`.
- *
- * 🔴 ARİTMETİK YOK, yalnızca metin (AGENTS §1: para aritmetiği `lib/para.ts`
- * dışında yapılmaz). Rakamlar sola sıfırla dolduruluyor ve son iki hanenin
- * önüne nokta konuyor — float'a da `BigInt`e de girmeden.
- *
- * Tamsayı olmayan girdi `null`: tahminle bir TL değeri üretmektense boş hücre.
- */
+/** Kuruş text to TL text: `"-5406600"` → `"-54066.00"`. Works on text only, without arithmetic. */
 export function kurusuTlMetnine(kurusMetni: string): string | null {
   if (!TAMSAYI.test(kurusMetni)) return null;
   const negatif = kurusMetni.startsWith("-");
@@ -149,30 +116,22 @@ export function kurusuTlMetnine(kurusMetni: string): string | null {
   return negatif && tl !== "0.00" ? `-${tl}` : tl;
 }
 
-/** Kuruş kolonunun CSV'deki taban adı: `limit_kurus` → `limit`. */
 const kurusTabani = (ad: string): string => ad.replace(/_kurus$/, "");
 
-/* ── CSV ────────────────────────────────────────────────────────────────── */
+/* CSV */
 
 /**
- * Formül enjeksiyonu (CSV injection): `=`, `+`, `-`, `@`, sekme ya da satır
- * başıyla başlayan hücreyi Excel/Sheets FORMÜL olarak çalıştırıyor. Not alanına
- * `=HYPERLINK(...)` yazılmış bir kayıt, dosyayı açan kişinin makinesinde iş
- * görür. OWASP'ın önerisi: başa tek tırnak — hücre metin olarak okunur.
- *
- * ⚠️ Yalnızca METİN kolonlarına. Sayı kolonlarında `-` işaret; tırnak konursa
- * `-5406600` bir sayı olmaktan çıkar ve tabloda toplanamaz.
+ * Prevents CSV injection: cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return
+ * could run as formulas.
  */
 const FORMUL_BASI = /^[=+\-@\t\r]/;
 
 const formuluEtkisizlestir = (deger: string): string =>
   FORMUL_BASI.test(deger) ? `'${deger}` : deger;
 
-/** RFC 4180: virgül, tırnak ya da satır sonu taşıyan hücre tırnağa alınır. */
 const kacisla = (hucre: string): string =>
   /[",\r\n]/.test(hucre) ? `"${hucre.replace(/"/g, '""')}"` : hucre;
 
-/** Bir kolonun hücre(ler)i — kuruş kolonu iki hücre üretir. */
 function hucreler(kolon: KolonTanimi, deger: HucreDegeri | undefined): string[] {
   if (deger === null || deger === undefined) return kolon.tur === "kurus" ? ["", ""] : [""];
 
@@ -181,18 +140,15 @@ function hucreler(kolon: KolonTanimi, deger: HucreDegeri | undefined): string[] 
   if (kolon.tur === "metin") return [formuluEtkisizlestir(ham)];
 
   const tl = kurusuTlMetnine(ham);
-  /* Tamsayı değilse (olmamalı) metin gibi korunarak yazılır, TL boş kalır. */
   return tl === null ? [formuluEtkisizlestir(ham), ""] : [ham, tl];
 }
 
-/** Başlık satırı — kuruş kolonu `_kurus` ve `_tl` olarak ikiye ayrılıyor. */
 function baslik(kolonlar: readonly KolonTanimi[]): string[] {
   return kolonlar.flatMap((k) =>
     k.tur === "kurus" ? [`${kurusTabani(k.ad)}_kurus`, `${kurusTabani(k.ad)}_tl`] : [k.ad],
   );
 }
 
-/** CSV'de okunaklılık için ad sütunları: hesap adı ve enstrüman sembolü. */
 function zenginlestir(tablo: DisaTablo, veri: DisaAktarimVerisi): DisaSatir[] {
   const hesapAdlari = new Map(veri.hesaplar.map((h) => [String(h.id), h.ad ?? null]));
   const semboller = new Map(veri.enstrumanlar.map((e) => [String(e.id), e.sembol ?? null]));
@@ -204,20 +160,9 @@ function zenginlestir(tablo: DisaTablo, veri: DisaAktarimVerisi): DisaSatir[] {
   }));
 }
 
-/** CSV satır sonu — RFC 4180 CRLF istiyor; Excel de onu bekliyor. */
 const SATIR_SONU = "\r\n";
 
-/**
- * Bir tablonun CSV'si.
- *
- * Ayırıcı VİRGÜL (RFC 4180): dosya başka bir araca taşınmak için var ve
- * içe aktarıcıların ortak dili bu. Türkçe Excel'in çift tıkta `;` beklemesi
- * bilinen bir ödün — Veri › Metinden ile açılır; Numbers, Sheets ve
- * LibreOffice virgülü kendiliğinden tanıyor.
- *
- * Başta UTF-8 BOM var: yoksa Excel dosyayı Windows-1254 sanıyor ve "Kira ödemesi"
- * "Kira Ã¶demesi" olarak açılıyor.
- */
+/** CSV of one table, separated by commas (RFC 4180). */
 export function csvOlustur(tablo: DisaTablo, veri: DisaAktarimVerisi): string {
   const kolonlar = CSV_KOLONLARI[tablo];
   const satirlar = zenginlestir(tablo, veri).map((satir) =>
@@ -229,9 +174,8 @@ export function csvOlustur(tablo: DisaTablo, veri: DisaAktarimVerisi): string {
   return `﻿${[baslik(kolonlar).join(","), ...satirlar].join(SATIR_SONU)}${SATIR_SONU}`;
 }
 
-/* ── JSON ───────────────────────────────────────────────────────────────── */
+/* JSON */
 
-/** JSON'da her tablonun kuruş kolonları — dosyanın kendi birim sözlüğü. */
 const PARA_KOLONLARI = Object.fromEntries(
   Object.entries(CSV_KOLONLARI).map(([tablo, kolonlar]) => [
     tablo,
@@ -239,7 +183,6 @@ const PARA_KOLONLARI = Object.fromEntries(
   ]),
 );
 
-/** Dosyanın kendini tanıttığı ad — ileride içe aktarım bunu arayacak. */
 const JSON_BICIMI = "finance.mertcanbakir.com/disa-aktarim";
 const JSON_SURUMU = 1;
 
@@ -249,13 +192,7 @@ export interface JsonUstBilgisi {
   olusturuldu: Date;
 }
 
-/**
- * Tüm verinin JSON'u — tek dosya, bütün tablolar.
- *
- * Kolon adları şemadakiyle BİREBİR aynı: bu dosya bir yedek ve ileride içe
- * aktarım aynı şemaya geri yazacak. Okunaklılık eklemeleri (hesap adı, sembol)
- * CSV'de; burada başvuru tabloları zaten yanında duruyor.
- */
+/** JSON of all tables. The column names match the schema. */
 export function jsonOlustur(veri: DisaAktarimVerisi, ust: JsonUstBilgisi): string {
   return JSON.stringify(
     {

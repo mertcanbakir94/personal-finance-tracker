@@ -1,9 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-/**
- * ⚠️ service_role anahtarı RLS'i BYPASS EDER.
- * Sadece GitHub Actions cron script'lerinde kullanılır, asla istemcide.
- */
+/** The service role key bypasses RLS. Used only by the cron scripts, never on the client. */
 export function supabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

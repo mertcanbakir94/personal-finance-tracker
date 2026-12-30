@@ -1,22 +1,9 @@
-/**
- * Dış kaynaklara HTTP isteği — zaman aşımı + geçici hatada yeniden deneme.
- *
- * 🔴 NEDEN VAR: sağlayıcılar tek `fetch` atıyordu, ilk ağ hıçkırığında pes
- *    ediyordu. GitHub Actions loglarında ölçülen iki desen:
- *      · TEFAS: ilk istek geçiyor, sonrakiler `UND_ERR_CONNECT_TIMEOUT`
- *        (katalog her Pazar 16 Ağu – 27 Eyl 2026 arası bu yüzden düştü).
- *      · İş Yatırım: 4 Eyl 2026'da iki sembol art arda `fetch failed`, job
- *        "hiçbir sembol çekilemedi" diye kırmızı bitti. Yarım dakika sonra
- *        denense geçecekti.
- *
- * Yalnızca GEÇİCİ olan tekrarlanır: bağlantı kurulamadı/koptu, zaman aşımı,
- * 429, 5xx ve yarım gelen JSON. 404 tekrar sormakla düzelmez — hemen fırlatır.
- */
+/** HTTP requests to external sources, with a timeout and retries on transient errors. */
 
-/** Sunucunun "şimdi olmaz, sonra sor" dediği durumlar. */
+/** Statuses that mean "try again later". */
 const GECICI_HTTP = new Set([408, 425, 429, 500, 502, 503, 504]);
 
-/** undici / Node ağ katmanı kodları — bağlantı kurulamadı ya da yolda koptu. */
+/** Node network error codes: the connection failed or was dropped. */
 const GECICI_KODLAR = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
   "UND_ERR_HEADERS_TIMEOUT",
@@ -32,17 +19,17 @@ const GECICI_KODLAR = new Set([
 ]);
 
 export type YenidenDeneme = {
-  /** Toplam deneme — ilk istek dahil */
+  /** Total attempts, including the first request. */
   deneme: number;
-  /** İlk bekleme, ms. Her denemede üçe katlanır */
+  /** First delay in ms, tripled on every retry. */
   beklemeMs: number;
-  /** Tek denemenin üst sınırı (bağlantı + gövde okuma), ms */
+  /** Upper limit for a single attempt in ms, including reading the body. */
   zamanAsimiMs: number;
 };
 
 const VARSAYILAN: YenidenDeneme = { deneme: 3, beklemeMs: 5_000, zamanAsimiMs: 30_000 };
 
-/** HTTP 2xx dışı yanıt. `durum` 404'ü "veri yok"tan ayırmak için dışarı açık. */
+/** Non-2xx response. `durum` lets callers treat a 404 as "no data". */
 export class HttpHatasi extends Error {
   readonly durum: number;
 
@@ -56,7 +43,7 @@ export function uyu(ms: number): Promise<void> {
   return new Promise((c) => setTimeout(c, ms));
 }
 
-/** Hata zincirindeki ilk `code` — `fetch failed` asıl sebebi `cause`'ta taşır. */
+/** First `code` in the error chain; `fetch failed` keeps the real reason in `cause`. */
 function hataKodu(e: unknown): string | null {
   let simdiki: unknown = e;
   for (
@@ -71,30 +58,20 @@ function hataKodu(e: unknown): string | null {
   return null;
 }
 
-/** Tekrar sormanın işe yarayacağı hata mı? */
+/** Whether retrying can help. */
 export function geciciMi(e: unknown): boolean {
   if (e instanceof HttpHatasi) return GECICI_HTTP.has(e.durum);
-  /*
-   * Yarım gövde: `res.json()` 200 yanıtta kesik JSON'a çarpınca SyntaxError.
-   * Truncgil'de ölçüldü (16 Ara 2026, ~%7 istek) — kaynak dosyayı yeniden
-   * yazarken okunuyor. Saniyeler sonra tam gövde geliyor; tekrar sormaya değer.
-   */
+  /* A truncated body makes `res.json()` throw a SyntaxError on a 200 response. */
   if (e instanceof SyntaxError) return true;
-  // `AbortSignal.timeout` → DOMException "TimeoutError"
+  // `AbortSignal.timeout` throws a DOMException named "TimeoutError".
   if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return true;
   const kod = hataKodu(e);
   return kod !== null && GECICI_KODLAR.has(kod);
 }
 
-/**
- * Logda okunur hata metni. Çıplak `fetch failed` hiçbir şey söylemiyordu;
- * altındaki kod (`UND_ERR_CONNECT_TIMEOUT` vb.) sebebi ele veriyor.
- *
- * @param etiket Başa eklenir — mesaj zaten onunla başlıyorsa tekrarlanmaz
- *   (`HttpHatasi` etiketi kendisi taşıyor).
- */
+/** Readable error text for the logs, including the underlying error code. */
 export function hataMetni(e: unknown, etiket?: string): string {
-  // Supabase hataları `Error` değil, `message` taşıyan düz nesne
+  // Supabase errors are plain objects with a `message`, not `Error` instances.
   const ham =
     typeof e === "object" && e !== null && typeof (e as { message?: unknown }).message === "string"
       ? (e as { message: string }).message
@@ -105,10 +82,8 @@ export function hataMetni(e: unknown, etiket?: string): string {
 }
 
 /**
- * Tek istek, gerekirse birkaç deneme.
- *
- * `oku` gövdeyi çözümler ve denemenin İÇİNDE çalışır: bağlantı gövdenin
- * ortasında koparsa (`terminated` / `UND_ERR_SOCKET`) o da tekrarlanır.
+ * Runs one request with retries. `oku` parses the body inside the attempt, so a connection lost
+ * mid-body is retried too.
  */
 export async function istekAt<T>(
   etiket: string,

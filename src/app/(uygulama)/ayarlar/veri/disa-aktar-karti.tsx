@@ -5,35 +5,19 @@ import { Ikon } from "@/components/ikon";
 import { ListeGrup, ListeSatir } from "@/components/ui/liste";
 import { DISA_TABLO_BILGISI, DISA_TABLOLAR, type DisaTablo } from "@/features/veri/tipler";
 
-/**
- * "Dışa aktar" — tam yedek (JSON) ve tablo başına CSV.
- *
- * 🔴 ESKİDEN DÜĞMELER HİÇBİR ŞEY YAPMIYORDU (29 Eyl 2026): "CSV indir" ve
- * "JSON indir"in tıklama işleyicisi yoktu, dipnot ise işlemleri içerdiğini
- * vaat ediyordu. Ekranın en üstündeki "veri senin" sözü karşılıksızdı.
- *
- * İndirme `fetch` + blob ile, düz bağlantıyla DEĞİL: oturum düşmüşse proxy
- * isteği `/giris`e yönlendiriyor ve `<a download>` giriş sayfasının HTML'ini
- * "finans-yedek.json" diye kaydederdi. Burada yanıt önce denetleniyor; hata
- * dosya olarak değil, kartın içinde cümle olarak dönüyor.
- *
- * CSV neden tablo başına ayrı dosya: `features/veri/tipler.ts › DISA_TABLOLAR`.
- */
+/** Data export: a full JSON backup and one CSV per table. */
 
 const JSON_ADRESI = "/api/disa-aktar?bicim=json";
 const csvAdresi = (tablo: DisaTablo): string => `/api/disa-aktar?bicim=csv&tablo=${tablo}`;
 
-/**
- * Nesne URL'sinin ömrü. Tıklamanın hemen ardından geri alınırsa Safari ve
- * Firefox indirmeyi başlamadan iptal edebiliyor; birkaç saniye yetiyor.
- */
+/** Lifetime of the object URL. Revoking it too early cancels the download in Safari and Firefox. */
 const NESNE_URL_OMRU_MS = 10_000;
 
 const GENEL_HATA = "Dışa aktarılamadı. Birazdan tekrar dene.";
 const OTURUM_HATASI = "Oturumun sona ermiş. Yeniden giriş yapıp tekrar dene.";
 const BAGLANTI_HATASI = "Bağlantı kurulamadı. Tekrar dene.";
 
-/** Yanıttan kullanıcıya gösterilecek cümle — route'un kendi mesajı öncelikli. */
+/** User-facing message from the response. */
 async function hataMetni(yanit: Response): Promise<string> {
   if (yanit.redirected || yanit.status === 401) return OTURUM_HATASI;
   try {
@@ -47,12 +31,12 @@ async function hataMetni(yanit: Response): Promise<string> {
   }
 }
 
-/** `content-disposition`daki dosya adı; route her zaman ASCII ad veriyor. */
+/** File name from the `content-disposition` header. */
 const dosyaAdi = (yanit: Response): string =>
   /filename="([^"]+)"/.exec(yanit.headers.get("content-disposition") ?? "")?.[1] ??
   "finans-disa-aktarim";
 
-/** Blob'u tarayıcının indirme akışına verir. */
+/** Hands the blob to the browser's download flow. */
 function kaydet(blob: Blob, ad: string): void {
   const nesneUrl = URL.createObjectURL(blob);
   const baglanti = document.createElement("a");
@@ -65,7 +49,7 @@ function kaydet(blob: Blob, ad: string): void {
 }
 
 export function DisaAktarKarti() {
-  /* Hangi dosyanın hazırlandığı — aynı anda tek indirme. */
+  /* The file being prepared; one download at a time. */
   const [calisan, setCalisan] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
@@ -113,8 +97,6 @@ export function DisaAktarKarti() {
       {DISA_TABLOLAR.map((tablo) =>
         satir(tablo, DISA_TABLO_BILGISI[tablo].etiket, "CSV", csvAdresi(tablo)),
       )}
-      {/* Hata kartın İÇİNDE, eylemin olduğu yerde (sifirla-karti.tsx ile aynı
-          ilke) — bildirim olarak uçup gitmesin. */}
       {hata !== null && (
         <p role="alert" className="px-5 py-3 text-footnote text-[var(--red-metin)]">
           {hata}

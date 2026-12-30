@@ -1,45 +1,25 @@
-/* ══════════════════════════════════════════════════════════════
-   Apple iOS 27 tasarım token'ları
-   Kaynak: Apple iOS & iPadOS 27 Figma UI Kit (variable tanımları)
-   Detay: ../../02-tasarim/tokenlar/tasarim-sistemi.md
-   ══════════════════════════════════════════════════════════════ */
+/* Design tokens, based on the Apple iOS & iPadOS 27 UI kit. See docs/design-system.md. */
 
 @theme {
-  /* ── Tipografi (iOS type scale, HIG typography.json) ──
-   *
-   * 🔴 TRACKING BOYA ÖZGÜDÜR — TEK BİR DEĞER HER BOYDA YANLIŞTIR.
-   * SF Pro optik boyutlandırılmış bir yazı tipidir: harfler büyüdükçe aradaki
-   * boşluk göze fazla gelir (negatif tracking gerekir), küçüldükçe harfler
-   * birbirine girer (pozitif tracking gerekir). Apple bu yüzden her stil için
-   * ayrı bir değer yayımlıyor; ölçek +0,4pt'den −0,45pt'ye iniyor ve caption'da
-   * tekrar pozitife dönüyor.
-   *
-   * ⚠️ Eskiden yalnızca dört stilde (large-title, headline, body, subhead)
-   * tracking vardı. Kalan yedisi `body`nin −0,0253em'ini MİRAS ALIYORDU —
-   * yani 11px'lik tab bar etiketi 17px için hesaplanmış bir sıkışıklıkla
-   * çiziliyordu. En çok kullanılan iki stilde hata gözle görülür ölçüde:
-   * 13px'te doğru değer −0,08pt, miras alınan −0,43pt onun beş katı.
-   *
-   * Dönüşüm: `em = pt / boy`. Örn. footnote −0,08 / 13 = −0,0062em. */
   --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "InterVariable", Inter, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-large-title: 2.125rem; /* 34 */
   --text-large-title--line-height: 2.5625rem; /* 41 */
-  --text-large-title--letter-spacing: 0.0118em; /* +0.4pt — POZİTİF */
+  --text-large-title--letter-spacing: 0.0118em;
   --text-large-title--font-weight: 700;
 
   --text-title-1: 1.75rem; /* 28 */
   --text-title-1--line-height: 2.125rem; /* 34 */
-  --text-title-1--letter-spacing: 0.0129em; /* +0.36pt — hâlâ pozitif */
+  --text-title-1--letter-spacing: 0.0129em; /* +0.36pt */
 
   --text-title-2: 1.375rem; /* 22 */
   --text-title-2--line-height: 1.75rem; /* 28 */
-  --text-title-2--letter-spacing: -0.0118em; /* −0.26pt — burada negatife döner */
+  --text-title-2--letter-spacing: -0.0118em;
 
   --text-title-3: 1.25rem; /* 20 */
   --text-title-3--line-height: 1.5625rem; /* 25 */
-  --text-title-3--letter-spacing: -0.0225em; /* −0.45pt — ölçeğin en sıkısı */
+  --text-title-3--letter-spacing: -0.0225em;
 
   --text-headline: 1.0625rem; /* 17 */
   --text-headline--line-height: 1.375rem; /* 22 */
@@ -60,63 +40,38 @@
 
   --text-footnote: 0.8125rem; /* 13 */
   --text-footnote--line-height: 1.125rem; /* 18 */
-  --text-footnote--letter-spacing: -0.0062em; /* −0.08pt — neredeyse nötr */
+  --text-footnote--letter-spacing: -0.0062em;
 
   --text-caption-1: 0.75rem; /* 12 */
   --text-caption-1--line-height: 1rem; /* 16 */
-  --text-caption-1--letter-spacing: 0em; /* tam nötr — ölçeğin dönüm noktası */
+  --text-caption-1--letter-spacing: 0em;
 
   --text-caption-2: 0.6875rem; /* 11 */
   --text-caption-2--line-height: 0.8125rem; /* 13 */
-  --text-caption-2--letter-spacing: 0.0055em; /* +0.06pt — küçükte tekrar açılır */
+  --text-caption-2--letter-spacing: 0.0055em;
 
-  /* ── Radius (iOS 26+ büyüdü) ── */
   --radius-ios-sm: 8px;
   --radius-ios-md: 12px;
-  --radius-ios-lg: 18px; /* kart / inset grouped bölüm */
-  --radius-ios-xl: 28px; /* sheet, tab bar kapsülü */
+  --radius-ios-lg: 18px;
+  --radius-ios-xl: 28px;
 
-  /* ── Layout (Apple Figma) ── */
-  --spacing-safe: 16px; /* iPhone içerik kenar boşluğu */
-  --spacing-tap: 44px; /* minimum dokunma hedefi */
+  /* Layout */
+  --spacing-safe: 16px;
+  --spacing-tap: 44px; /* minimum touch target */
 
-  /* ── Hareket ──
-     iOS sheet eğrisi WWDC/HIG'den; `prefers-reduced-motion` sıfırlaması
-     globals.css @layer base'te ve tüm süreleri ezer.
-
-     ⛔ `--ease-cikis` KALDIRILDI (17 Ağu 2026). Değeri
-     `cubic-bezier(0, 0, 0.2, 1)` idi — Material Design'ın "decelerate"
-     eğrisi, iOS'un değil — ve **hiçbir yerde kullanılmıyordu**, o yüzden
-     yanlışlığı ekranda hiç görünmedi.
-
-     Yerine bir "doğru çıkış eğrisi" konmadı, çünkü ihtiyaç duyduğu tek yer
-     olan sheet artık eğriyle değil YAYLA kapanıyor (`lib/yay.ts`). Sebep:
-     çıkış hareketi parmakla kesilebilmeli ve bırakma hızını devralmalı;
-     sabit süreli bir eğri ikisini de yapamaz.
-
-     Geri dönüşü olan bir geçişe CSS eğrisi gerekirse kural şu: çıkış eğrisi
-     girişin AYNASIDIR, bağımsız bir eğri değil. Bir cubic-bézier'in aynası
-     kontrol noktalarının tersidir — (x1,y1,x2,y2) → (1−x2, 1−y2, 1−x1, 1−y1),
-     yani buradaki giriş eğrisinin karşılığı `cubic-bezier(1, 0, 0.68, 0.28)`. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
-  --sure-hizli: 150ms; /* durum geçişi: renk, opaklık */
-  --sure-normal: 250ms; /* bar çökmesi, vurgulama */
-  --sure-sheet: 400ms; /* sheet giriş/çıkış */
-
-  /* ⚠️ Parmakla sürüklenen hareketin süresi ve eğrisi BURADA DEĞİL.
-   * Sheet'in sürüklenip bırakılması bir yay denklemiyle çözülüyor (sönüm +
-   * tepki), çünkü sabit süreli bir eğri yarıda yakalanıp yön değiştiremez.
-   * Parametreler `src/lib/yay.ts` içinde — tek sayı, tek yer. */
+  --sure-hizli: 150ms;
+  --sure-normal: 250ms;
+  --sure-sheet: 400ms;
 }
 
-/* ── Renk (light-dark(); Baseline: Chrome 123+, Safari 17.5+, FF 120+) ── */
+/* Colour (light-dark(): Chrome 123+, Safari 17.5+, Firefox 120+) */
 :root {
   color-scheme: light dark;
 
-  /* Accents — ⚠️ Blue #0088FF, #007AFF DEĞİL (iOS 26'da değişti) */
   --blue: light-dark(#0088ff, #0a84ff);
   --green: light-dark(#34c759, #30d158);
   --red: light-dark(#ff3b30, #ff453a);
@@ -126,73 +81,31 @@
   --indigo: light-dark(#6155f5, #6e63f7);
   --purple: light-dark(#af52de, #bf5af2);
 
-  /* ── Aksiyon renkleri — dolgu ve metin için WCAG AA'yı geçen varyantlar ──
-     Ham `--blue/--green/--red/--orange` Apple'ın değerleri olarak KALIR:
-     ikon, kenarlık ve dolgu-üstü-olmayan grafik öğeler onları kullanır.
-     ⚠️ Grafik serisi BU AİLEDEN DEĞİL — dolu bir şekil olarak ham yeşil
-     light'ta 2,22:1, ham sarı 1,50:1 veriyor. Seriler `--seri-*` ailesinden.
-     Metin ve düğme dolgusu bu ailedendir; Apple'ın kendi paleti
-     light mode'da AA'dan geçmiyor (ölçümler: docs/design-system.md §13.3).
-
-     Dolgu (üstünde beyaz metin): 5,22:1 light · 4,82:1 dark */
   --blue-aksiyon: light-dark(#0069d9, #0a6fe0);
-  --red-aksiyon: light-dark(#d93025, #d93025); /* beyaz metin 4,77:1 */
+  --red-aksiyon: light-dark(#d93025, #d93025); /* white text 4.77:1 */
 
-  /* Metin/ikon üstü accent — kart, grouped zemin ve %15 tint üstünde AA */
   --blue-metin: light-dark(#0062cc, #0a84ff); /* 5,80:1 · 4,66:1 */
   --green-metin: light-dark(#1e7a34, #30d158); /* 5,40:1 · 8,42:1 */
   --red-metin: light-dark(#c9000f, #ff453a); /* 6,02:1 · 4,99:1 */
   --orange-metin: light-dark(#9a5200, #ff9f0a); /* 5,86:1 · 8,28:1 */
 
-  /* ── Grafik serileri — kategorik palet ──
-     Dolu şekil olarak kart zeminine karşı hepsi ≥3:1 (WCAG 1.4.11 "grafik
-     nesnesi"). Light'ta yeşil/turuncu/cyan/sarı bunun için koyulaştırıldı;
-     hue korundu, yani turuncu turuncu kaldı. Dark'ta Apple'ın ham değerleri
-     zaten geçiyor.
-
-     Komşu dilimlerin AYRIMI renkle değil YAPIYLA çözülür: her dilim
-     `--seri-ayirici` renginde 2px konturla çizilir, böylece iki seri asla
-     temas etmez (Apple'ın Screen Time donut'undaki yaklaşım). Renkleri
-     parlaklık merdivenine dizmek de bir seçenekti ama turuncuyu #7c4800'e,
-     sarıyı #392d00'a düşürüyordu — sayı tutuyor, palet Apple olmaktan
-     çıkıyordu.
-
-     ⚠️ Renk ASLA tek sinyal değil: her seri lejantta etiket + değer + yüzde
-     taşır (WCAG 1.4.1, AGENTS "delta'da renge güvenme" kuralının grafik hâli). */
   --seri-blue: light-dark(#0088ff, #0a84ff); /* 3,52:1 · 4,66:1 */
   --seri-orange: light-dark(#d97f00, #ff9f0a); /* 3,01:1 · 8,28:1 */
   --seri-green: light-dark(#2daa4c, #30d158); /* 3,01:1 · 8,42:1 */
   --seri-purple: light-dark(#af52de, #bf5af2); /* 4,13:1 · 4,83:1 */
   --seri-cyan: light-dark(#00a2c4, #64d2ff); /* 3,01:1 · 9,89:1 */
   --seri-yellow: light-dark(#ad8b00, #ffd60a); /* 3,25:1 · 12,05:1 */
-  /* Dilim ayırıcı — kart zeminiyle aynı; grafik kart dışında kullanılırsa ez */
   --seri-ayirici: var(--bg-card);
-  /* Eksen çizgisi ve ızgara — veri baskın kalsın diye zayıf */
   --grafik-izgara: light-dark(#7676801f, #7676803d);
   --grafik-eksen: var(--label-3);
 
-  /* Labels — alfalar erişilebilirlik için Apple'ın değerlerinden yükseltildi
-     (Figma'da kilitlenen karar): light 2. seviye %60→%75, 3. seviye %30→%62;
-     dark 3. seviye %30→%50. Apple'ın ham değerleri sırasıyla 3,44 / 1,73 /
-     2,48:1 veriyordu — üçü de AA'nın altında. */
   --label: light-dark(#000000, #ffffff);
   --label-2: light-dark(#3c3c43bf, #ebebf599);
   --label-3: light-dark(#3c3c439e, #ebebf580);
 
-  /* Vibrant — Liquid Glass yüzeyler üstündeki içerik */
   --label-vib: light-dark(#1a1a1a, #f5f5f5);
   --label-vib-2: light-dark(#727272, #999999);
 
-  /* Backgrounds — grouped inversiyonu: light'ta kart AÇIK, dark'ta KOYU
-   *
-   * Dark tarafta Apple'ın **elevated** grouped seti kullanılıyor, base seti
-   * değil. Base set zemini saf siyah (#000000) yapar; bu iOS'ta OLED için
-   * doğru ama masaüstü penceresinde yanlış — macOS'un pencere zemini gridir.
-   * System Settings ve App Store pencerelerinde görülen tonlar bu setin ta
-   * kendisi: zemin #1C1C1E, satır/kart #2C2C2E.
-   *
-   * HIG bunu "elevated" bağlam olarak tanımlıyor (sheet, popover, pencere).
-   * Uydurma bir ara ton değil, Apple'ın ikinci resmî grouped paleti. */
   --bg: light-dark(#ffffff, #1c1c1e);
   --bg-grouped: light-dark(#f2f2f7, #1c1c1e);
   --bg-card: light-dark(#ffffff, #2c2c2e);
@@ -201,62 +114,30 @@
   --fill-2: light-dark(#78788029, #78788052);
   --fill-3: light-dark(#7676801f, #7676803d);
   --separator: light-dark(#c6c6c8, #48484a);
-  /* Kart zemini #2C2C2E'ye çıkınca eski #2c2c2e ayırıcı görünmez kalıyordu —
-     elevated sette kart içi ayırıcı bir basamak yukarı, #3A3A3C. */
   --separator-v: light-dark(#e6e6e6, #3a3a3c);
 
-  /* Segmented control — seçili segment yüzeyi (iOS dark'ta #636366) */
   --segment-secili: light-dark(#ffffff, #636366);
 
-  /* Anahtar kapalı track — Apple iOS 27 kitinden birinci el: #3C3C43 @%30.
-     `--fill-2` (%16) bunun için fazla açık kalıyor. Dark'ta iOS'un
-     secondarySystemFill'i (%32) kullanılıyor. */
   --anahtar-kapali: light-dark(#3c3c434d, #78788052);
 
-  /* ── Hover ──
-     Tailwind v4'te `hover:` zaten `@media (hover: hover)` ile sarılıdır, yani
-     dokunmatikte "yapışan hover" oluşmaz — ayrıca sarmaya gerek yok.
+  --hover-yuzey: light-dark(#7676801a, #0000004d);
+  --hover-guclu: light-dark(#76768029, #00000066);
 
-     ⚠️ Dark mode'da hover yüzeyi AÇILMAZ, KOYULAŞIR. Ölçüm: beyaz %8 ile
-     açılan zeminde `--blue-metin` 3,71:1'e düşüyor; siyah %30 ile koyulaşan
-     zeminde 5,06:1 oluyor. Açılma yönü accent metni AA'nın altına itiyor. */
-  --hover-yuzey: light-dark(#7676801a, #0000004d); /* liste satırı, sidebar */
-  --hover-guclu: light-dark(#76768029, #00000066); /* girdi, ikincil yüzey */
-
-  /* Dolgu butonu hover — light'ta koyulaşır (6,73:1 / 5,99:1).
-     Dark'ta DEĞİŞMEZ: her açılma adayı beyaz metni AA altına düşürüyor
-     (en iyisi 4,46:1), koyulaşma ise butonun kart sınırını 3:1'in altına
-     indiriyor. Dark'ta geri bildirim renkten değil hareketten gelir. */
   --blue-aksiyon-hover: light-dark(#0059b8, #0a6fe0);
   --red-aksiyon-hover: light-dark(#c02418, #d93025);
 
-  /* Mavi tint üstündeki accent metin — dark'ta daha parlak olmak zorunda:
-     #0a84ff %12 tint üstünde 3,99:1 kalıyor, #3d9bff 5,08:1 veriyor. */
   --blue-metin-tint: light-dark(#0062cc, #3d9bff);
 
-  /* Tab bar — Figma referansı (233:170) birinci el */
   --tab-secim: color-mix(in srgb, var(--blue) 12%, transparent);
   --tab-panel: light-dark(#ffffffb2, #1e1e1eb2);
 
-  /* Liquid Glass kenar ışığı — konturun yerini alır (bkz. globals.css).
-     Light Angle 0: ışık üstten gelir, üst kenar parlak, alt kenar sönük.
-     Dark mode'da değerler geri çekilir; koyu zeminde aynı beyazlar
-     yüzeyi plastikleştiriyor. */
   --glass-rim-ust: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.16));
   --glass-rim-alt: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
   --glass-rim-yan: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.09));
 
-  /* Camın OPAK karşılığı — `prefers-reduced-transparency` ve `prefers-contrast`
-     altında her cam yüzey buna düşer. Kart yüzeyiyle aynı değer: cam kapanınca
-     yüzey "kaybolmuş" değil "katı" görünmeli, uygulamanın kendi malzemesi olmalı.
-     Ayrı bir token çünkü `--bg-card` içerik katmanının rengi; ikisi bugün aynı
-     ama biri değişirse diğeri onu izlemek zorunda değil. */
   --glass-opak: light-dark(#ffffff, #2c2c2e);
-  /* Yüksek kontrastta cam yüzeyin kenarı — kenarlık DEĞİL `outline` olarak
-     kullanılır, yoksa 0,5px'lik camın kutu ölçüsü değişir ve düzen kayar. */
   --kontur-guclu: light-dark(#000000, #ffffff);
 
-  /* Grafik paleti — anlam taşır, dekoratif değil */
   --chart-tl: var(--blue);
   --chart-altin: var(--yellow);
   --chart-poz: var(--green);
@@ -266,15 +147,6 @@
   --chart-kur: var(--cyan);
 }
 
-/* ── Tema seçimi ──
-   Varsayılan `color-scheme: light dark` işletim sistemini izler. Kullanıcı
-   sidebar'daki anahtarla açık bir tercih belirtirse <html> üzerine `data-tema`
-   yazılır ve `light-dark()` bu değeri okur — tek satırla bütün palet döner,
-   ikinci bir token seti gerekmez.
-
-   ⚠️ Bu niteliği ilk boyamadan ÖNCE koymak şart; yoksa sayfa bir kare sistem
-   temasıyla çizilip sonra zıplar. Bunu app/layout.tsx'teki bloklayıcı betik
-   yapıyor. */
 :root[data-tema="acik"] {
   color-scheme: light;
 }
@@ -282,7 +154,7 @@
   color-scheme: dark;
 }
 
-/* ── Liquid Glass (Apple Figma: Frost 6 · Opacity 25 · Light Angle 0) ── */
+/* Liquid Glass (Frost 6, Opacity 25, Light Angle 0) */
 @utility glass {
   background: light-dark(rgb(255 255 255 / 0.7), rgb(30 30 30 / 0.7));
   -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -293,54 +165,9 @@
     0 1px 24px rgb(0 0 0 / 0.16);
 }
 
-/* Medium glass — sheet/modal (Frost 16) */
+/* Medium glass for sheets and modals (Frost 16) */
 @utility glass-medium {
   background: light-dark(rgb(255 255 255 / 0.82), rgb(30 30 30 / 0.82));
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   backdrop-filter: blur(40px) saturate(180%);
 }
-
-/* Scroll edge effect (Apple Figma: Blur Radius 10)
-   — KADEMELİ katmanlar, maske YOK.
-
-   🔴 `mask-image` KALDIRILDI (11 Ağu 2026). Bildirilen hata: iOS Safari'de tab
-   bar'ın arkasındaki bulanıklık hiç uygulanmıyor, nav'ın altındaki içerik net
-   okunuyordu. Masaüstü Chrome'da çalıştığı için responsive taramada
-   yakalanmamıştı.
-
-   Sebep: `backdrop-filter` ile `mask-image` AYNI elemanda. Maske elemanı kendi
-   karışım/gruplama katmanına alıyor; iOS'ta `backdrop-filter` o noktadan sonra
-   arkasındaki sayfayı değil kendi grubunu örnekliyor ve blur sessizce düşüyor.
-
-   Yerine yumuşak geçiş ÜÇ MASKESİZ KATMANLA kuruluyor: eleman + ::before +
-   ::after, hepsi alta yaslı; yükseklik azalırken blur artıyor. Sonuç yukarıdan
-   aşağıya kademelenen bir bulanıklık — maskenin verdiği sürekli gradyan kadar
-   pürüzsüz değil, ama her yerde ÇALIŞIYOR. Katmanlar arası blur farkı küçük
-   tutuldu (2 → 6 → 14) ki sınırlar bant olarak okunmasın.
-
-   Yükseklikler YÜZDE: kabın piksel yüksekliği `tab-bar.tsx`ten geliyor ve nav'ın
-   konumuna bağlı (GRADYAN_YUKSEKLIGI). Sabit px yazmak, daha yeni birbirine
-   bağladığımız iki değeri tekrar ayrıştırırdı.
-
-   ⚠️ `globals.css › scroll-edge-ust` (üst bar) hâlâ maske kullanıyor ve aynı
-   hatayı taşıyor olabilir; bu turda kapsam dışı bırakıldı. */
-/* ⛔ `@utility scroll-edge` KALDIRILDI (11 Ağu 2026) — ve yerine bir şey
-   gelmedi. Tab bar'ın arkasındaki kaydırma kenarı efektinden tamamen
-   vazgeçildi (kullanıcı kararı: *"Eski haline geri getir ve bluru kaldır."*).
-
-   Üç kurgu denendi, üçü de iOS Safari'de tatmin etmedi:
-
-   1. Maskeli tek katman — `mask-image` ile `backdrop-filter` aynı elemanda
-      olunca iOS'ta blur sessizce düşüyordu.
-   2. Maskesiz ama ÜST ÜSTE binen üç katman — `backdrop-filter` zincirlendiği
-      için en altta 2 + 6 + 14 birikip efektif yarıçap 20px'i aştı ("solid renk
-      oldu"), üst katman tam yükseklikte olduğu için tepede bile blur vardı.
-   3. Örtüşmeyen sekiz şerit, 0 → 12px geçişli — Chrome'da ölçümler istenen
-      değerleri verdi ama cihazda sorun sürdü.
-
-   Gerekçenin tamamı ve dördüncü denemeye girilmeme kararı
-   `components/layout/tab-bar.tsx` başındaki nottadır.
-
-   ⚠️ `globals.css › scroll-edge-ust` (üst bar) HÂLÂ maskeli tek katman, yani
-   1. maddedeki hatayı taşıyor olabilir — üst bar için şikâyet gelmediğinden
-   kapsam dışı bırakıldı. */

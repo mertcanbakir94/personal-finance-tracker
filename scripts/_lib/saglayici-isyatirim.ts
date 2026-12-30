@@ -1,59 +1,35 @@
-/**
- * BIST hisse kapanışı — İş Yatırım `HisseTekil`.
- *
- * Auth yok, API anahtarı yok, özel header yok. Sembol başına bir GET.
- * Uçlar ve davranışlar 12 Ağu 2026'da canlı ölçüldü:
- * `01-arastirma/veri-kaynaklari/2026-08-12-bist-ve-fon-veri-cekme.md` §2.
- *
- * 🔴 HAM FİYAT SAKLANIR (`HG_KAPANIS`), DÜZELTİLMİŞ DEĞİL (`HGDG_KAPANIS`).
- *
- *    İsimlendirme sezgiye aykırı: "HGDG" öneki asıl alan gibi duruyor ama
- *    geriye dönük DÜZELTİLMİŞ olan odur. Ölçüm: ASELS 2 Oca 2023'te gerçekte
- *    64,60 ₺'den işlem gördü; 25 Ağu 2023'teki 1:1 bedelsizden sonra
- *    `HGDG_KAPANIS` o günü 32,15 ₺ gösteriyor.
- *
- *    Düzeltilmiş seriyi saklamak iki kez yanlış olurdu: (1) geçmiş portföy
- *    değeri yarıya iner, (2) seri her kurumsal aksiyonda yeniden yazıldığı için
- *    aynı günün değeri zamanla DEĞİŞİR. Ham fiyat sabittir.
- *
- *    Düzeltilmiş seri yalnızca kurumsal aksiyon tespitinde kullanılır ve
- *    tabloya hiç girmez (§2.2).
- *
- * ⚠️ Geçersiz sembol HTTP 200 + boş dizi döner — `ok: true`, hata alanı null.
- *    Başarı ölçütü `value.length > 0` (§2.3).
- */
+/** BIST closing prices from the İş Yatırım `HisseTekil` endpoint, one request per symbol. */
 
 import { geciciMi, hataMetni, istekAt, uyu } from "./ag";
 import { gizli } from "./rapor";
 
-/** İstek başına gecikme. Yayımlanmış bir kota yok; kibar davranıyoruz. */
+/** Delay between requests in ms. */
 const ISTEKLER_ARASI_MS = 300;
 
-/**
- * Geçici hatayla düşen semboller için tur arası bekleme. Sembol başına değil
- * tur başına bekleniyor: kaynak tamamen düştüyse toplam süre sembol sayısıyla
- * çarpılmasın.
- */
+/** Delay between retry rounds for symbols that failed with a transient error. */
 const TUR_BEKLEMELERI_MS = [30_000, 90_000] as const;
 
 const TEMEL_URL =
   "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil";
 
-/** Kurumsal aksiyon sayılacak en küçük oran sapması. */
+/** Smallest ratio change treated as a corporate action. */
 const ORAN_ESIGI = 0.001;
 
-/** Hata metinlerinin başı — sembol portföyü ele verdiği için Actions'ta yazılmaz. */
+/**
+ * Prefix for error messages. The symbol is hidden on GitHub Actions because it reveals a
+ * holding.
+ */
 const kaynakEtiketi = (sembol: string): string => gizli(`İş Yatırım ${sembol}`, "İş Yatırım");
 
 export type HisseGunu = {
   sembol: string;
-  /** ISO `YYYY-MM-DD` — kaynağın söylediği gün, sistem tarihi DEĞİL */
+  /** ISO `YYYY-MM-DD`: the date given by the source, not the system date. */
   price_date: string;
-  /** HAM kapanış (`HG_KAPANIS`) */
+  /** Raw closing price (`HG_KAPANIS`). */
   kapanis: number;
   /**
-   * `HG_KAPANIS / HGDG_KAPANIS`. Tabloya YAZILMAZ — yalnızca bu oranın
-   * günden güne kırılması kurumsal aksiyonu ele veriyor.
+   * `HG_KAPANIS / HGDG_KAPANIS`. Not stored; a day-to-day break in this ratio reveals a
+   * corporate action.
    */
   oran: number | null;
 };
@@ -61,7 +37,7 @@ export type HisseGunu = {
 export type KurumsalAksiyonBayragi = {
   sembol: string;
   price_date: string;
-  /** 0,5 = adet iki katına çıkmış (1:1 bedelsiz); 0,96 civarı = temettü */
+  /** 0.5 means the quantity doubled (1:1 bonus issue); around 0.96 means a dividend. */
   imaEdilenCarpan: number;
 };
 
@@ -72,7 +48,7 @@ type HamGun = {
   HGDG_KAPANIS?: unknown;
 };
 
-/** `03-08-2026` → `2026-08-03`. Kaynak ISO kullanmıyor. */
+/** `03-08-2026` → `2026-08-03` */
 function tarihiIsoyaCevir(gunAyYil: string): string {
   const parcalar = gunAyYil.split("-");
   if (parcalar.length !== 3) throw new Error(`İş Yatırım tarihi çözümlenemedi: ${gunAyYil}`);
@@ -80,7 +56,7 @@ function tarihiIsoyaCevir(gunAyYil: string): string {
   return `${yyyy}-${aa}-${gg}`;
 }
 
-/** `2026-08-03` → `03-08-2026`. İstek bu biçimi istiyor. */
+/** `2026-08-03` → `03-08-2026` */
 export function isoyuIsyatirimBicimine(iso: string): string {
   const [yyyy, aa, gg] = iso.split("-");
   return `${gg}-${aa}-${yyyy}`;
@@ -91,12 +67,7 @@ function pozitifSayiVeyaNull(deger: unknown): number | null {
   return deger;
 }
 
-/**
- * Bir sembolün verilen aralıktaki günlük HAM kapanışları.
- *
- * @param baslangic ISO `YYYY-MM-DD`
- * @param bitis     ISO `YYYY-MM-DD`
- */
+/** Daily raw closing prices of one symbol in the given ISO date range. */
 export async function isyatirimGunluk(
   sembol: string,
   baslangic: string,
@@ -107,7 +78,7 @@ export async function isyatirimGunluk(
     `&startdate=${isoyuIsyatirimBicimine(baslangic)}` +
     `&enddate=${isoyuIsyatirimBicimine(bitis)}`;
 
-  // Tek deneme — yeniden deneme `isyatirimCoklu`nun turlarında
+  // Single attempt; retries happen in the rounds of `isyatirimCoklu`.
   const govde = await istekAt(
     kaynakEtiketi(sembol),
     url,
@@ -117,8 +88,7 @@ export async function isyatirimGunluk(
   );
   const satirlar = Array.isArray(govde.value) ? (govde.value as HamGun[]) : [];
 
-  /* 🔴 Boş dizi HATADIR. Kaynak bunu HTTP 200 ve `ok: true` ile döndürüyor;
-     sessizce geçilirse o sembolün fiyatı haftalarca güncellenmez. */
+  /* An empty list is an error: the source returns HTTP 200 for unknown symbols. */
   if (satirlar.length === 0) {
     throw new Error(
       `${kaynakEtiketi(sembol)}: veri yok (HTTP 200, boş dizi). Sembol yanlış ya da işlem görmüyor olabilir.`,
@@ -144,11 +114,8 @@ export async function isyatirimGunluk(
 }
 
 /**
- * Ham/düzeltilmiş oranının kırıldığı günler = kurumsal aksiyon.
- *
- * Ek istek gerektirmez; iki alan zaten aynı yanıtta. Hangi olay olduğunu
- * SÖYLEMEZ — 0,5 net bir bedelsiz, 0,96 civarı temettü. Ayrımı kullanıcı
- * yapar; otomatik sınıflandırma bilerek yazılmadı (§2.2).
+ * Days on which the raw/adjusted ratio breaks, meaning a corporate action. The type of the event
+ * is left to the user.
  */
 export function kurumsalAksiyonBayraklari(gunler: readonly HisseGunu[]): KurumsalAksiyonBayragi[] {
   const bayraklar: KurumsalAksiyonBayragi[] = [];
@@ -170,12 +137,8 @@ export function kurumsalAksiyonBayraklari(gunler: readonly HisseGunu[]): Kurumsa
 }
 
 /**
- * Sembol listesini sırayla çeker; biri patlarsa diğerleri devam eder.
- *
- * Geçici hatayla (bağlantı, zaman aşımı, 5xx) düşenler tur sonunda yeniden
- * sorulur. 4 Eyl 2026'da iki sembol art arda `fetch failed` aldı ve job
- * kırmızı bitti — kaynak birkaç saniyelik bir kesintideydi. "Veri yok" gibi
- * kalıcı hatalar tekrarlanmaz.
+ * Fetches symbols one by one. A failure does not stop the others; transient failures are retried
+ * at the end of the round.
  */
 export async function isyatirimCoklu(
   semboller: readonly string[],

@@ -1,1 +1,1 @@
-Bkz. [AGENTS.md](./AGENTS.md) — tüm talimatlar orada.
+See [AGENTS.md](./AGENTS.md).

@@ -1,14 +1,6 @@
 /**
- * TCMB gösterge niteliğindeki kurlar.
- *
- * ⚠️ Günde BİR kez, saat 15:30'da yayınlanır. "Açılış/kapanış kuru" diye
- *    resmî bir kavram YOK.
- * ⚠️ Resmî tatil, hafta sonu ve yarım günlerde kur BELİRLENMEZ.
- * ⚠️ today.xml bayat kalabilir — XML'deki Tarih attribute'unu oku,
- *    sistem tarihine GÜVENME.
- * ⭐ Geçmiş günler arşivde: `/kurlar/YYYYMM/DDMMYYYY.xml` (29 Eyl 2026'da
- *    ölçüldü — biçim today.xml ile aynı; hafta sonu/tatil ve henüz
- *    yayınlanmamış gün 404). Kaçırılan cron'un kurları buradan doldurulur.
+ * TCMB indicative exchange rates, published once a day at 15:30. No rate is set on weekends and
+ * public holidays, so the date inside the XML is used.
  */
 
 import { HttpHatasi, istekAt } from "./ag";
@@ -25,7 +17,7 @@ export type KurKaydi = {
 
 const ILGILENDIGIMIZ = ["USD", "EUR", "GBP"] as const;
 
-/** XML → kur kayıtları. Dosyanın kendi Tarih'ini kullanır. */
+/** XML to rate records, using the date in the file. */
 function xmlKurlari(xml: string): KurKaydi[] {
   // <Tarih_Date Tarih="06.08.2026" ...>
   const tarihEsleme = xml.match(/Tarih="(\d{2})\.(\d{2})\.(\d{4})"/);
@@ -51,7 +43,7 @@ function xmlKurlari(xml: string): KurKaydi[] {
   return kayitlar;
 }
 
-/** today.xml → en son yayınlanan günün kurları. */
+/** Rates of the last published day (today.xml). */
 export async function tcmbGunlukKurlar(): Promise<KurKaydi[]> {
   const xml = await istekAt(
     "TCMB",
@@ -62,12 +54,7 @@ export async function tcmbGunlukKurlar(): Promise<KurKaydi[]> {
   return xmlKurlari(xml);
 }
 
-/**
- * Arşivden tek günün kurları. Boş dizi = o gün kur belirlenmedi (hafta sonu,
- * tatil) ya da henüz yayınlanmadı — hata değil.
- *
- * @param iso ISO `YYYY-MM-DD`
- */
+/** Rates of one day from the archive. An empty list means no rate was set or published that day. */
 export async function tcmbArsivKurlari(iso: string): Promise<KurKaydi[]> {
   const [yyyy, aa, gg] = iso.split("-");
   try {

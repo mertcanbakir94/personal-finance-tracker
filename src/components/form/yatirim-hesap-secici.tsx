@@ -11,22 +11,10 @@ import {
   type YatirimSinifi,
 } from "@/features/yatirimlar/tipler";
 
-/**
- * Yatırımın yazılacağı hesap.
- *
- * 🔴 NEDEN SERBEST METİN DEĞİL. Buradaki alan eskiden "Aracı kurum" adlı bir
- *    metin kutusuydu ve yazılan hiçbir yere gitmiyordu. Oysa şema
- *    `yatirim_islemleri.hesap_id`i `not null` istiyor: her işlem bir hesaba
- *    bağlı. Gerçek bir seçici olmadan kayıt MÜMKÜN DEĞİL.
- *
- * 🔴 HİÇ HESAP YOKSA AKIŞ KESİLMİYOR. İlk yatırımını ekleyen birini "önce
- *    Ayarlar'dan hesap aç" diye geri göndermek, yapmaya geldiği işi yarıda
- *    bıraktırır. Aynı yerde, tek alanla açılıyor; ad önerisi dolu geliyor.
- */
+/** Account selector for investments. */
 
 interface YatirimHesapSeciciProps {
   sinif: YatirimSinifi;
-  /** Seçili hesap id'si — hiçbiri seçilmemişse `null`. */
   deger: string | null;
   degistir: (hesapId: string) => void;
 }
@@ -37,12 +25,6 @@ export function YatirimHesapSecici({ sinif, deger, degistir }: YatirimHesapSecic
   const [olusturuluyor, setOlusturuluyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
-  /*
-   * `degistir` her render'da yeni kimlik alıyor. Doğrudan bağımlılığa
-   * konsaydı etki her render'da yeniden çalışır ve hesap listesi sonsuz
-   * çekilirdi; bastırma yorumu yazmak yerine referans sabitleniyor — böylece
-   * etkinin gerçekten sıfır bağımlılığı oluyor ve kural dürüstçe sağlanıyor.
-   */
   const degistirRef = useRef(degistir);
   degistirRef.current = degistir;
 
@@ -51,7 +33,6 @@ export function YatirimHesapSecici({ sinif, deger, degistir }: YatirimHesapSecic
     yatirimHesaplariniGetir().then((liste) => {
       if (!gecerli) return;
       setHesaplar(liste);
-      /* Tek hesap varsa seçtirmenin anlamı yok — kullanıcı adına seçiliyor. */
       const tek = liste.length === 1 ? liste[0] : undefined;
       if (tek) degistirRef.current(tek.id);
     });

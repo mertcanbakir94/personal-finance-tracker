@@ -19,25 +19,7 @@ import { bugunIso, tl } from "@/lib/bicimle";
 import { type Hesap, kategoriler } from "@/lib/ornek-veri";
 import { paraKurusa } from "@/lib/para-girisi";
 
-/**
- * Gider ekle — üç adım: **harcama türü → nasıl ödedin → detaylar**.
- * Tam spesifikasyon: `../../../../03-urun/akislar/ekle-akislari.md` §4.2.
- *
- * 🔴 "NEREDEN ÇIKTI" YERİNE "NASIL ÖDEDİN", İKİ SEÇENEK: nakit ve kredi kartı.
- *
- * Eski form tüm hesapları listeliyordu — fiziksel altın ve hisse portföyü
- * dâhil. Kullanıcı market alışverişini "hisse portföyünden" ödeyemez; o liste
- * imkânsız kayıtlara açık kapıydı. Üstelik kullanıcı hesap değil **ödeme
- * yöntemi** düşünüyor: "kartla mı verdim, nakit mi?"
- *
- * İki seçimin sonucu farklı ve kullanıcıya yazılı olarak söyleniyor:
- *   nakit       → cüzdan bakiyesinden düşer
- *   kredi kartı → ekstreye eklenir, cüzdana dokunulmaz
- *
- * Kayıt gerçek (`features/islemler/actions.ts`): nakit seçilen hesabın, kart
- * kartın bakiyesini düşürüyor — kartta bakiye borç olduğu için bu, borcun
- * artması demek. Ekstre dönemi (kesim gününe göre) henüz hesaplanmıyor.
- */
+/** Add expense: category, payment method, details. */
 
 type KaynakTipi = "nakit" | "kredi_karti";
 
@@ -47,12 +29,7 @@ const KAYNAK_TIPLERI: readonly SecimSecenegi<KaynakTipi>[] = [
 ];
 
 const KAYNAK_SONUCU: Record<KaynakTipi, string> = {
-  /* "Cüzdan" → "hesap" (11 Ağu 2026): cüzdan artık tek bir hesabın değil,
-     hesapların TOPLAM nakdinin adı. Eski cümle "toplamdan mı düşüyor" diye
-     okunurdu; oysa düşen, seçilen hesabın bakiyesi. */
   nakit: "Seçtiğin hesabın bakiyesinden düşülür.",
-  /* "Ekstreye eklenir" tek başına kartın borcunun arttığını söylemiyordu;
-     kart bakiyesi kullanıcıya "borç" olarak görünüyor, cümle de onu kullanıyor. */
   kredi_karti: "Kartın borcuna eklenir, banka hesabın değişmez.",
 };
 
@@ -60,12 +37,6 @@ const GIDER_TURLERI: readonly SecimSecenegi<string>[] = kategoriler
   .filter((k) => k.tip === "gider")
   .map((k) => ({ deger: k.id, etiket: k.ad }));
 
-/*
- * 🔴 Kaynak listeleri MODÜL seviyesinde hesaplanamıyor: kullanıcıya göre
- * değişiyorlar (`lib/ornek-veri-kapisi.ts`). Sabit olarak dururken alt
- * kullanıcıya yöneticinin cüzdanları ve kredi kartları seçenek olarak
- * sunuluyordu. Fonksiyona dönüştüler; bileşen kendi listesini kuruyor.
- */
 const cuzdanSecenekleriUret = (liste: readonly Hesap[]): readonly SecimSecenegi<string>[] =>
   liste.map((c) => ({
     deger: c.id,
@@ -75,22 +46,6 @@ const cuzdanSecenekleriUret = (liste: readonly Hesap[]): readonly SecimSecenegi<
     sagMetin: tl(c.bakiye),
   }));
 
-/*
- * ⛔ `kartSecenekleriUret` KALDIRILDI (20 Ağu 2026). Tek işi örnek kredi
- * kartlarını (`krediKartlari`) seçenek listesine çevirmekti; gider artık
- * gerçekten kaydedildiği için sahte kartlar seçilebilir olamaz — kimlikleri
- * veritabanında yok. Geriye yalnızca `gercekKartSecenekleri` kalıyor.
- */
-
-/**
- * Gerçek kartların seçenekleri.
- *
- * ⚠️ Açıklamada EKSTRE KESİM GÜNÜ YOK, örnek veri yolundakinin aksine. O gün
- * `kredi_karti_detay` tablosunda duruyor ve `HesapKaydi` onu taşımıyor. Akla
- * yatkın bir gün uydurmak burada özellikle tehlikeli: kesim günü hangi
- * harcamanın hangi ekstreye gireceğini belirliyor, yanlışı sessizce yanlış
- * ekstre üretirdi. Detay sorgusu geldiğinde satır buraya girer.
- */
 const gercekKartSecenekleri = (liste: readonly Hesap[]): readonly SecimSecenegi<string>[] =>
   liste.map((h) => ({
     deger: h.id,
@@ -100,7 +55,6 @@ const gercekKartSecenekleri = (liste: readonly Hesap[]): readonly SecimSecenegi<
     sagMetin: tl(h.bakiye),
   }));
 
-/** Kira ve faturanın en sık düştüğü gün. */
 const VARSAYILAN_TEKRAR_GUNU = "5";
 
 export function GiderEkleSheet({
@@ -111,27 +65,9 @@ export function GiderEkleSheet({
 }: {
   acik: boolean;
   kapat: () => void;
-  /** Hiç kart yokken kullanıcıyı kart ekleme akışına götürür */
   kartEkle: () => void;
-  /** Hiç cüzdan yokken kullanıcıyı cüzdan ekleme akışına götürür */
   cuzdanEkle: () => void;
 }) {
-  /*
-   * 🔴 ÖNCE GERÇEK HESAPLAR, sonra örnek veri. Bunlar olmadan gerçek cüzdanı ya
-   * da kartı olan kullanıcı bu adımda "tanımlı değil" görüyordu: listeler yalnız
-   * örnek veriden besleniyordu ve o kapı tam da hesabı olduğu için kapanıyordu
-   * (`lib/ornek-veri-kapisi.ts`).
-   *
-   * Örnek veri yine yalnızca yöneticiye ve yalnızca hiç gerçek hesap yokken.
-   */
-  /*
-   * 🔴 ÖRNEK HESAPLAR ARTIK SEÇENEK DEĞİL (20 Ağu 2026). Kayıt gerçekten
-   * yazılmaya başlayınca sahte cüzdan ve kartlar seçilebilir olamaz:
-   * kimlikleri (`h-vadesiz`, `h-kart` …) veritabanında yok, seçilseydi kayıt
-   * "hesap bulunamadı" ile düşerdi. Listeler boş kalınca aşağıdaki
-   * çıkmaz-sokak önleyicileri devreye giriyor ve kullanıcıyı ekleme akışına
-   * götürüyor — doğru cevap zaten o.
-   */
   const gercekHesaplar = useGercekHesaplar();
   const gorunenCuzdanlar = gercekHesaplar.filter((k) => k.grup === "cuzdan").map(kayittanHesap);
   const gercekKartlar = gercekHesaplar.filter((k) => k.tip === "kredi_karti").map(kayittanHesap);
@@ -139,7 +75,6 @@ export function GiderEkleSheet({
   const cuzdanSecenekleri = cuzdanSecenekleriUret(gorunenCuzdanlar);
   const kartSecenekleri = gercekKartSecenekleri(gercekKartlar);
 
-  /* Boş durum dallarının koşulu: gerçek ya da örnek, hiç kart var mı. */
   const kartSayisi = kartSecenekleri.length;
 
   const bildir = useBildirim();
@@ -148,25 +83,15 @@ export function GiderEkleSheet({
   const [kaynakTipi, setKaynakTipi] = useState<KaynakTipi | null>(null);
   const [kaynakId, setKaynakId] = useState<string | null>(null);
   const [tutar, setTutar] = useState("");
-  /* Kontrollü: `TarihGirdi` bir `<button>` + panel, DOM'da okunacak bir
-     `value` yok — tarih React state'inde yaşamak zorunda. */
   const [tarih, setTarih] = useState(bugunIso);
   const [tekrarAcik, setTekrarAcik] = useState(false);
   const [tekrarGunu, setTekrarGunu] = useState(VARSAYILAN_TEKRAR_GUNU);
-  /* Not ARTIK STATE'TE: `Alan` bağlanmamıştı, yani yazılan açıklama hiçbir yere
-     gitmiyordu. Kayıt gerçek olunca bu da kaydedilmeli. */
   const [not, setNot] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
-  /* Çift dokunuş kilidi REF'TE, state'te değil: mobilde iki hızlı dokunuş aynı
-     render'ın içine düşebiliyor ve ikisi de `kaydediliyor === false` okuyor —
-     `disabled` ancak İKİNCİ render'da devreye giriyor. Ref senkron; ilk dokunuş
-     kilidi o anda kapatıyor, aynı gider iki kez yazılamıyor. */
   const kaydetKilidi = useRef(false);
 
   const kategori = kategoriler.find((k) => k.id === kategoriId);
-  /* Kart adı seçenek listesinden okunuyor: gerçek ve örnek kartlar iki ayrı
-     üreticiden geçiyor, ortak noktaları bu liste. */
   const kaynakAdi =
     kaynakTipi === "nakit"
       ? gorunenCuzdanlar.find((c) => c.id === kaynakId)?.ad
@@ -174,13 +99,10 @@ export function GiderEkleSheet({
 
   const kategoriSec = (id: string) => {
     setKategoriId(id);
-    /* Kira, fatura ve abonelik doğaları gereği aylık (ornek-veri › tekrarlayanOnerilir) */
     setTekrarAcik(kategoriler.find((k) => k.id === id)?.tekrarlayanOnerilir ?? false);
     setAktif(2);
   };
 
-  /* Kaynak tipi değişince seçili kaynak geçersiz: cüzdan kimliği kart
-     listesinde yok. Sıfırlanmazsa "nakit + Bonus kartı" gibi bir kayıt kalır. */
   const kaynakTipiSec = (tip: KaynakTipi) => {
     setKaynakTipi(tip);
     setKaynakId(null);
@@ -193,14 +115,6 @@ export function GiderEkleSheet({
 
   const hazir = kategoriId !== null && kaynakId !== null && tutar.trim() !== "";
 
-  /*
-   * 🔴 20 Ağu 2026'ya kadar bu buton `onClick={kapat}` idi — sheet kapanıyor,
-   * hiçbir şey yazılmıyordu (`gelir-ekle-sheet.tsx` ile aynı hikâye).
-   *
-   * `odemeYontemi` gönderiliyor: nakit cüzdandan düşüyor, kart borcu artırıyor.
-   * Bakiye hesabı sunucuda tek çıkarmayla çözülüyor — kartın bakiyesi zaten
-   * negatif durduğu için aynı işlem borcu büyütüyor (`features/islemler`).
-   */
   const kaydet = async () => {
     if (kaydetKilidi.current) return;
     if (kategoriId === null || kaynakId === null || kaynakTipi === null) return;
@@ -215,8 +129,6 @@ export function GiderEkleSheet({
     setKaydediliyor(true);
     setHata(null);
 
-    /* `finally` ŞART — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde: ağ
-       koptuğunda çağrı fırlatıyor ve kilit hiç çözülmüyordu. */
     let sonuc: Awaited<ReturnType<typeof islemKaydet>>;
     try {
       sonuc = await islemKaydet({
@@ -226,11 +138,6 @@ export function GiderEkleSheet({
         kurusMetni: kurus.toString(),
         tarih,
         odemeYontemi: kaynakTipi,
-        /* Anahtar kapalıysa gün HİÇ gönderilmiyor: şemada `tekrar_gunu` null
-           "tekrarlamaz" demek, ikinci bir bayrak yok.
-
-           🔴 `Number()` YOK — gerekçe `gelir-ekle-sheet.tsx`teki ikizinde:
-           `"son"` sayıya çevrilince `NaN` oluyor ve doğrulamayı geçiyordu. */
         tekrarGunu: tekrarAcik ? tekrarGunu : undefined,
         not: not.trim() === "" ? undefined : not,
       });
@@ -241,7 +148,6 @@ export function GiderEkleSheet({
       setKaydediliyor(false);
     }
 
-    /* Hata sheet'in İÇİNDE kalıyor — düzeltme burada yapılacak. */
     if (sonuc.hata !== undefined) {
       setHata(sonuc.hata);
       return;
@@ -289,16 +195,12 @@ export function GiderEkleSheet({
                 etiket="Ödeme kaynağı"
               />
 
-              {/* Sonuç cümlesi seçimle birlikte beliriyor: kullanıcı kaydetmeden
-                  önce ne olacağını biliyor, sürprizle karşılaşmıyor. */}
               {kaynakTipi && (
                 <p className="text-footnote text-[var(--label-2)]">{KAYNAK_SONUCU[kaynakTipi]}</p>
               )}
 
               {kaynakTipi === "nakit" &&
                 (gorunenCuzdanlar.length === 0 ? (
-                  /* Kart dalındaki desenin aynısı: çıkmaz sokak bırakma,
-                     eksik olanı ekleme yolunu göster. */
                   <div className="flex flex-col items-start gap-2">
                     <p className="text-footnote text-[var(--label-2)]">
                       Hesap tanımlı değil. Nakit ödemenin nereden düşeceğini bilmek için önce bir
@@ -348,9 +250,6 @@ export function GiderEkleSheet({
             ac={() => setAktif(3)}
           >
             <div className="flex flex-col gap-4">
-              {/* Etikette "(₺)" YOK — işaret artık alanın kendi sağında.
-                  Tutar düzeltilince eski "Tutar geçerli değil." mesajı da
-                  gidiyor — bayat hata, düzeltilmiş alanın yanında duruyordu. */}
               <ParaGirdi
                 etiket="Tutar"
                 deger={tutar}

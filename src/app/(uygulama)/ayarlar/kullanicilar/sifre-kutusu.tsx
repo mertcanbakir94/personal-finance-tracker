@@ -4,19 +4,7 @@ import { useState } from "react";
 import { Ikon } from "@/components/ikon";
 import { Buton } from "@/components/ui/buton";
 
-/**
- * Tek seferlik şifre kutusu.
- *
- * 🔴 Şifre **bir kez** gösterilir ve saklanmaz. Yeniden gösterilebilseydi
- * veritabanında düz metin ya da geri döndürülebilir biçimde durması gerekirdi;
- * kaybolduğunda tek yol yeni şifre atamak.
- *
- * Kutu uyarı tonunda ve seçilebilir bir `<code>`. Sıradan bir metin satırı
- * olsaydı "bu bir daha gösterilmeyecek" cümlesi göz tarafından atlanırdı —
- * bedeli de kullanıcının hesabına hiç girememesi olurdu.
- *
- * Şifre elden iletilir; uygulama mail atmıyor, atmayacak (akış dokümanı §11).
- */
+/** One-time password box. The password is shown once and never stored. */
 export function SifreKutusu({ sifre, bitir }: { sifre: string; bitir: () => void }) {
   const [kopyalandi, setKopyalandi] = useState(false);
 
@@ -25,9 +13,8 @@ export function SifreKutusu({ sifre, bitir }: { sifre: string; bitir: () => void
       await navigator.clipboard.writeText(sifre);
       setKopyalandi(true);
     } catch {
-      /* Pano izni yoksa sessizce başarı gösterme: şifre zaten `select-all` bir
-         <code> içinde, elle seçilip kopyalanabilir. Buton "Kopyalandı"ya
-         dönmediği için yanlış bir başarı sinyali de verilmiyor. */
+      /* Without clipboard permission the button does not report success; the password can still
+         be selected. */
       setKopyalandi(false);
     }
   };

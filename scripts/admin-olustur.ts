@@ -1,25 +1,16 @@
 /**
- * Admin hesabı kurar — auth kullanıcısı + `profiller` satırı.
+ * Creates the admin account: the auth user and its `profiller` row.
  *
- * Çalıştırma (baştaki BOŞLUK kasıtlı: satır kabuk geçmişine girmesin):
+ * ADMIN_KULLANICI_ADI=admin ADMIN_AD="Admin" ADMIN_SIFRE='…' npm run admin:olustur
  *
- *     ADMIN_KULLANICI_ADI=mertcb ADMIN_AD="Mertcan Bakır" ADMIN_SIFRE='…' npm run admin:olustur
- *
- * ⚠️ Şifre hiçbir dosyaya yazılmaz, koda gömülmez, loglanmaz. Yalnızca ortam
- * değişkeninden okunup Supabase'e gönderilir.
- *
- * ⚠️ `service_role` anahtarı RLS'i tamamen atlar. Bu betik YALNIZCA elle,
- * yerelde çalıştırılır; uygulama kodunda bu anahtar kullanılmaz.
- *
- * Yeniden çalıştırılabilir: hesap varsa şifresini, profil varsa ad/rolü
- * günceller.
+ * The password is never written to a file or to the logs.
  */
 
 import { createClient } from "@supabase/supabase-js";
 
 const KULLANICI_ALAN_ADI = "kullanici.finance.mertcanbakir.com";
 const KULLANICI_ADI_DESENI = /^[a-z0-9_]{3,32}$/;
-/** Supabase'in alt sınırı 6; proje kuralı 12 (giris-ve-kullanici-yonetimi.md). */
+/** Supabase requires 6 characters; this project requires 12. */
 const EN_KISA_SIFRE = 12;
 
 function zorunlu(ad: string): string {
@@ -52,8 +43,7 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // ── auth kullanıcısı ──
-  // email_confirm: doğrulama maili GİTMEZ; adres zaten postalanamaz.
+  // Auth user. No confirmation email is sent because the address cannot receive mail.
   const { data: yeni, error: olusturmaHatasi } = await supabase.auth.admin.createUser({
     email: eposta,
     password: sifre,
@@ -63,7 +53,7 @@ async function main() {
   let kullaniciId = yeni?.user?.id;
 
   if (olusturmaHatasi) {
-    // Zaten varsa: listeden bul, şifresini güncelle
+    // If the user exists, update the password.
     const { data: liste, error: listeHatasi } = await supabase.auth.admin.listUsers({
       page: 1,
       perPage: 200,
@@ -95,7 +85,7 @@ async function main() {
     process.exit(1);
   }
 
-  // ── profiller satırı ──
+  // Profile row
   const { error: profilHatasi } = await supabase
     .from("profiller")
     .upsert({ id: kullaniciId, kullanici_adi: kullaniciAdi, ad, rol: "admin", aktif_mi: true });

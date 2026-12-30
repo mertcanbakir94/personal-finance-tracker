@@ -33,7 +33,7 @@ import {
   VARLIK_SINIFI_IKONU,
 } from "@/lib/portfoy-veri";
 
-/** `?gorunum=` — site-haritasi §5. Varsayılan `pozisyonlar`. */
+/** Values of `?gorunum=`; the default is `pozisyonlar`. */
 export type PortfoyGorunum = "pozisyonlar" | "lotlar";
 export type PortfoyDurum = "dolu" | "bos" | "yukleniyor";
 
@@ -48,13 +48,8 @@ const DELTA_RENK = {
   flat: "var(--label-2)",
 } as const;
 
-/** Lot rozeti — işlem yönünü METİN taşıyor, ton yalnızca destek (WCAG 1.4.1). */
 const LOT_TONU = { alis: "notr", satis: "uyari", temettu: "pozitif" } as const;
 
-/**
- * Grafik kartının veri yokken çizdiği hâl — kabuk duruyor, gövde değişiyor.
- * Kartı gizlemek kullanıcıya o analizin var olduğunu hiç öğretmezdi.
- */
 function BosGrafik({
   baslik,
   ikon,
@@ -75,7 +70,6 @@ function BosGrafik({
   );
 }
 
-/** Skeleton — spinner değil: yükleme sırasında düzen kaymasın (CLS < 0,1). */
 function Iskelet({ yukseklik }: { yukseklik: number }) {
   return (
     <div
@@ -86,7 +80,6 @@ function Iskelet({ yukseklik }: { yukseklik: number }) {
   );
 }
 
-/** Defter özetinin tek hücresi. */
 function DefterDegeri({
   etiket,
   deger,
@@ -109,13 +102,6 @@ function DefterDegeri({
   );
 }
 
-/**
- * Lot satırının alt metni.
- *
- * `birim` PARAMETRE olarak geliyor: eskiden modül seviyesindeki `pozisyonBul`
- * ile örnek diziden okunuyordu, ama pozisyonlar artık prop — modül kapsamından
- * erişilemez. Çözen taraf çağıran.
- */
 function lotAltMetni(lot: Lot, birim: string): string {
   if (lot.islem === "temettu") return `${tarihUzun(lot.tarih)} · ${lot.kurum ?? "—"}`;
 
@@ -127,25 +113,6 @@ function lotAltMetni(lot: Lot, birim: string): string {
   return parcalar.join(" · ");
 }
 
-/**
- * Portföy — pozisyon defteri ve varlık dağılımı.
- *
- * 🔴 **İKİ FARKLI TOPLAM VAR VE İKİSİ DE DOĞRU.** Ekran ikisini adlarıyla
- * ayırıyor, tek sayıya indirmiyor:
- *
- *   Portföy değeri (hero, donut) → yatırım **hesaplarının** bakiyesi. Vadeli
- *     mevduat da, fiyatı bugün çekilemeyen döviz de içinde; bakiye snapshot'ı
- *     fiyat gerektirmiyor.
- *   Pozisyon defteri (K/Z blokları) → yalnızca **fiyatlanan enstrümanlar**.
- *     Vadeli mevduatın piyasa fiyatı yok, USD'nin bugünkü kuru çekilemedi;
- *     ikisini de K/Z'ye katmak uydurma bir kesinlik olurdu (AGENTS §3).
- *
- * Tek toplam gösterilseydi ya portföyün üçte biri kaybolurdu ya da olmayan bir
- * fiyat varsayılırdı. İkisini yan yana, farkını yazarak göstermek dürüst olan.
- *
- * 🔴 Kısmi hata > tam hata: fiyatı eksik pozisyon ekranı patlatmıyor; kendi
- * kartında, sebebiyle ve çözüm yoluyla duruyor (site-haritasi §7).
- */
 export function PortfoyIcerik({
   gorunum,
   durum,
@@ -156,28 +123,14 @@ export function PortfoyIcerik({
 }: {
   gorunum: PortfoyGorunum;
   durum: PortfoyDurum;
-  /** AÇIK pozisyonlar — `features/yatirimlar/sorgular.ts`ten sunucuda geliyor. */
   pozisyonlar: readonly Pozisyon[];
-  /** Kapanmış pozisyonlarınki dâhil bütün lotlar — geçmiş görünümü için. */
   lotlar: readonly Lot[];
-  /** Hero grafiğinin günlük değer noktaları — aynı sorgu dosyasından. */
   degerNoktalari: readonly DegerNoktasi[];
-  /** Sembol → son bir yılın kapanışları (TL), sunucuda seyreltilmiş. */
   sparklineler: Readonly<Record<string, readonly number[]>>;
 }) {
   const ac = useAksiyon();
   const router = useRouter();
 
-  /*
-   * 🔴 ÖRNEK VERİ KAPISI KALKTI. Veri artık `yatirim_islemleri`nden, kullanıcının
-   * KENDİ oturumuyla ve RLS altında geliyor — kimse başkasının pozisyonunu
-   * göremiyor. `useOrnekVeri()` gerekliydi çünkü liste modül seviyesinde sabitti
-   * ve herkese aynı beş pozisyonu gösteriyordu; o sorun kaynağında çözüldü.
-   *
-   * 🔴 TÜRETMELER AYNI ADLARLA YEREL. `portfoyTuret()` tek doğruluk kaynağı
-   * (`lib/portfoy-turet.ts`); buradaki sabitler modül import'larını gölgeliyor,
-   * böylece aşağıdaki ~40 kullanım satırı dokunulmadan gerçek veriye geçti.
-   */
   const {
     fiyatliPozisyonlar,
     fiyatsizPozisyonlar,
@@ -198,45 +151,18 @@ export function PortfoyIcerik({
 
   const gorunenPozisyonlar = pozisyonlar;
 
-  /*
-   * Varsayılan "1 Ay": portföye bakan kullanıcının sorusu "son bir ayda ne
-   * oldu". 1 Yıl açılışta gürültülü, üstelik hero'daki 30 günlük delta ile
-   * grafiğin penceresi ayrışırdı.
-   */
   const [periyot, setPeriyot] = useState<PortfoyPeriyot>("aylik");
 
-  /*
-   * 🔴 TREND SERİSİ ARTIK GERÇEK.
-   *
-   * Önce `portfoyPeriyotlari` (sentetik rastgele yürüyüş) kullanılıyordu:
-   * 3.010 ₺'lik portföyün altında "+120.350 ₺" deltası ve milyonluk bir eksen
-   * çıkıyordu (ölçüldü). Sonra seri boşaltıldı — dürüsttü ama grafik boştu.
-   *
-   * Şimdi her nokta `Σ adet(gün) × as-of fiyat(gün)`ten türetiliyor
-   * (`features/yatirimlar/sorgular.ts › portfoyDegerSerisi`). Fiyat geçmişi ne
-   * kadar geriye gidiyorsa grafik o kadar; eksikliği `veri.aciklama` yazıyor.
-   */
   const periyotlar = useMemo(() => degerPeriyotlari(degerNoktalari), [degerNoktalari]);
   const veri = periyotlar[periyot];
   const sonDeger = degerNoktalari.at(-1);
 
-  /*
-   * Kartlardaki tazelik rozeti GERÇEK son fiyat gününden. Eskiden sabit
-   * "2026-08-07" yazıyordu: fiyatlar her akşam yenilenirken rozet kalıcı
-   * olarak "bayat" uyarısı veriyordu. Fiyatlı pozisyon yoksa rozet de yok.
-   */
   const sonFiyatTarihi = fiyatliPozisyonlar
     .map((p) => p.fiyatTarihi)
     .filter((t): t is string => t !== null)
     .sort()
     .at(-1);
 
-  /*
-   * Görünüm URL'de tutuluyor (site-haritasi §5): yenilenince kaybolmuyor,
-   * paylaşılabiliyor. `replace` + `scroll: false` — geri yığınını görünüm
-   * değişiklikleriyle doldurmak geri tuşunu işe yaramaz hâle getirirdi.
-   * Varsayılan görünümde parametre hiç yazılmıyor; temiz URL kanonik olan.
-   */
   const gorunumDegistir = (yeni: PortfoyGorunum) => {
     router.replace(yeni === "pozisyonlar" ? "/portfoy" : "/portfoy?gorunum=lotlar", {
       scroll: false,
@@ -244,24 +170,12 @@ export function PortfoyIcerik({
   };
 
   const sayfaAksiyonu = (
-    /*
-     * Portföy'ün "Ekle"si doğrudan **Yatırım** akışını açıyor, beş satırlık
-     * seçim listesini değil: bu ekranda eklenebilecek tek şey bir yatırım.
-     * Ara adım burada niyeti netleştirmiyor, yalnızca bir dokunuş ekliyor.
-     */
     <Buton boy="sm" onClick={() => ac("yatirim")}>
       <Ikon ad="plus" />
       Yatırım ekle
     </Buton>
   );
 
-  /*
-   * 🔴 BOŞ DURUM AÇIK POZİSYONA BAKIYOR. Tamamı satılmış pozisyon eskiden
-   * "0 adet · 0,00 ₺ · fiyat yok" satırı olarak listede kalıyor ve bu ekranı
-   * hiç açtırmıyordu. Artık sunucu kapalıları ayırıyor (`sorgular.ts`); ama
-   * geçmiş kaybolmasın diye lot görünümü açık kalıyor — yanlış girilmiş bir
-   * satışı düzeltmenin yolu oradan geçiyor.
-   */
   const gecmisVar = lotlar.length > 0;
   if (
     durum === "bos" ||
@@ -322,12 +236,7 @@ export function PortfoyIcerik({
 
   return (
     <Sayfa baslik="Portföy" ekleButonu={false} aksiyon={sayfaAksiyonu}>
-      {/*
-        Izgara Özet'le aynı kuralda: her satır 6/6, tam genişlik isteyen kart 12.
-        Dikey dikişler satırdan satıra kaymıyor — kayınca düzen keyfi görünür.
-      */}
       <div className="flex flex-col gap-4 md:grid md:grid-cols-12 md:gap-6">
-        {/* ── 1 · Hero: toplam yatırım değeri ── */}
         <Kart className="flex flex-col md:col-span-12 lg:col-span-6">
           <Metrik
             etiket="Portföy değeri"
@@ -338,19 +247,12 @@ export function PortfoyIcerik({
 
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-[var(--label-2)]">
             <Ikon ad="clock" boy={12} />
-            {/* Tarih ARTIK SABİT DEĞİL. "1 Ağu itibarıyla" örnek veri dönemin­den
-                kalmıştı ve fiyatlar her akşam yenilenirken yerinde duruyordu —
-                ekrandaki en yanıltıcı satır oydu. Nokta yoksa tarih de yok. */}
             {veri.aciklama}
             {sonDeger !== undefined && ` · ${tarih(sonDeger.tarih)} itibarıyla`}
             {fiyatsizPozisyonlar.length > 0 && (
               <Rozet ton="uyari">{fiyatsizPozisyonlar.length} pozisyon fiyatsız</Rozet>
             )}
           </p>
-          {/* 🔴 Fark KAZANÇ, değer farkı değil: dönemdeki alış eklenmiyor,
-              satış ve temettü düşülmüyor (`deger-serisi.ts`). Eskiden 5.000 ₺'lik
-              yeni alış "▲ +5.000 (+%50)" diye kazanç görünüyordu. Cümle, rakamın
-              neyi ölçtüğünü söylemek için burada. */}
           <p className="mt-0.5 text-caption-1 text-[var(--label-3)]">
             Fark yeni alım ve satışları saymaz; fiyat hareketini ve temettüyü gösterir.
           </p>
@@ -374,10 +276,6 @@ export function PortfoyIcerik({
           </div>
         </Kart>
 
-        {/* ── 2 · Varlık dağılımı ──
-            Hesap bakiyesinden besleniyor: vadeli mevduat ve fiyatı çekilemeyen
-            döviz de dilim oluyor. Pozisyon değerinden üretilseydi portföyün
-            üçte biri grafikte hiç görünmezdi. */}
         {yatirimDagilimi.length === 0 ? (
           <BosGrafik
             baslik="Varlık dağılımı"
@@ -396,10 +294,6 @@ export function PortfoyIcerik({
           </GrafikKart>
         )}
 
-        {/* ── 3 · Kâr/zarar katkısı ──
-            Boş olabiliyor: tek bir pozisyon bile fiyatlanamazsa katkı hesabı
-            dayanacak sayı bulamıyor. `YiginBar` boş veride `null` döndüğü için
-            kart aksi hâlde 240px'lik boş bir gövdeyle kalırdı. */}
         {kzKatkisi.length === 0 ? (
           <BosGrafik
             baslik="Kâr ve zarar katkısı"
@@ -436,7 +330,6 @@ export function PortfoyIcerik({
           </GrafikKart>
         )}
 
-        {/* ── 4 · Yıllara göre hareket — lot defterinin doğrudan özeti ── */}
         {yillikHareket.length === 0 ? (
           <BosGrafik
             baslik="Yıllara göre alım ve satım"
@@ -455,7 +348,6 @@ export function PortfoyIcerik({
           </GrafikKart>
         )}
 
-        {/* ── 5 · Pozisyon defteri özeti ── */}
         <Kart className="md:col-span-12">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="min-w-0 flex-1 text-headline">Pozisyon defteri</h2>
@@ -488,7 +380,6 @@ export function PortfoyIcerik({
           </p>
         </Kart>
 
-        {/* ── 6 · Fiyatı eksik pozisyonlar — kısmi hata, tam hata değil ── */}
         {fiyatsizPozisyonlar.length > 0 && (
           <ListeGrup
             baslik="Fiyatı eksik pozisyonlar"
@@ -542,7 +433,6 @@ export function PortfoyIcerik({
           </ListeGrup>
         )}
 
-        {/* ── 7 · Defter: pozisyon ya da lot görünümü (URL'de) ── */}
         <section className="flex flex-col gap-4 md:col-span-12">
           <div className="flex flex-wrap items-center gap-3 px-5">
             <h2 className="min-w-0 flex-1 text-headline">
@@ -602,8 +492,6 @@ export function PortfoyIcerik({
                           }
                           sag={
                             <span className="flex items-center gap-3">
-                              {/* Sparkline dekoratif: yönü anlatan asıl taşıyıcı
-                                  yanındaki yüzde metni (WCAG 1.4.1). */}
                               <Sparkline
                                 noktalar={sparklineler[p.sembol] ?? []}
                                 className="hidden sm:block"

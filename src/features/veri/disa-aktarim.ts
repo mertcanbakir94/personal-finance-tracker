@@ -5,33 +5,9 @@ import type { SorguHatasi } from "@/lib/yeniden-dene";
 import type { DisaAktarimVerisi, DisaSatir } from "./disa-aktarim-bicimi";
 import type { DisaTablo } from "./tipler";
 
-/**
- * Dışa aktarım OKUMASI — oturumdaki kullanıcının kendi finansal verisi.
- *
- * 🔴 KULLANICININ KENDİ OTURUMUYLA, SERVICE-ROLE İLE DEĞİL. Export bir okuma
- * ve RLS (`sahibi_hepsi`) kapsamı zaten doğru çiziyor. RLS'i bypass eden
- * anahtarla okunsaydı tek bir filtre hatası başka kullanıcıların verisini
- * birinin diskine yazardı (AGENTS §9-10). `user_id` filtresi RLS'in üstüne
- * AYRICA yazılıyor — RLS son savunma hattı, tek hat değil.
- *
- * 🔴 SAYFALI OKUMA (`tumSatirlariOku`). PostgREST 1000. satırdan sonrasını
- * sessizce kesiyor; tarihe göre sıralı bir işlem listesinde kesilen kısım EN
- * YENİ kayıtlar olurdu. Bir yedeğin eksik olduğunu kullanıcı ancak geri
- * yüklemeye çalıştığında anlardı.
- *
- * 🔴 YARIM YEDEK YOK. Herhangi bir tablo okunamazsa FIRLATIYOR; route 500
- * dönüyor. Eksik bir dosyayı "yedeğin hazır" diye indirmek, hiç indirmemekten
- * kötü.
- *
- * Para ve ondalık kolonlar `::text` ile okunuyor: `bigint` kuruş JSON'da sayı
- * olarak gelse float'a girerdi, `numeric(20,8)` ise hane kaybederdi.
- */
+/** Reads the user's own data for the export, with their own session, so RLS applies. */
 
-/**
- * Kolon seçimleri. Kuruş (`bigint`) ve ondalık (`numeric`) kolonlar metne
- * çevriliyor; diğerleri olduğu gibi. `user_id` yok — hepsi zaten oturumdaki
- * kullanıcının.
- */
+/** Column selections. Amounts are cast to text to keep their precision. */
 const SECIM = {
   hesaplar:
     "id, ad, tip, grup, para_birimi, kurum_anahtari, acilis_tarihi, acilis_bakiyesi::text, net_degere_dahil, negatif_bakiye_izinli, fiziksel_mi, aktif, ikon, renk, not_metni, created_at",
@@ -46,10 +22,7 @@ const SECIM = {
   enstrumanlar: "id, sembol, sinif, ad, para_birimi, birim",
 } as const;
 
-/**
- * `in.(…)` filtresinde tek istekte gönderilen kimlik sayısı. 100 uuid ≈ 3,7 KB
- * sorgu metni — URL sınırlarının rahatça altında.
- */
+/** Ids per `in.(…)` filter, to keep the URL short. */
 const IN_PARCASI = 100;
 
 type Sayfa<S> = (
@@ -57,7 +30,6 @@ type Sayfa<S> = (
   son: number,
 ) => PromiseLike<{ data: S[] | null; error: SorguHatasi | null }>;
 
-/** Bir tablonun tüm sayfaları; hata FIRLATIR (yarım yedek yok — başlık notu). */
 async function oku<S extends DisaSatir>(
   ad: string,
   sayfa: Sayfa<S>,
@@ -67,7 +39,6 @@ async function oku<S extends DisaSatir>(
   return data;
 }
 
-/** Kimlik listesini parçalara bölüp sırayla okur. Boş listede istek yok. */
 async function parcalarla(
   kimlikler: readonly string[],
   parcaOku: (parca: string[]) => Promise<readonly DisaSatir[]>,
@@ -82,12 +53,8 @@ async function parcalarla(
 const BOS: readonly DisaSatir[] = [];
 
 /**
- * İstenen tabloları okur; istenmeyenler boş döner.
- *
- * `hesaplar` HER ZAMAN okunuyor: CSV'deki hesap adları ve kredi kartı
- * ayrıntısının kapsamı ondan çıkıyor. Yatırım işlemi istenmişse işlemlerin
- * andığı enstrümanlar da (sembol, ad) yanında geliyor — kimlikler tek başına
- * dosyanın dışında hiçbir şey anlatmıyor.
+ * Reads the requested tables. `hesaplar` is always read, because other tables need the account
+ * names.
  */
 export async function disaAktarimVerisiniOku(
   kullaniciId: string,
@@ -96,7 +63,6 @@ export async function disaAktarimVerisiniOku(
   const supabase = await supabaseSunucu();
   const ister = (tablo: DisaTablo) => tablolar.includes(tablo);
 
-  /* Birbirinden bağımsız dört okuma — sıralı beklemenin sebebi yok. */
   const [hesaplar, islemler, bakiyeSnapshotlari, yatirimIslemleri] = await Promise.all([
     oku("hesaplar", (bas, son) =>
       supabase
@@ -142,11 +108,6 @@ export async function disaAktarimVerisiniOku(
       : BOS,
   ]);
 
-  /*
-   * `kredi_karti_detay`ta `user_id` yok; sahiplik hesap üzerinden
-   * (`20260806090100_rls.sql`). Filtre bu yüzden kullanıcının KENDİ hesap
-   * kimlikleriyle — RLS aynı sınırı ikinci kez çiziyor.
-   */
   const hesapKimlikleri = hesaplar.map((h) => String(h.id));
   const enstrumanKimlikleri = [...new Set(yatirimIslemleri.map((y) => String(y.enstruman_id)))];
 

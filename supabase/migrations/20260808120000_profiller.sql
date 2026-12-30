@@ -1,30 +1,21 @@
--- ════════════════════════════════════════════════════════════════
--- profiller — giriş akışının dayandığı tablo.
---
--- v0 şemasında YOKTU: kullanıcıya ait tablolar `auth.uid()` ile korunuyordu
--- ama kullanıcı adını, rolü ve "hesap kapalı" bilgisini tutan yer hiç
--- oluşturulmamıştı. Spesifikasyon: giris-ve-kullanici-yonetimi.md §profiller
--- ════════════════════════════════════════════════════════════════
+-- Profiles: username, role and active state for the sign-in flow.
 
 create extension if not exists citext;
 
 create table profiller (
   id            uuid primary key references auth.users(id) on delete cascade,
-  -- citext: "Mert" ile "mert" aynı kullanıcı adı sayılır
   kullanici_adi citext unique not null
                 check (kullanici_adi ~ '^[a-z0-9_]{3,32}$'),
   ad            text,
   rol           text not null default 'kullanici'
                 check (rol in ('admin', 'kullanici')),
-  -- Admin pasifleştirince oturum ilk istekte düşer; satır silinmez
   aktif_mi      boolean not null default true,
   olusturan     uuid references auth.users(id) on delete set null,
   olusturuldu   timestamptz not null default now()
 );
 
--- ── Rol kontrolü ──
--- `security definer` ŞART: politika `profiller`i okurken yine `profiller`e
--- bakarsa sonsuz özyineleme olur. Fonksiyon RLS'i atlayarak tek satır okur.
+-- The role check must be `security definer`; otherwise the policy on `profiller` would read its
+-- own table recursively.
 create or replace function public.admin_mi()
 returns boolean
 language sql
@@ -41,14 +32,11 @@ $$;
 revoke all on function public.admin_mi() from public;
 grant execute on function public.admin_mi() to authenticated;
 
--- ── RLS — tek kullanıcı olsan bile her tabloda açık ──
 alter table profiller enable row level security;
 
--- Kendi profilini okur (sidebar'daki ad, kullanıcı adı, rol)
 create policy "kendi_profili_okur" on profiller
   for select using (auth.uid() = id);
 
--- Kendi görünen adını değiştirebilir; rolünü ve aktifliğini DEĞİŞTİREMEZ
 create policy "kendi_adini_gunceller" on profiller
   for update using (auth.uid() = id)
   with check (
@@ -57,7 +45,6 @@ create policy "kendi_adini_gunceller" on profiller
     and aktif_mi = (select p.aktif_mi from profiller p where p.id = auth.uid())
   );
 
--- Admin tüm kullanıcıları yönetir (/ayarlar/kullanicilar)
 create policy "admin_hepsini_okur" on profiller
   for select using (public.admin_mi());
 

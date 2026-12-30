@@ -2,33 +2,14 @@
 
 import type { KatalogSinifi, KatalogSonucu } from "./tipler";
 
-/**
- * Enstrüman kataloğunda arama — istemci tarafı.
- *
- * 🔴 SUPABASE'E DOĞRUDAN GİTMEZ. İlk sürüm `supabaseTarayici()` ile tarayıcıdan
- *    sorguluyordu; CSP engelledi (ölçüldü, 12 Ağu 2026):
- *
- *        Refused to connect … violates directive: "connect-src 'self' ws:"
- *
- *    `proxy.ts` bunu bilerek kuruyor — tarayıcı Supabase'e hiç bağlanmaz.
- *    Sorgu artık kendi origin'imizdeki `/api/katalog` ucuna gidiyor; süzme,
- *    sıralama ve oturum kontrolü orada.
- *
- * Tipler `./tipler`'den yeniden dışa aktarılıyor: çağıran bileşenlerin import
- * satırları bu taşımadan etkilenmesin.
- */
+/** Client-side catalogue search. Calls the route handler instead of Supabase, because of the CSP. */
 
 export { SONUC_SINIRI } from "./tipler";
 export type { KatalogSinifi, KatalogSonucu };
 
 type Yanit = { sonuclar?: unknown };
 
-/**
- * Hem koda hem isme bakan arama.
- *
- * Boş sorguda ağa ÇIKMAZ, boş dizi döner. Çağıran ayrıca geciktiriyor ki her
- * tuş vuruşu bir istek başlatmasın (`components/form/sembol-arama.tsx`).
- */
+/** Searches by code and name. An empty query returns an empty list without a request. */
 export async function katalogAra(
   ham: string,
   sinif: KatalogSinifi,
@@ -43,8 +24,6 @@ export async function katalogAra(
   });
 
   if (!yanit.ok) {
-    /* Sunucu gövdeye ayrıntı yazmıyor (şema sızıntısı olmasın diye); burada da
-       durum kodundan fazlasını kullanıcıya taşımaya çalışmıyoruz. */
     throw new Error(`Katalog araması başarısız (${yanit.status})`);
   }
 

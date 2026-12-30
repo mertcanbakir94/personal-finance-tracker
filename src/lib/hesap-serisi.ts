@@ -1,20 +1,4 @@
-/**
- * Hesap bakiye serisi — snapshot geçmişinden türetilir.
- *
- * 🔴 Burada sentetik üreteç YOK (`net-servet-serisi.ts` / `portfoy-serisi.ts`'in
- * aksine). Hesap tarafında elde gerçek bir şey var: `Hesap.seri`, aylık bakiye
- * snapshot'ları. Uydurmak yerine olanı kullanmak doğru — hem sayılar tutuyor
- * hem Faz 2'de `bakiye_snapshotlari` tablosu birebir bunun yerine geçiyor.
- *
- * 🔴 SON İKİ NOKTA GERÇEK SAYILARA ÇİVİLİ:
- *   · son     = `hesap.bakiye`   (hero'daki rakamın aynısı)
- *   · son − 1 = `bakiye − fark`  (hero'daki 30 günlük deltanın aynısı)
- *
- * Ham `seri` bu iki kısıtı sağlamıyordu: örnek veride son adım 7.620 ₺ iken
- * `fark` 12.400 ₺ diyor. Grafiğin son basamağı hero'daki delta ile çelişince
- * kullanıcı hangisine güveneceğini bilemez. Önceki noktalar serinin ŞEKLİNİ
- * koruyacak biçimde ölçekleniyor — eğri aynı, uçları gerçeğe oturuyor.
- */
+/** Account balance series derived from the snapshots. */
 
 import type { AlanNoktasi } from "@/components/grafik/alan-grafik";
 import type { Hesap } from "./ornek-veri";
@@ -22,20 +6,12 @@ import type { Kurus } from "./para";
 import { ayFmt } from "./zaman-serisi";
 
 export interface Snapshot {
-  /** ISO `YYYY-MM-DD` — snapshot'ın alındığı gün */
   tarih: string;
   deger: Kurus;
-  /** Bir önceki snapshot'a göre değişim; ilk satırda `null` (kıyas yok) */
   fark: Kurus | null;
 }
 
-/**
- * ISO tarihten `ay` ay geri. Gün numarası korunuyor.
- *
- * `Date.UTC` bilerek: yerel saat kullanılsaydı DST geçişinde bir gün kayabilir
- * ve "1 Ağu" snapshot'ı "31 Tem" olarak görünebilirdi. Snapshot'ın günü
- * kullanıcının seçtiği gün, kaydırılmamalı.
- */
+/** Moves an ISO date back by `ay` months in UTC. */
 function ayGeri(iso: string, ay: number): string {
   const [y = 0, a = 1, g = 1] = iso.split("-").map(Number);
   const t = new Date(Date.UTC(y, a - 1 - ay, g));
@@ -44,7 +20,6 @@ function ayGeri(iso: string, ay: number): string {
   return `${t.getUTCFullYear()}-${ayMetni}-${gunMetni}`;
 }
 
-/** Kuruş değerler, kronolojik. Son iki nokta gerçeğe çivili, öncekiler ölçekli. */
 function degerler(hesap: Hesap): number[] {
   const n = hesap.seri.length;
   const son = Number(hesap.bakiye);
@@ -52,8 +27,6 @@ function degerler(hesap: Hesap): number[] {
 
   const oncekiAy = Number(hesap.bakiye - hesap.fark);
   const hamOnceki = (hesap.seri[n - 2] ?? 0) * 100;
-  /* Ölçek çivilenmiş noktadan çıkıyor. Ham değer sıfırsa (yeni açılmış hesap)
-     ölçek anlamsız — seri olduğu gibi bırakılıyor, sıfıra bölünmüyor. */
   const olcek = hamOnceki === 0 ? 1 : oncekiAy / hamOnceki;
 
   return hesap.seri.map((tlDegeri, i) => {
@@ -63,7 +36,6 @@ function degerler(hesap: Hesap): number[] {
   });
 }
 
-/** Snapshot geçmişi — eskiden yeniye, aylık. */
 export function hesapSnapshotlari(hesap: Hesap): Snapshot[] {
   const kurus = degerler(hesap);
   const n = kurus.length;
@@ -78,12 +50,7 @@ export function hesapSnapshotlari(hesap: Hesap): Snapshot[] {
   });
 }
 
-/**
- * Eksenli grafiğin serisi — kuruş.
- *
- * Etiket yalnızca ay adı: yedi nokta bir yıla bile yayılmıyor, gün numarası
- * eksende bilgi taşımadan yer kaplardı. Tam tarih snapshot listesinde zaten var.
- */
+/** Chart series in kuruş. */
 export function hesapSerisi(hesap: Hesap): AlanNoktasi[] {
   return hesapSnapshotlari(hesap).map((s) => ({
     etiket: ayFmt.format(new Date(s.tarih)),

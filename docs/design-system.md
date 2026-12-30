@@ -1,48 +1,10 @@
-# Design System — from Apple's iOS 27 UI Kit
+# Design System
 
-> **GitHub copy** — the canonical source is `02-tasarim/tokenlar/tasarim-sistemi.md`
-> (Turkish, in the project folder outside this repo). The two files are updated
-> together; this copy is the English version kept in the repo.
+Design tokens, components and interaction rules of the app. The visual language follows Apple's
+iOS 27 UI kit and Human Interface Guidelines (HIG). `src/styles/tokens.css` is the implementation.
 
-**August 6, 2026** · Sources: Apple's official **iOS & iPadOS 27** Figma UI Kit + the Human Interface Guidelines.
-This file is the single source for building the Figma library and for `src/styles/tokens.css`.
-
-> 👁 **Visual counterpart: [`components.html`](./components.html)** — every component
-> rendered with finance-tracker examples (net worth metric, account list, budget
-> progress, add-transaction sheet), in both themes. Open it
-> directly in a browser; it is self-contained and needs no build step.
-
-> **Where these values came from:** the **variable definitions in Apple's Figma
-> files were read directly** (`get_variable_defs`), and typography/component
-> rules were pulled from the HIG's own JSON data layer. These are first-hand
-> values — not guesses or community measurements.
->
-> **Working method:** token values (color, typography, spacing, Liquid Glass
-> parameters) and the design language come from the kit; the Figma library is
-> built with these values **in our own file**. The app **does not bundle SF Pro
-> font files or SF Symbols SVGs** — it uses the `system-ui` chain (which renders
-> real SF Pro on iPhone/Mac) and Phosphor icons. Same visual result, no
-> redistributed assets.
-
----
-
-## 0. 🔴 Corrections from earlier drafts
-
-Some values taken from community sources turned out to be **wrong.** Apple changed them in iOS 26/27:
-
-| What | Old (community) | **Actual (Apple Figma)** |
-|---|---|---|
-| System Blue | `#007AFF` | **`#0088FF`** |
-| System Indigo | `#5856D6` | **`#6155F5`** |
-| Cyan | (listed as teal `#5AC8FA`) | **`#00C0E8`** |
-| Letter-spacing unit | `em` | **points (pt)** |
-| Large Title tracking | `−0.031em` (negative) | **`+0.4pt` (POSITIVE)** |
-| Emphasized font weight | `600` | **`590`** |
-| Tab bar | Edge-to-edge bar | **Floating capsule** |
-| Section headers | `TEXT-TRANSFORM: UPPERCASE` | **Title-style — ALL CAPS removed in iOS 26** |
-| Sheet grabber | 36×5 | **58×4** |
-
-The last three are the most visible ones.
+SF Pro and SF Symbols are not bundled: text uses the `system-ui` font stack and icons come from
+Uicons.
 
 ---
 
@@ -60,7 +22,7 @@ From the Apple Figma `Accents`, `Labels`, `Backgrounds`, `Fills`, and `Separator
 | `Accents/Cyan` | **`#00C0E8`** | FX effect |
 | `Accents/Indigo` | **`#6155F5`** | Stocks |
 
-⚠️ **`#34C759` green fails contrast on small text** (~2.22:1 on white; WCAG AA wants 4.5:1). Use `font-weight: 590+` on delta figures and never make color the only signal (§7.2).
+**`#34C759` green fails contrast on small text** (~2.22:1 on white; WCAG AA wants 4.5:1). Use `font-weight: 590+` on delta figures and never make color the only signal (§7.2).
 
 ### 1.2 Labels / Backgrounds / Fills / Separators
 
@@ -128,7 +90,7 @@ Text/icons sitting on a Liquid Glass surface use the **vibrant** variant, not th
 }
 ```
 
-### 1.4b 🔴 Action family — the colors that carry text and fills
+### 1.4b Action family — the colors that carry text and fills
 
 Apple's raw accents fail WCAG AA in light mode when used as **text** or as a
 **fill under white text**. Measured on white:
@@ -169,7 +131,7 @@ The tokens ship at **75% / 62%** light and **60% / 50%** dark → 5.16:1, 3.62:1
 5.95:1, 4.55:1. Tertiary is deliberately held to the 3:1 UI threshold: it is
 placeholder and disabled text, never body copy.
 
-### 1.5 🔴 Grouped-list inversion
+### 1.5 Grouped-list inversion
 
 - **Light:** background is **gray** `#F2F2F7`, cards are **white** `#FFFFFF`
 - **Dark:** background is `#1C1C1E`, cards are `#2C2C2E`
@@ -182,7 +144,7 @@ official dark grouped palettes:
 | | Background | Card | In-card separator |
 |---|---|---|---|
 | Base | `#000000` | `#1C1C1E` | `#2C2C2E` |
-| **Elevated** ✅ | `#1C1C1E` | `#2C2C2E` | `#3A3A3C` |
+| **Elevated** | `#1C1C1E` | `#2C2C2E` | `#3A3A3C` |
 
 The base set is right for iOS on OLED but wrong inside a desktop window —
 macOS window backgrounds are never pure black. The tones in System Settings and
@@ -218,9 +180,9 @@ Rule: positive is always green, negative always red, gold always yellow — on e
 
 iPhone and Mac render **real SF Pro** — no font files are distributed, so no licensing issue. Other devices get Inter (~88% metric match to SF Pro, SIL OFL).
 
-⚠️ Add `font-synthesis-weight: none;` — the browser must not fake bold weights.
+Add `font-synthesis-weight: none;` — the browser must not fake bold weights.
 
-### 2.2 Type scale — iOS (first-hand, HIG `typography.json`)
+### 2.2 Type scale — iOS
 
 | Style | Size | Leading | Regular | Emphasized | Tracking (Figma) |
 |---|---|---|---|---|---|
@@ -244,12 +206,8 @@ iPhone and Mac render **real SF Pro** — no font files are distributed, so no l
 
 ### 2.3 Tailwind v4 tokens
 
-🔴 **Tracking is per-size — one value is wrong somewhere.** Every style ships
-three numbers, not two: size, line-height **and** tracking. Until 17 Aug 2026
-only four styles carried a tracking token here; the other seven inherited the
-body's `−0.43pt`, so an 11px tab-bar label was drawn with tightening computed
-for 17px text. The correct value at 13px is `−0.08pt` — one fifth of what it
-was inheriting. Conversion: `em = pt ÷ size`.
+Every style defines size, line height **and** tracking, because tracking depends on the size.
+Conversion: `em = pt ÷ size`.
 
 ```css
 @theme {
@@ -294,7 +252,7 @@ The ramp travels **+0.4 → −0.45 → +0.06**: it tightens as type grows, peak
 around 20px, then opens back up as type shrinks. Caption 1 (12px) is exactly
 neutral.
 
-### 2.4 🔴 Tabular figures — non-negotiable
+### 2.4 Tabular figures — non-negotiable
 
 ```css
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
@@ -328,7 +286,7 @@ Apple defines this in Figma as **numeric variables** — no guessing needed:
 | `Liquid Glass/Opacity` | **25** | Material opacity |
 | `Scroll Edge Effect/Blur Radius` | **10** | Blur that appears when content scrolls under glass |
 
-### 3.0 🔴 Material weight carries hierarchy
+### 3.0 Material weight carries hierarchy
 
 Two rules decide which frost a surface gets — and they are about the surface,
 not the class name:
@@ -338,7 +296,7 @@ not the class name:
 2. **What's *underneath* counts too.** Over busy or text-heavy content a surface
    needs heavier material to separate; over a plain fill it doesn't.
 
-Shipped mapping (17 Aug 2026):
+Mapping:
 
 | Surface | Class | Frost | Why |
 |---|---|---|---|
@@ -349,12 +307,7 @@ Shipped mapping (17 Aug 2026):
 | Tab bar capsule | `glass-nav` | blur 14 | Figma reference 233:170, no border |
 | Top bar band | `scroll-edge-ust` | blur 28 | Its own recipe, not a glass class |
 
-> ⚠️ This mapping was **inverted in code until 17 Aug 2026**: the sheet wore
-> `glass` (Frost 6) while the 11px tooltip wore `glass-medium` (Frost 16) — the
-> largest surface had the thinnest material. This document already said
-> "sheet/modal frost = 16"; the code disagreed with it.
-
-> 🔴 **Never stack a light translucent surface on another** — legibility
+> **Never stack a light translucent surface on another** — legibility
 > collapses. That is why the menu layer inside a sheet is flat `--bg-card`.
 
 ### 3.1 Web equivalent
@@ -386,10 +339,9 @@ Shipped mapping (17 Aug 2026):
 }
 ```
 
-> 🔴 **The band's fill is the page background (`--bg-grouped`), not a lighter
-> surface colour.** The shipped version is `scroll-edge-ust` in `globals.css`.
+> The band uses the page background (`--bg-grouped`). See `scroll-edge-ust` in `globals.css`.
 
-### 3.2 🔴 Glass must have an off switch — three preference signals
+### 3.2 Glass must have an off switch — three preference signals
 
 Reduce Motion is not the only accessibility switch. iOS and macOS expose three,
 independently togglable, and the last two aim squarely at what this system leans
@@ -424,11 +376,11 @@ Implementation notes:
 > The band is `z-20` and the sidebar `z-40`, so it passes **underneath** the
 > sidebar.
 
-### 3.2 HIG rule: where it's used
+### 3.3 HIG rule: where it's used
 
 **Only in the navigation and control layer** — tab bar, toolbar, sheet header, floating button. **Never in the content area.** This is Apple's own rule; the two-layer split is the whole logic of Liquid Glass.
 
-### 3.3 Realistic expectations
+### 3.4 Realistic expectations
 
 True refraction (`Refraction: 70`) is possible on the web with SVG `feDisplacementMap` + `backdrop-filter` — **but only in Chromium.** Safari doesn't support it, so it won't work on iPhone. Don't attempt it.
 
@@ -478,9 +430,9 @@ Good news: most of what sells Liquid Glass is **rim light + blur + saturate + la
 
 ---
 
-## 5. 🔴 Tab bar — a floating capsule since iOS 26/27
+## 5. Tab bar — a floating capsule since iOS 26/27
 
-Verified against the example in Apple's Figma file: **the tab bar is no longer an edge-to-edge bar; it floats above the content as a capsule.** A separate, detached round button (search/action) sits to its right.
+**The tab bar is no longer an edge-to-edge bar; it floats above the content as a capsule.** A separate, detached round button (search/action) sits to its right.
 
 HIG verbatim:
 > **Position:** *"Floats above content at bottom of screen"*
@@ -518,19 +470,16 @@ HIG verbatim:
 - ❌ *"Don't hide the tab bar"* (except modals)
 - ❌ *"Don't create overflow tabs"* — no "More" tab
 - ❌ *"Don't disable or hide tab bar buttons"* — if there's no content, **explain why**, don't disable the button
-- ✅ Labels are **required**; prefer single words
-- ✅ **5 or fewer** tabs
+- Labels are **required**; prefer single words
+- **5 or fewer** tabs
 
-⚠️ **Do NOT implement minimize-on-scroll here.** The HIG allows it, but losing navigation while scanning financial tables is costly. The capsule stays fixed.
+**Do NOT implement minimize-on-scroll here.** The HIG allows it, but losing navigation while scanning financial tables is costly. The capsule stays fixed.
 
-### 5.2 Our tab bar — measured from our own Figma file
+### 5.2 Our tab bar
 
 **4 tabs + a detached action button:** Overview · Portfolio · Budget · Settings, with a detached round **+** (add transaction) on the right.
 
-This satisfies the HIG's "don't use tab bars for actions" rule and follows the detached-button pattern in Apple's own example. The earlier "center + button" design violated the HIG.
-
-Redesigned **August 7, 2026** against the project's own Figma file
-(`9TShd3O9Ef9jnGJVOzSQY5`, node `233:170`). Every number below is first-hand:
+This satisfies the HIG's "don't use tab bars for actions" rule and follows the detached-button pattern in Apple's own example.
 
 | Part | Value |
 |---|---|
@@ -545,22 +494,14 @@ Redesigned **August 7, 2026** against the project's own Figma file
 | Gap capsule ↔ button | **8** |
 | Action button | **62 × 62** solid `--blue-aksiyon` circle, white 28 icon, `0 8px 15px rgb(0 0 0 / .16)` |
 
-Two things changed from the first implementation: the selected tab now sits on a
-**tinted capsule** rather than only changing colour, and the action button is a
-**solid blue circle** rather than glass. The capsule **slides** between tabs on
-`translateX`, so position becomes a second selection signal alongside colour —
-useful when colour alone is hard to read.
-
-⚠️ The Figma frame labels its second tab **İşlemler**; the code keeps
-**Portföy**. That is deliberate: `03-urun/akislar/site-haritasi.md` puts
-`/islemler` in V1 and hides it in V0, so the route contract wins over the mock.
-Labels come from `src/config/site.ts`.
+The selected tab sits on a tinted capsule that slides between tabs, so position is a second
+selection signal alongside colour. Labels come from `src/config/site.ts`.
 
 ---
 
 ## 6. Lists and cards
 
-### 6.1 🔴 Section headers are NO LONGER ALL CAPS
+### 6.1 Section headers use title case
 
 Apple's `adopting-liquid-glass` document, verbatim:
 > *"Adopt **title-style capitalization** for section headers (**no ALL CAPS**). Use FormStyle/grouped for forms. **Larger row height and padding. Increased corner radius for sections.**"*
@@ -569,7 +510,7 @@ Apple's `adopting-liquid-glass` document, verbatim:
 .section-header{
   font-size: var(--text-subhead);   /* 15 */
   font-weight: 590;
-  color: var(--label);              /* used to be label-2 + uppercase */
+  color: var(--label);              /* title case, not uppercase */
   /* text-transform: uppercase; ← DO NOT USE */
   margin: 24px 4px 8px;
 }
@@ -605,7 +546,7 @@ Apple's `adopting-liquid-glass` document, verbatim:
 
 ## 7. Presenting financial data
 
-The HIG has no "financial UI" section — but the Charts and Entering Data sections carry directly applicable rules (all first-hand).
+The HIG has no "financial UI" section — but the Charts and Entering Data sections carry directly applicable rules.
 
 ### 7.1 Rules
 
@@ -644,15 +585,9 @@ The HIG has no "financial UI" section — but the Charts and Entering Data secti
 .metric__delta--up{ color:var(--green) } .metric__delta--down{ color:var(--red) }
 ```
 
-⚠️ **Correction (Aug 7, 2026).** An earlier version of this file claimed that
-`font-weight: 590` "pushes the green past its contrast threshold." **That is
-false** — font weight does not change a contrast ratio at all, and WCAG's
-large-text exemption (3:1) needs ≥18.66px **bold** or ≥24px, which a 16px/590
-callout is not. `#34C759` on white measures **2.22:1** and fails outright.
-What actually carries the delta is `--green-metin` / `--red-metin` from the
-action family (§1.7): 5.40:1 and 6.02:1. The ▲/▼ + sign + `sr-only` text
-remains required, but it satisfies WCAG 1.4.1 (use of color), not 1.4.3
-(contrast) — the two are separate obligations.
+`#34C759` on white measures 2.22:1 and fails WCAG AA, so changes use `--green-metin` and
+`--red-metin` from the action family (§1.4b). The arrow, the sign and the screen reader text are
+still required, because colour must not be the only signal (WCAG 1.4.1).
 
 (In the app itself, user-facing copy and number formatting are Turkish `tr-TR`; the English strings above are documentation examples.)
 
@@ -685,14 +620,10 @@ never get a stuck hover state; no extra guard is needed.
    In dark mode the fill **does not change**: every lighter candidate drops the
    white label below AA (best was 4.46:1), and darkening pushes the button's own
    boundary against the card under 3:1. Dark mode gets its feedback from motion.
-2. **Tinted-destructive** (`yikici-renkli`) never changes background — lightening
-   it drops `--red-metin` below AA. Motion only. ⚠️ This used to cover the whole
-   "accent-text button" family; since **12 Aug 2026** the secondary variant
-   (`renkli`) is **neutral gray** (`--fill-2` + `--label`), not a pale blue tint,
-   so it *can* darken on hover — full-contrast label, no AA ceiling. The
-   transparent `plain`/`duz` variant was removed in the same decision.
+2. **Tinted-destructive** (`yikici-renkli`) never changes background, because lightening it drops
+   `--red-metin` below AA. The secondary variant (`renkli`) is neutral gray and can darken.
 3. **List rows, sidebar items** take the neutral `--hover-yuzey` layer.
-   ⚠️ In dark mode that layer **darkens rather than lightens**: lightening
+   In dark mode that layer **darkens rather than lightens**: lightening
    measured 3.71:1 for accent text on the hovered row, darkening measured 5.06:1.
 
 Shared motion language: `hover` lifts by 1px with a soft shadow, `active`
@@ -706,29 +637,11 @@ that highlights under the cursor is a false affordance — `ListeSatir` opts in 
 
 ## 9. Icons
 
-**Uicons by Flaticon — Solid** (`fi-sr-*`), on a 24×24 canvas. Replaced Phosphor
-on August 7, 2026; `@phosphor-icons/react` has been removed from the project.
+**Uicons by Flaticon, Solid** (`fi-sr-*`). To add an icon, add a line to
+`src/components/ikon/kullanilan.json`, place its SVG in `src/components/ikon/kaynak/` and run
+`npm run ikon:uret`. The script extracts the path data into `yollar.ts` and can be run repeatedly.
 
-The **full 5,059-icon set now lives in the project** at
-`05-asset/ikon/uicons-solid-rounded/` (outside the git repo). The pipeline:
-
-```
-kullanilan.json  →  05-asset/.../svg/fi-sr-*.svg  →  kaynak/*.svg  →  yollar.ts
-```
-
-**Adding an icon is two steps:** find the name under
-`05-asset/ikon/uicons-solid-rounded/svg/`, add a line to
-`src/components/ikon/kullanilan.json`, then run:
-
-```bash
-npm run ikon:uret
-```
-
-The script copies the SVG into `kaynak/` (committed, so the repo can still
-regenerate without the asset folder), adds a `<title>`, extracts the path data
-and formats the output. Nothing is drawn by hand. Re-running is idempotent.
-
-⚠️ **The webfont is deliberately unused.** The set ships `.woff2` (~502 KB),
+**The webfont is deliberately unused.** The set ships `.woff2` (~502 KB),
 `.woff` and `.eot`, but a font loads all 5,059 glyphs to render the ~21 we
 use — against a ~130 KB gzip budget. Embedding only the listed paths costs
 **4.7 KB gzip** and adds no network request.
@@ -740,9 +653,7 @@ use — against a ~130 KB gzip budget. Embedding only the listed paths costs
   its own `kutu`; `viewBox` scaling makes them render identically at the same
   pixel size.
 - **Glyphs fill their canvas edge to edge** — measured 99.6–100.1% across all
-  21 in use. That is why no per-icon normalisation transform is needed here
-  (the earlier Figma exports varied 64–83% and did need one), and why the tab
-  bar draws an 18px glyph inside a 28px slot rather than a 28px glyph.
+  21 in use. That is why the tab bar draws an 18px glyph inside a 28px slot rather than a 28px glyph.
 
 ```tsx
 import { Ikon } from "@/components/ikon";
@@ -757,128 +668,25 @@ text, so it follows whatever token that context uses (`--label`, `--blue-metin`,
 
 **Sizes:** tab bar 28 · sidebar and list 20 · inside a button 18 · chevron 14.
 
-### 9.1 🔴 Two constraints worth knowing
+### 9.1 Notes
 
-1. **Single weight.** Only the *Solid* page of the Figma file was reachable
-   (`get_metadata` on the file lists just one page, which is misleading, and the
-   regular `fi-rr-*` set would need the file open in the Figma desktop app).
-   So the Phosphor pattern of *outline when unselected, filled when selected* is
-   gone. Selection is now carried by **colour and position** instead — the tab
-   bar's sliding tinted capsule, which the Figma reference does the same way.
-2. **⚠️ Attribution is required.** Uicons is free for commercial use *with
-   attribution*; the paid tier removes that. An attribution line
-   ("Uicons by Flaticon", linking to flaticon.com/uicons) must appear in the app
-   — Settings › About is the natural home. This is a licence obligation, not a
-   nicety. Phosphor (MIT) had no such requirement, so this is a new obligation
-   the icon switch introduced.
+- Only the solid style is used. Selection is shown with colour and position.
+- Uicons requires attribution: "Uicons by Flaticon".
 
 ---
 
-## 10. Component inventory
+## 10. Components (`src/components/ui/`)
 
-Build in Figma in this order:
+File names are in Turkish; this table maps them to their purpose.
 
-| # | Component | Variants |
+| Component | File | Notes |
 |---|---|---|
-| 1 | Text | 11 styles (§2.2) |
-| 2 | Icon | regular / fill · 20/24/26 |
-| 3 | Button | filled / **neutral secondary** / destructive / tinted-destructive · sm/md/lg · min 44px (`plain` removed 12 Aug 2026) |
-| 4 | Input | text / number / currency / date / **password** (show-hide icon) · **min 16px font** |
-| 5 | SegmentedControl | 2–4 segments |
-| 6 | Card | plain / inset grouped · radius 18 |
-| 7 | ListRow | 44 / 58 / with icon / with chevron |
-| 8 | StatTile | big number + delta (▲/▼ + sign) |
-| 9 | ChartCard | title + chart + `price_date` badge · fixed min-h |
-| 10 | ProgressBar | normal / warning / overrun + **pace line** |
-| 11 | Badge | neutral / positive / negative / warning |
-| 12 | **TabBar** | **floating capsule, 4 tabs + detached + button** |
-| 13 | NavBar | large title / inline · scroll edge effect |
-| 14 | Sheet | half / full · grabber 58×4 · radius 28 |
-| 14b | **Alert** | **destructive confirmation · ~300px · radius 14 · no ✕, no drag** |
-| 15 | EmptyState | icon + title + description + CTA |
-| 16 | **SortableList** | reorder handle + ▲▼ buttons · 60px rows · 4pt drag threshold |
-
-### 10.1 Screens
-
-> **The single source for the route tree and drawing order:**
-> `03-urun/akislar/site-haritasi.md` — V0's 11 screens, the protection matrix,
-> page-vs-sheet decisions, and each screen's **four states** (empty · loading ·
-> error · full) live there. Flows: `03-urun/akislar/kullanici-akislari.md`
->
-> The table below gives each screen's **layout language**, not the list.
-
-Each screen is drawn **mobile first (390×844), then desktop (1440)**:
-
-| Screen | Mobile | Desktop |
-|---|---|---|
-| **Sign-in** | Single centered card, **no** tab bar | Centered card, max 400px, **no** sidebar |
-| Overview | Vertical card flow, large title | 12-column grid, sidebar |
-| Portfolio | Position cards | Table + side panel |
-| Transactions | Day-grouped plain list → sheet | Data table + filters |
-| Budget | Category progress list | Grid + trend |
-| Add Transaction | Full-screen sheet | Modal |
-| Settings | Inset grouped | Sidebar + content |
-| **Users** (admin) | ListRow + add/edit via sheet | Table + side panel |
-
-### 10.2 Sign-in screen — rules
-
-Lives **outside** the app shell: no navigation, no tab bar, no sidebar.
-Don't show navigation to someone who isn't signed in.
-
-| Rule | Value | Why |
-|---|---|---|
-| Fields | **username** + password. That's it | E-mail is never collected — the client generates a synthetic address |
-| Input font | **min 16px** | Below that, iOS auto-zooms (§HIG) |
-| Touch target | min 44×44 | HIG |
-| `autocomplete` | `username` · `current-password` | Password managers expect these |
-| Error display | Single line **above** the form, `--red` | Don't put separate errors under each field — it reveals which one was wrong |
-| Button state | `disabled` when empty, spinner while submitting | Double-submit guard |
-| Autofocus | Username field on desktop | Not on mobile — the keyboard covers the screen |
-
-🔴 **Not present on this screen:** "Create account", "Forgot password",
-"Sign in with Google", "Remember me". None — not even as links. Rationale:
-`03-urun/akislar/giris-ve-kullanici-yonetimi.md` §1.
-
-A lock icon with the `--blue` accent above the card plus the app name is enough
-branding. In dark mode the card is `--bg-card`, the background `--bg-grouped`
-(§1.5 inversion).
-
----
-
-## 11. Figma setup order
-
-1. New file → **Variables**
-2. `Color` collection, Light + Dark modes: every token in §1 (Accents, Labels, Vibrant, Backgrounds, Fills, Separators)
-3. `Number` collection: spacing §4.1, radius §4.2, layout measures §4
-4. **Text styles:** the 11 styles in §2.2
-5. **Effect styles:** the glass levels in §3.1
-6. Components in the §10 order
-7. Screens in the §10.1 order
-8. Export → `02-tasarim/ekranlar/`
-
-> Keep Apple's kit **open as a reference** — check it whenever a measurement or behavior needs verifying. Build the components in our own file.
-
----
-
-## 12. Component inventory — code status (`src/components/ui/`)
-
-> A separate **macOS desktop density layer** (13pt type ramp, 24pt controls,
-> 42pt rows, `--text-mac-*` / `--radius-mac` tokens) was built on Aug 7 2026 and
-> **removed the same day** as unnecessary. The iOS scale now applies at every
-> width; `md:` is used only for *layout* — sidebar vs tab bar, sheet vs modal.
-> Recover it from git history if desktop ever needs its own density.
-
-Code identifiers and file names are Turkish by project convention (see
-`AGENTS.md`); this table maps them to the §10 inventory.
-
-| Component (§10) | File | Notes |
-|---|---|---|
-| Notification banner | `bildirim.tsx` + `layout/bildirimler.tsx` | success/error/warning/info · auto-dismiss, pauses on hover — see §14 |
-| Button | `buton.tsx` | `dolgulu` / `renkli` / `yikici` / `yikici-renkli` · sm/md/lg. **Secondary is neutral gray, not a pale blue tint** (12 Aug 2026): side by side — "Sat" vs "Düzenle", "Vazgeç" vs "Kaydı sil" — two blues competed and neither read as primary. Accent colour belongs to *one* action. The transparent `duz` variant was deleted rather than left empty, so nobody reintroduces the same problem. `sm` is visually 32 but 44 to the finger via `::after` (vertical ±6 only — widening sideways would steal the neighbour's tap) |
+| Notification banner | `bildirim.tsx` + `layout/bildirimler.tsx` | success/error/warning/info · auto-dismiss, pauses on hover — see §13 |
+| Button | `buton.tsx` | `dolgulu` / `renkli` / `yikici` / `yikici-renkli` · sm/md/lg. **Secondary is neutral gray, not a pale blue tint**: side by side — "Sat" vs "Düzenle", "Vazgeç" vs "Kaydı sil" — two blues competed and neither read as primary. Accent colour belongs to *one* action. `sm` is visually 32 but 44 to the finger via `::after` (vertical ±6 only — widening sideways would steal the neighbour's tap) |
 | Card | `kart.tsx` | radius 18, content layer (no glass) |
 | ListRow | `liste.tsx` | `ListeGrup` + `ListeSatir`, 44→42 |
 | Input | `girdi.tsx` | filled field, min 16px font (below that iOS auto-zooms) |
-| Toggle | `anahtar.tsx` | iOS 27 capsule geometry, first-hand · track 64×28 |
+| Toggle | `anahtar.tsx` | iOS 27 capsule geometry, track 64×28 |
 | Theme toggle | `tema-anahtari.tsx` | icon-only · track 44×26 (fits the 48px collapsed rail) · visual state driven by CSS, not React |
 | SegmentedControl | `segmentli-kontrol.tsx` | capsule, native radio semantics |
 | Badge | `rozet.tsx` | neutral/positive/negative/warning |
@@ -898,13 +706,10 @@ Code identifiers and file names are Turkish by project convention (see
 | **BarList** | `../grafik/bar-liste.tsx` | category split · pure SVG/CSS · scales to the largest slice, not the total |
 | **Sparkline** | `../grafik/sparkline.tsx` | row trend · pure SVG · decorative unless `etiket` is given |
 | **Series layer** | `../grafik/seri.ts`, `ipucu.tsx` | `--seri-*` palette, "Diğer" grouping, shared tooltip |
-| TabBar | `../layout/tab-bar.tsx` | ✓ pre-existing |
-| Sidebar | `../layout/sidebar.tsx` | ✓ pre-existing |
+| TabBar | `../layout/tab-bar.tsx` | Mobile and desktop navigation |
+| Sidebar | `../layout/sidebar.tsx` | Mobile and desktop navigation |
 
-The §10 inventory is now complete in code. Helper: `src/lib/sinif.ts`
-(dependency-free class joiner).
-
-**Implementation notes worth keeping:**
+**Implementation notes:**
 
 - **NavBar collapse uses `IntersectionObserver`, not a scroll handler.** A scroll
   listener fires on every frame and janks; the observer only wakes at the
@@ -922,22 +727,28 @@ The §10 inventory is now complete in code. Helper: `src/lib/sinif.ts`
 
 ---
 
-## 13. Web-app verification — finance.mertcanbakir.com
+## 11. Sign-in screen
 
-Verified **August 7, 2026** against the production target (Next.js 16 static
-build on Vercel, custom domain `finance.mertcanbakir.com`).
+Lives **outside** the app shell: no navigation, no tab bar, no sidebar.
+Don't show navigation to someone who isn't signed in.
 
-### 13.1 Build & budget
+| Rule | Value | Why |
+|---|---|---|
+| Fields | **username** + password. That's it | E-mail is never collected — the client generates a synthetic address |
+| Input font | **min 16px** | Below that, iOS auto-zooms |
+| Touch target | min 44×44 | HIG |
+| `autocomplete` | `username` · `current-password` | Password managers expect these |
+| Error display | Single line **above** the form, `--red` | Don't put separate errors under each field — it reveals which one was wrong |
+| Button state | `disabled` when empty, spinner while submitting | Double-submit guard |
+| Autofocus | Username field on desktop | Not on mobile — the keyboard covers the screen |
 
-| Check | Result |
-|---|---|
-| `next build` (Turbopack, production) | ✅ compiles, all routes prerender |
-| `tsc --noEmit` | ✅ clean |
-| Biome lint | ✅ clean (a11y rule drove SegmentedControl to native radios) |
-| CSS bundle (gzip) | **~6.1 KB** — budget is 30 KB |
-| Added JS dependencies | **0** — the whole system is CSS tokens + markup |
+There is no sign-up, password reset, social sign-in or "remember me".
 
-### 13.2 Browser support of the CSS features used
+---
+
+## 12. Browser support and contrast
+
+### 12.1 Browser support of the CSS features used
 
 | Feature | Needed by | Support |
 |---|---|---|
@@ -949,20 +760,17 @@ build on Vercel, custom domain `finance.mertcanbakir.com`).
 | `env(safe-area-inset-*)` | floating tab bar | iOS Safari (target device) |
 | variable `font-weight: 590` | emphasized text | SF Pro (system) and Inter are variable fonts |
 | `<dialog>` + `showModal()` | Sheet | Chrome 37+, Safari 15.4+, Firefox 98+ |
-| `@starting-style` + `transition-behavior: allow-discrete` | Alert enter/exit | Chrome 117+, Safari 17.4+, Firefox 129+. **Load-bearing for the exit only**: `close()` applies `display:none` in the same frame, so without the discrete `display`/`overlay` transitions the closing animation never plays. Degrades to an instant close, which is what the pre-2026 sheet did anyway |
+| `@starting-style` + `transition-behavior: allow-discrete` | Alert enter/exit | Chrome 117+, Safari 17.4+, Firefox 129+. **Load-bearing for the exit only**: `close()` applies `display:none` in the same frame, so without the discrete `display`/`overlay` transitions the closing animation never plays. Degrades to an instant close |
 | `IntersectionObserver` | NavBar collapse | universal in modern browsers |
 | `svh` units | Sheet heights | Chrome 108+, Safari 15.4+, Firefox 101+ |
 
 No feature below Baseline 2024 is load-bearing; the only progressive
 enhancement is glass blur (degrades to a translucent solid).
 
-### 13.3 Contrast audit — every pair measured
+### 12.2 Contrast audit
 
-Audited **August 7, 2026**. All 20 text/background pairs the components
-actually produce were computed (WCAG 2.x relative luminance, alpha values
-composited against their real backdrop) rather than eyeballed. Nine failed and
-were fixed via the action family (§1.4b); the table below is the state after
-the fix.
+All text and background pairs used by the components, measured with alpha values composited
+against their real background.
 
 | Pair | Light | Dark |
 |---|---|---|
@@ -978,22 +786,9 @@ the fix.
 | `--blue-metin` on 15% blue tint (tinted button) | 4.84:1 | — |
 | `--red` error outline (3:1 UI threshold) | 3.55:1 | — |
 
-Reproduce with the script in the session scratchpad, or any WCAG calculator —
-composite the alpha tokens against `#FFFFFF` (card) or `#1C1C1E` (dark card)
-before measuring.
-
-### 13.4 Remaining intentional trade-offs
-
-- Tertiary label is held to 3:1, not 4.5:1 — it is only ever placeholder and
-  disabled text, which WCAG treats differently from body copy.
-- `prefers-reduced-motion` is globally enforced in `globals.css` and zeroes
-  every duration, including the sheet animation.
-- Raw `--green` / `--orange` remain in use as **graphical** fills (progress
-  bars, chart series) where the 3:1 non-text threshold applies, not 4.5:1.
-
 ---
 
-## 14. Notification banner (`Bildirim`)
+## 13. Notification banner (`Bildirim`)
 
 Transient confirmation of a completed action. Drops in from the top-right,
 holds for a few seconds, dismisses itself.
@@ -1002,14 +797,14 @@ holds for a few seconds, dismisses itself.
 Notification - Collapsed › Stack=1` (node `0:11292`).
 **HIG:** <https://developer.apple.com/design/human-interface-guidelines/notifications>
 
-### 14.1 Anatomy — Figma vs. ours
+### 13.1 Anatomy — Figma vs. ours
 
 | Property | Figma | Ours | Why |
 |---|---|---|---|
 | Padding | 14 | 14 | as-is |
 | Gap | 10 | 10 | as-is |
 | Min height | 64 | 64 | as-is |
-| Radius | 24 | **24** | first shipped as `rounded-ios-xl` (28) because our scale has no 24 — it read too round on screen and was corrected back to Figma's number. Our card is 70px tall, taller than Apple's 64, so the same radius carries more weight here |
+| Radius | 24 | **24** | as-is. Our card is 70px tall, taller than Apple's 64, so the same radius carries more weight here |
 | Icon slot | 38.333 app icon | **38, radius 10** | rounded to an integer; 10/38 ≈ Apple's 0.22×side icon-corner ratio |
 | Title | SF Pro Semibold 15 / −0.23pt | `text-subhead` + `font-[590]` | our token *is* 15px / −0.23pt |
 | Body | SF Pro Regular 15 | `text-subhead` | same token, `--label-2` |
@@ -1020,7 +815,7 @@ Notification - Collapsed › Stack=1` (node `0:11292`).
 Measured in the browser on the running app: padding 14px, gap 10px, radius
 24px, card 360×70, slot 38×38 / radius 10px, title `590 15px/20px`.
 
-### 14.2 HIG verification — where we follow it, and where we deliberately don't
+### 13.2 HIG verification
 
 > **"Your app's notifications don't appear when your app is in the front."**
 > Foreground information must be *"discoverable but not distracting or
@@ -1042,7 +837,7 @@ the user must correct.
 
 Max three on screen; a fourth drops the oldest.
 
-### 14.3 Tone, timing, accessibility
+### 13.3 Tone, timing, accessibility
 
 | Tone | Glyph | Duration | Role |
 |---|---|---|---|
@@ -1056,8 +851,7 @@ nothing, an unread "could not delete" makes the user think the job finished.
 
 - **WCAG 2.2.1 (Timing Adjustable)** — the countdown **pauses on hover and on
   focus-within**. Implemented in CSS (`.bildirim-yigin:hover`), not React
-  state, so there is no re-render per pointer move. Verified live:
-  `bildirim-in:finished` while `bildirim-omur:paused`.
+  state, so there is no re-render per pointer move.
 - **WCAG 1.4.1 (Use of Color)** — the title states the outcome; colour and
   glyph only reinforce it. A visually hidden prefix (`Başarılı:` / `Hata:`)
   precedes the title for screen readers.
@@ -1071,11 +865,9 @@ nothing, an unread "could not delete" makes the user think the job finished.
   either.
 - **Reduced motion** — the slide is dropped, but the **duration is preserved**.
   `bildirim-omur` is a *timer*, not a movement; the global reset in
-  `globals.css` would otherwise close the banner in the frame it was born. This
-  is the one documented exception to §13.4's "reduce-motion zeroes every
-  duration".
+  `globals.css` would otherwise close the banner in the frame it was born. This is the only exception to the reduced-motion reset.
 
-### 14.4 Why a CSS animation instead of `setTimeout`
+### 13.4 Why a CSS animation instead of `setTimeout`
 
 The lifetime is a zero-effect CSS animation whose `animationend` closes the
 card. A timer cannot be paused: `clearTimeout` loses the remaining time and
@@ -1083,10 +875,7 @@ restarting it means hand-counting the elapsed portion.
 `animation-play-state: paused` stops exactly where it is and resumes — the
 browser is already counting, so a second counter earns nothing.
 
-Verified live: the animation clock tracks wall clock 1:1 and reports `finished`
-at 4.25 s (0.25 s entrance delay + 4 s lifetime).
-
-### 14.5 Placement
+### 13.5 Placement
 
 Desktop: top-right, `fixed`, 360px wide. Mobile (< `sm`): full width minus the
 16px page margin, still top — a 360px card pinned right overflows a 320px
@@ -1100,22 +889,17 @@ the stack sits at `calc(var(--ust-bar-yuksekligi, 92px) + 0.5rem)`. Measured:
 1239px wide → bar bottom 92, card top 100; 320px wide → bar bottom 130, card
 top 138, card 288px with 16px margins, no overflow.
 
-### 14.6 🔴 The animation must run on the glass element itself
+### 13.6 The animation must run on the glass element itself
 
-The entrance animation first lived on a wrapper `div` around the card, and the
-**Liquid Glass effect silently did nothing** — the card rendered as a flat dark
-panel.
+The entrance animation must not be on a wrapper around the card, or the glass effect stops working.
 
 An element with a `transform` becomes a *backdrop root*: from that point on a
 descendant's `backdrop-filter` samples the ancestor's own (empty) content
 instead of the page. Even an identity `translate3d(0,0,0)` triggers it, and
-`animation-fill-mode: both` keeps the final frame applied, so the effect never
-came back after the animation ended.
+`animation-fill-mode: both` keeps the final frame applied.
 
 Merging the two — animation and `glass` on the same element — fixes it: an
-element's own transform does not make it a backdrop root *for itself*. Verified
-live: walking from the card up to `<html>` now finds **no** ancestor with a
-transform, filter, perspective, `will-change`, or paint containment.
+element's own transform does not make it a backdrop root *for itself*.
 
 The stack container is **always mounted** with `pointer-events: none`; only the
 card takes pointer events. Rendering it conditionally would create the

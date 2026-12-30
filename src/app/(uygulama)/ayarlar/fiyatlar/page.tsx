@@ -15,18 +15,14 @@ import { enstrumanlar } from "@/lib/ornek-ayarlar";
 import { fiyatBosluklari } from "@/lib/ornek-veri";
 import { sinif } from "@/lib/sinif";
 
-/** Toplu giriş tablosunda gösterilen en fazla ay — gerisi ayrıca açılır. */
+/** Maximum number of months shown in the bulk entry table. */
 const AY_LIMITI = 12;
 
-/*
- * Ay etiketi YIL taşımak zorunda. `tarih()` "1 Mar" veriyor; iki yıla yayılan
- * bir boşlukta aynı etiket iki kez çıkar ve kullanıcı hangi kutunun hangi yıla
- * ait olduğunu bilemez — 275 günlük XAU boşluğu tam da böyle bir aralık.
- */
+/* The month label includes the year, since a gap can span two years. */
 const ayFmt = new Intl.DateTimeFormat("tr-TR", { month: "short", year: "numeric" });
 const ayEtiketi = (isoGun: string): string => ayFmt.format(new Date(isoGun));
 
-/** Boşluğun kapsadığı ayların ilk günleri — toplu girişin satırları. */
+/** First day of every month in the gap. */
 function aylar(baslangic: string, bitis: string): readonly string[] {
   const [by, bm] = baslangic.split("-").map(Number);
   const [sy, sm] = bitis.split("-").map(Number);
@@ -47,40 +43,21 @@ function aylar(baslangic: string, bitis: string): readonly string[] {
 }
 
 /**
- * Manuel fiyat girişi + geçmiş veri boşlukları.
- *
- * 🔴 Bu ekranın varlık sebebi: **otomatik kaynak her zaman çalışmaz.** TCMB bir
- * gün yanıt vermez, tarihsel ons altın verisi hiç yoktur. Bunu sessizce 0
- * yazarak kapatmak net serveti geriye dönük çökertir; boş bırakmak da eğriyi
- * kesintiye uğratır. Üçüncü yol: kullanıcıya elle girme yetkisi vermek.
- *
- * 🔴 Boşluk listesi ekranın ÜSTÜNDE, formun değil. Kullanıcı buraya "bir fiyat
- * gireyim" diye değil "neyi girmem gerekiyor?" diye geliyor — form önce
- * gelseydi hangi sembole hangi tarihi yazacağını bilemezdi.
+ * Manual price entry and gaps in the price history. Gaps are shown instead of being filled with
+ * zero.
  */
 export default function FiyatAyarlariSayfasi() {
   const ac = useAksiyon();
-  /* Örnek veri yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. */
   const ornekVeri = useOrnekVeri();
   const gorunenEnstrumanlar = ornekVeri ? enstrumanlar : [];
   const gorunenBosluklar = ornekVeri ? fiyatBosluklari : [];
 
   const [acikBosluk, setAcikBosluk] = useState<string | null>(null);
   const [secili, setSecili] = useState(enstrumanlar[0]?.sembol ?? "");
-  /* Para maskesi kontrollü çalışıyor, bu yüzden fiyat alanları artık
-     kontrolsüz değil. Aylık ızgara ay anahtarına göre saklanıyor ("2024-03"). */
   const [aylikDeger, setAylikDeger] = useState<Record<string, string>>({});
   const [fiyat, setFiyat] = useState("");
-  /* `tarih` adı `bicimle.ts`'in biçimlendiricisinde — state başka ad almak
-     zorunda, yoksa `{tarih(bosluk.baslangic)}` çağrısını gölgeler. */
   const [seciliTarih, setSeciliTarih] = useState(bugunIso);
 
-  /*
-   * Hiç izlenen sembol yoksa ekranın iki bölümü de anlamsız: boşluk listesi
-   * boş kalır, "Tek fiyat gir" formunun ise hedefi olmaz — sembol çipi
-   * çizilmediği için kullanıcı fiyatı NEYE yazacağını seçemez. Yarım çalışan
-   * bir form göstermektense sebebi söylemek doğru (HIG).
-   */
   if (gorunenEnstrumanlar.length === 0) {
     return (
       <Sayfa baslik="Fiyatlar" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
@@ -144,12 +121,7 @@ export default function FiyatAyarlariSayfasi() {
                     </button>
                   </ListeSatir>
 
-                  {/*
-                    Toplu giriş: 275 günü tek tek girmek imkânsız, aylık nokta
-                    yeterli — aradaki günler doğrusal interpolasyonla doluyor.
-                    Izgara dar ekranda tek sütuna düşüyor; tablo olarak
-                    kurulsaydı 375px'te yatay kaydırma gerekirdi.
-                  */}
+                  {/* One price per month is enough; the days in between are interpolated. */}
                   {acik && (
                     <div className="border-b-[0.5px] border-[var(--separator-v)] bg-[var(--fill-3)] px-5 py-4">
                       <p className="mb-3 text-footnote text-[var(--label-2)]">
@@ -213,11 +185,6 @@ export default function FiyatAyarlariSayfasi() {
               </div>
             </fieldset>
 
-            {/* Dar ekranda ALT ALTA — kısıt PANEL değil, TETİKLEYİCİ. Panel
-                top-layer'da olduğu için sütun genişliğine bağlı değil, ama
-                375px'te yan yana iki alan tetikleyiciye 138px bırakıyor ve
-                "10 Ağu 2026" iki satıra kırılıyor (ölçüldü: metin 91px istiyor,
-                dolgu+ikon+boşluk 55px alınca 83px kalıyor). */}
             <div className="flex flex-col gap-3 sm:flex-row">
               <TarihGirdi
                 etiket="Tarih"

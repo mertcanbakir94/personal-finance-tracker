@@ -16,30 +16,13 @@ import {
 import { sinif } from "@/lib/sinif";
 import { siraKaydet, varsayilanaDon } from "./eylemler";
 
-/** Tam genişlik eylem satırı — `CikisSatiri` ile aynı geometri (iOS deseni). */
 const EYLEM_SATIRI =
   "flex min-h-11 w-full items-center gap-3 border-b-[0.5px] border-[var(--separator-v)] px-5 py-[11px] text-left text-body transition-colors duration-[var(--sure-hizli)] last:border-b-0 hover:bg-[var(--hover-yuzey)] active:bg-[var(--hover-guclu)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]";
 
-/**
- * Özet düzeni — widget kartlarının sırası.
- *
- * 🔴 Ekranın TAMAMI düzenleme modu; ayrıca bir "Düzenle" düğmesi yok. iOS'ta
- * düzenleme modu, aynı listenin hem gezinme hem düzenleme yaptığı yerlerde
- * gerekiyor (HIG: *"In iOS and iPadOS, people must enter an edit mode before
- * they can select table items."*). Burada listenin başka bir işi yok —
- * kullanıcı buraya zaten sırayı değiştirmeye geliyor. Fazladan bir mod
- * anahtarı, Apple'ın "Ana Ekranı Düzenle" ve "Denetim Merkezini Özelleştir"
- * yüzeylerinde de olmadığı gibi, yalnızca bir dokunuş eklerdi.
- *
- * 🔴 Değişiklik ANINDA kaydediliyor, "Kaydet" düğmesi yok. Tek bir tercih için
- * taslak/kaydet modeli kurmak, kullanıcıyı yarım kalmış bir düzenle baş başa
- * bırakma riskini de getirirdi. Bunun karşılığı **geri alma**: HIG *"Prefer
- * letting people undo a drag-and-drop operation."* diyor; son taşıma tek
- * dokunuşla geri alınıyor.
- */
+/** Order of the summary widgets. */
 export function OzetDuzeni({ baslangic }: { baslangic: OzetWidgetId[] }) {
   const [sira, setSira] = useState<OzetWidgetId[]>(baslangic);
-  /** Tek adımlık geri alma yastığı. `null` = geri alınacak bir şey yok. */
+  /** Single-step undo; `null` means nothing to undo. */
   const [oncekiSira, setOncekiSira] = useState<OzetWidgetId[] | null>(null);
   const [kaydediliyor, basla] = useTransition();
 
@@ -51,9 +34,7 @@ export function OzetDuzeni({ baslangic }: { baslangic: OzetWidgetId[] }) {
     });
   };
 
-  /* `SiralanabilirListe` ham `string[]` veriyor; aynı doğrulayıcıdan geçirmek
-     hem tipi daraltıyor hem de bileşen bir hata yaparsa ekranın eksik
-     açılmasını engelliyor. */
+  /* Validates the raw `string[]` and narrows its type. */
   const siraDegisti = (yeni: string[]) => uygula(siraCoz(yeni.join(",")), sira);
 
   const geriAl = () => {
@@ -76,11 +57,6 @@ export function OzetDuzeni({ baslangic }: { baslangic: OzetWidgetId[] }) {
   return (
     <Sayfa baslik="Özet düzeni" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
       <div className="flex flex-col gap-6">
-        {/*
-          Başlık ve dipnot `ListeGrup`un "disarida" yerleşimiyle aynı hizada
-          (px-5 · mb-2 · mt-2). `SiralanabilirListe` kendi kartını çizdiği için
-          `ListeGrup`un içine konamıyor — iç içe iki kart yüzeyi olurdu.
-        */}
         <section className="flex flex-col">
           <div className="mb-2 px-5">
             <h2 className="text-headline">Kart sırası</h2>
@@ -104,26 +80,12 @@ export function OzetDuzeni({ baslangic }: { baslangic: OzetWidgetId[] }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-body">{w.ad}</span>
-                      {/*
-                        Rozet dar ekranda gizli: 375px'te ada 115px kalıyor ve
-                        rozet o payı yiyip adı 41px'e düşürüyordu (ölçüldü).
-                        Bilgi dipnotta duruyor.
-
-                        🔴 Gizleme SARMALAYICIDA, `Rozet`in `className`inde
-                        değil: `lib/sinif.ts` yalnızca birleştirici, `Rozet`
-                        kendi `inline-flex`ini yazıyor ve kaynak sırası
-                        kazanıyor — `hidden` sessizce etkisiz kalıyordu.
-                        `lg:contents` sarmalayıcıyı düzenden kaldırıyor, rozet
-                        de kendi sınıflarıyla olduğu gibi kalıyor.
-                      */}
                       {w.tamGenislik && (
                         <span className="hidden lg:contents">
                           <Rozet>Tam genişlik</Rozet>
                         </span>
                       )}
                     </span>
-                    {/* Açıklama yalnızca geniş ekranda: mobilde satır tek
-                        satırlık kalıyor ve ad kırpılmadan sığıyor. */}
                     <span className="hidden truncate text-footnote text-[var(--label-2)] sm:block">
                       {w.aciklama}
                     </span>
@@ -152,7 +114,6 @@ export function OzetDuzeni({ baslangic }: { baslangic: OzetWidgetId[] }) {
               oncekiSira === null ? "text-[var(--label-3)]" : "text-[var(--blue-metin)]",
             )}
           >
-            {/* Yatayda aynalanmış yenileme oku = "geri al" (iOS'un undo glifi) */}
             <Ikon ad="refresh" boy={16} className="-scale-x-100 shrink-0" />
             Son taşımayı geri al
           </button>

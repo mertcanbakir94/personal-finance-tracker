@@ -29,18 +29,13 @@ const DELTA_RENK = {
   flat: "var(--label-2)",
 } as const;
 
-/** Bir geçmiş satırı: gerçek gün, değer, bir öncekine göre fark. */
+/** One history row: date, value and difference from the previous one. */
 interface GecmisSatiri {
   tarih: string;
   deger: bigint;
-  /** İlk nokta açılışla aynıysa `null` — kıyaslanacak bir şey yok. */
   fark: bigint | null;
 }
 
-/**
- * Noktalar → en yeni üstte geçmiş listesi. İlk noktanın kıyası açılış:
- * kartın ilk harcaması "−54.066" diye görünmeli, "ilk kayıt" diye değil.
- */
 function gecmisSatirlari(noktalar: readonly BakiyeNoktasi[], acilis: bigint): GecmisSatiri[] {
   return noktalar
     .map((n, i) => {
@@ -54,14 +49,6 @@ function gecmisSatirlari(noktalar: readonly BakiyeNoktasi[], acilis: bigint): Ge
     .reverse();
 }
 
-/**
- * Grafik serisi — ilk kayıttan bugüne HER GÜN, gün-ay etiketiyle.
- *
- * Günlük doldurma eksenin zamanla orantılı olması için
- * (`bakiye-defteri.ts › gunlukNoktalar`). İlk nokta açılıştan farklıysa seri
- * bir gün önce "Açılış" ile başlıyor: tek harcamalı bir kartta düşüş
- * görünmezdi.
- */
 function grafikSerisi(
   noktalar: readonly BakiyeNoktasi[],
   acilis: bigint,
@@ -70,7 +57,6 @@ function grafikSerisi(
   const ilk = noktalar[0];
   const son = noktalar.at(-1);
   if (ilk === undefined || son === undefined) return [];
-  /* İleri tarihli eski bir kayıt varsa seri onu da kapsıyor, kesilmiyor. */
   const bitis = son.tarih > bugun ? son.tarih : bugun;
   return [
     ...(ilk.kurus !== acilis ? [{ etiket: "Açılış", deger: Number(acilis) }] : []),
@@ -83,7 +69,6 @@ function grafikSerisi(
 
 const kategoriAdi = (id: string) => kategoriler.find((k) => k.id === id)?.ad ?? "Diğer";
 
-/** İşlem satırının ikonu: gelir, kartla gider, nakit gider. */
 const islemIkonu = (i: IslemKaydi) =>
   i.tip === "gelir"
     ? "arrow-trend-up"
@@ -91,20 +76,6 @@ const islemIkonu = (i: IslemKaydi) =>
       ? "credit-card"
       : "wallet";
 
-/**
- * Hesap detayı — bakiye serisi, bakiye geçmişi ve işlemler (site-haritasi §1).
- *
- * 🔴 Ekranın işi tek bir soruyu kapatmak: **"bu rakam doğru mu, nereden
- * geldi?"** Bakiye geçmişi rakamın gün gün nasıl oluştuğunu, işlemler listesi
- * her değişimin sebebini gösteriyor. İkisi de gerçek kayıtlardan geliyor
- * (29 Eyl 2026'ya kadar geçmiş listesi örnek veri yardımcısından geçiyor,
- * tarihler uydurulmuş görünüyordu).
- *
- * 🔴 "Bakiye güncelle" burada, "Ekle" listesinde değil: bakiye düzeltmek ekleme
- * değil **mutabakat**. Sheet'in tek kopyası kabukta (`layout/aksiyon-sheet.tsx`).
- * Hisse ve fon hesabında yok: değerleri pozisyonlardan geliyor, sunucu da o
- * hesaplara bakiye yazmayı reddediyor.
- */
 export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
   const ac = useAksiyon();
   const bildir = useBildirim();
@@ -116,19 +87,12 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
   const [siliniyor, setSiliniyor] = useState(false);
   const [silmeHatasi, setSilmeHatasi] = useState<string | null>(null);
 
-  /* Tutarlar sınırdan string kuruş olarak geçip burada bigint'e dönüyor
-     (`features/hesaplar/tipler.ts`). */
   const hesap = kayittanHesap(detay.kayit);
   const acilis = BigInt(detay.kayit.acilisKurus);
   const noktalar = detay.noktalar.map((n) => ({ tarih: n.tarih, kurus: BigInt(n.kurus) }));
   const borcHesabi = hesap.grup === "gider";
   const pozisyondan = hesap.tip === "hisse" || hesap.tip === "yatirim_fonu";
 
-  /*
-   * 🔴 BAŞARIDAN SONRA LİSTEYE DÖNÜLÜYOR. Arşivlenen hesap sorgudan düşüyor
-   * (`aktif = true` süzgeci), yani bu sayfada kalmak kullanıcıyı `notFound()`a
-   * bırakırdı.
-   */
   const arsivle = async () => {
     setArsivleniyor(true);
     setHata(null);
@@ -144,8 +108,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
 
     setOnayAcik(false);
     router.push("/ayarlar/hesaplar");
-    /* Ton "uyarı": iş bitti ama sonuç bir kapanış — ve geri alma yolunu
-       söylemek zorunda. */
     bildir({
       ton: "uyari",
       baslik: "Hesap arşivlendi",
@@ -153,8 +115,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
     });
   };
 
-  /* Silme bakiyeyi geri alıyor; sunucu `revalidatePath` ile sayfayı tazeliyor,
-     liste ve rakamlar kendiliğinden güncelleniyor. */
   const sil = async () => {
     if (silinecek === null) return;
     setSiliniyor(true);
@@ -180,9 +140,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
   const seri = grafikSerisi(noktalar, acilis, bugunIso());
   const gecmis = gecmisSatirlari(noktalar, acilis);
 
-  /* Oran yalnızca pozitif bir başlangıçtan anlamlı. Borçta (eksi taban) ya da
-     sıfırdan başlayan hesapta yüzde işaretiyle birlikte yalan söylüyordu:
-     borç −10.000 → −12.000 "(+%20)" gösteriyordu. */
   const oncekiBakiye = hesap.bakiye - hesap.fark;
   const farkOran = oncekiBakiye > 0n ? Number(hesap.fark) / Number(oncekiBakiye) : undefined;
 
@@ -201,7 +158,7 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
       }
     >
       <div className="flex flex-col gap-4 md:grid md:grid-cols-12 md:gap-6">
-        {/* ── Bakiye + seri ── */}
+        {/* Balance and chart */}
         <Kart className="flex flex-col md:col-span-12">
           <Metrik
             etiket={borcHesabi ? "Bakiye (borç)" : "Bakiye"}
@@ -243,7 +200,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
           )}
         </Kart>
 
-        {/* ── İşlemler ── */}
         {!pozisyondan && (
           <ListeGrup
             baslik="İşlemler"
@@ -253,8 +209,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
                 ? `Son ${detay.islemler.length} işlem gösteriliyor (toplam ${detay.islemSayisi}). Tamamı Ayarlar › Veri'deki dışa aktarımda.`
                 : "Bir işlemi silmek etkisini bakiyeden de geri alır."
             }
-            /* `self-start` yalnızca `lg`den itibaren — gerekçe aşağıdaki
-               "Bakiye geçmişi" kartında. */
             className="md:col-span-12 lg:col-span-6 lg:self-start"
           >
             {detay.islemler.length === 0 ? (
@@ -295,9 +249,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
                           {tlIsaretli(etki)}
                           <span className="sr-only"> {i.tip === "gelir" ? "gelir" : "gider"}</span>
                         </span>
-                        {/* 44×44 dokunma hedefi; görsel 16px ikon. Satırın
-                            kendisi tıklanabilir değil — yanlışlıkla silme
-                            ihtimali yalnızca bu düğmede. */}
                         <button
                           type="button"
                           onClick={() => {
@@ -324,7 +275,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
           </ListeGrup>
         )}
 
-        {/* ── Bakiye geçmişi ── */}
         {gecmis.length > 0 && (
           <ListeGrup
             baslik="Bakiye geçmişi"
@@ -338,13 +288,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
               )
             }
             dipnot="Bakiye ezilmez, her gün için tarihli bir satır tutulur. Geçmiş tarihli bir işlem o günden sonraki satırları da aynı tutarda kaydırır."
-            /*
-             * 🔴 `self-start` YALNIZCA `lg`den itibaren — ızgara orada ikiye
-             * bölünüyor. `lg` altında kap düz `flex-col`, yani çapraz eksen
-             * YATAY: `self-start` orada dikey germeyi değil GENİŞLİĞİ kapatıyor
-             * ve kart min-content'ine shrink-wrap ediyor (320px'te 87px yatay
-             * taşma ölçülmüştü).
-             */
             className="md:col-span-12 lg:col-span-6 lg:self-start"
           >
             {gecmis.map((s) => {
@@ -381,7 +324,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
           </ListeGrup>
         )}
 
-        {/* ── Künye ve ilgili ekranlar ── */}
         <div className="flex flex-col gap-6 md:col-span-12 lg:col-span-6 lg:self-start">
           <ListeGrup baslik="Hesap bilgileri" baslikYeri="kartta">
             <ListeSatir
@@ -421,8 +363,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
             baslikYeri="kartta"
             dipnot="Bakiye bu ekranda, maliyet ve kâr-zarar Portföy'de tutulur: biri hesabın bugünkü değerini, diğeri kaça alındığını anlatır."
           >
-            {/* Yatırım hesabının pozisyon defteri Portföy'de: iki ekran aynı
-                varlığın iki farklı sorusuna cevap veriyor, aralarında yol olmalı. */}
             {hesap.grup === "yatirim" && (
               <ListeSatir
                 href="/portfoy"
@@ -477,17 +417,10 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
             </ListeSatir>
           </ListeGrup>
 
-          {/*
-            🔴 ARŞİVLE, SİL DEĞİL (kullanıcı kararı 10 Ağu 2026 — gerekçe
-            `features/hesaplar/actions.ts › hesapArsivle`). Hesap listelerden ve
-            net servetten düşüyor, `bakiye_snapshotlari` satırları duruyor.
-          */}
           <ListeGrup
             baslik="Hesabı kapat"
             dipnot="Arşivlenen hesap listelerden ve net servetten düşer. Bakiye geçmişi silinmez, istediğin zaman geri alırsın."
           >
-            {/* İKON YOK ve bu kasıtlı: `trash` "sil" demek ve arşivleme tam
-                olarak silmemek. Yanlış metafor, metaforsuzluktan pahalı. */}
             <div className="px-5 py-4">
               <Buton gorunum="yikici" disabled={arsivleniyor} onClick={() => setOnayAcik(true)}>
                 Arşivle
@@ -504,7 +437,6 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
           setOnayAcik(false);
         }}
         yikici
-        /* Somut sonuç, "emin misin?" değil — projedeki bütün onayların kuralı. */
         baslik={`${hesap.ad} arşivlensin mi?`}
         mesaj="Hesap listelerden ve net servetten düşer. Bakiye geçmişi silinmez; Ayarlar › Hesaplar'dan geri alabilirsin."
         onayEtiketi="Arşivle"
@@ -529,9 +461,7 @@ export function HesapIcerik({ detay }: { detay: HesapDetayi }) {
         mesaj={
           silinecek === null
             ? undefined
-            : /* Tekrar kuralı en son örnekte yaşıyor (`scripts/tekrar-uret.ts`):
-                 onu silmek sonraki ayları da durdurur — kullanıcı bunu bilmeli. */
-              `${tarihUzun(silinecek.tarih)} tarihli kayıt silinir ve etkisi bakiyeden geri alınır.${
+            : `${tarihUzun(silinecek.tarih)} tarihli kayıt silinir ve etkisi bakiyeden geri alınır.${
                 silinecek.tekrarGunu !== null ? " Aylık tekrar da durur." : ""
               } Geri alınamaz.`
         }

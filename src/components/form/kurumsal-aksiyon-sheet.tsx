@@ -19,42 +19,8 @@ import {
   type VarlikSinifi,
 } from "@/lib/portfoy-veri";
 
-/**
- * Kurumsal aksiyon ekle — bedelsiz · bedelli · split · fon birleşmesi.
- *
- * 🔴 BU AKIŞ "YATIRIM EKLE"DEN AYRI, VE BİLEREK BURADA.
- *
- * Dördü de yılda bir-iki kez olan, girişlerin ~%1'ini oluşturan olaylar; üstelik
- * altın, döviz ve vadeli mevduat için tamamen anlamsızlar. Kritik yoldaki "Ne
- * aldın?" sorusunun yanına konduklarında her yatırım girişinde okunması gereken
- * dört gereksiz satır üretiyorlardı. Yerleri pozisyonun kendi detayı — kullanıcı
- * zaten oradayken (ekle-akislari.md §4.3, feature-listesi §2).
- *
- * 🔴 KURUMSAL AKSİYONDA HAM FİYAT KULLANILIR. Hak kullanım gününde birim fiyat
- * düşer, adet artar, çarpım korunur. Düzeltilmiş (adjusted) fiyat kullanılırsa
- * geçmiş değerleme iki kez düzeltilmiş olur ve portföy geriye dönük şişer.
- * Kural kullanıcıya da yazılı gösteriliyor — sonucu okuyacak olan o.
- *
- * ⛔ KAYIT YOK — VE DÜĞME ARTIK BUNU SÖYLÜYOR (29 Eyl 2026). "Kaydet"
- * `onClick={kapat}` idi: girilen oran sessizce çöpe gidiyor, bilgi kutusu ise
- * "ortalama maliyetin yeniden hesaplanır" diyordu. Kaydetmeyen bir düğme
- * kaydediyormuş gibi davranamaz; düğme kapalı ve "yakında" yazıyor.
- *
- * Neden şimdi yazılmıyor: şemadaki `yatirim_islem_tipi` split/bedelsiz/bedelli
- * taşıyor ama adet farkını sabit `miktar_delta` olarak yazmak, sonradan
- * girilen eski bir lotu bölünmenin dışında bırakırdı; pozisyon birden fazla
- * hesaba dağılabiliyor; kaydı listeleyip silecek bir yol da yok (liste örnek
- * `kurumsalAksiyonlar` dizisini okuyor). Üçü birlikte çözülmeden yazmak
- * maliyet tabanını bozar.
- */
+/** Add corporate action: bonus issue, rights issue, split or fund merger. */
 
-/**
- * Hangi sınıfta hangi aksiyon mümkün.
- *
- * Altın ve döviz boş: bir gram altının bedelsizi olmaz. Boş sınıfta bu sheet
- * hiç açılmıyor — çağıran kartı da render etmiyor. "Seçenek yok" yazan bir ekran
- * göstermektense hiç göstermemek doğru.
- */
 export const KURUMSAL_TIPLER: Record<VarlikSinifi, readonly KurumsalTip[]> = {
   hisse: ["bedelsiz", "bedelli", "split"],
   fon: ["fon_birlesme"],
@@ -83,8 +49,6 @@ export function KurumsalAksiyonSheet({
     (t) => ({ deger: t, etiket: KURUMSAL_ADI[t], aciklama: KURUMSAL_ACIKLAMA[t] }),
   );
 
-  /* Tip değişince 2. adımın alanları sıfırlanır: "split · rüçhan fiyatı 18,50"
-     gibi imkânsız bir kayıt ekranda kalmasın (adim.tsx'teki kuralın aynısı). */
   const tipSec = (yeni: KurumsalTip) => {
     setTip(yeni);
     setOran("");
@@ -94,20 +58,6 @@ export function KurumsalAksiyonSheet({
     setAktif(2);
   };
 
-  /*
-   * ⛔ Buradaki `kapatVeSifirla` KALDIRILDI. `aktif` ve `tip`i sıfırlıyor,
-   * `tarih` · `oran` · `carpan` · `rucanFiyati` · `hedefFon` alanlarını olduğu
-   * gibi bırakıyordu — yani "sıfırlıyorum" deyip yarısını taşıyordu. Elle
-   * yazılan sıfırlamanın tipik sonu bu.
-   *
-   * Sıfırlama artık MONTE ÖMRÜNDEN geliyor: çağıran (`pozisyon-icerik.tsx`)
-   * sheet'i yalnız açıkken render ediyor, kapanınca bileşen tümden gidiyor.
-   * Tam gerekçe `layout/aksiyon-sheet.tsx`.
-   */
-
-  /* `hazir` (tip başına zorunlu alan kontrolü) kaydetme gelince geri dönecek;
-     düğme şimdilik hep kapalı olduğu için okunmayan bir değişken kalmasın. */
-
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Kurumsal aksiyon">
       <p className="mx-1 mb-3 text-footnote text-[var(--label-2)]">
@@ -115,8 +65,6 @@ export function KurumsalAksiyonSheet({
         <span className="num">{pozisyon.adet.toLocaleString("tr-TR")}</span> {pozisyon.birim}
       </p>
 
-      {/* Alanları doldurmadan ÖNCE söyleniyor: sonunda kapalı bir düğmeyle
-          karşılaşmak, yazılanı boşa yazdırmak olurdu. */}
       <div className="mb-3 flex gap-3 rounded-ios-md bg-[color-mix(in_srgb,var(--orange)_12%,transparent)] p-3">
         <Ikon
           ad="triangle-warning"
@@ -162,8 +110,6 @@ export function KurumsalAksiyonSheet({
               )}
 
               {tip === "bedelli" && (
-                /* Rüçhan fiyatı PARA — genelde 1,00 ₺ nominal ama şirket primli
-                   de belirleyebiliyor. Sabit varsaymak yanlış kayıt üretirdi. */
                 <ParaGirdi etiket="Rüçhan fiyatı" deger={rucanFiyati} degistir={setRucanFiyati} />
               )}
 
@@ -201,8 +147,6 @@ export function KurumsalAksiyonSheet({
                 </>
               )}
 
-              {/* "Hak kullanım tarihi", "işlem tarihi" değil: burada bir alım
-                  satım yok, hakkın doğduğu gün var. */}
               <TarihGirdi
                 etiket="Hak kullanım tarihi"
                 deger={tarih}
@@ -210,8 +154,6 @@ export function KurumsalAksiyonSheet({
                 enGec={bugunIso()}
               />
 
-              {/* "Ortalama maliyetin yeniden hesaplanır" cümlesi ÇIKTI: kayıt
-                  yazılmıyorken hiçbir şey yeniden hesaplanmıyor. */}
               <div className="flex gap-3 rounded-ios-md bg-[color-mix(in_srgb,var(--blue)_10%,transparent)] p-3">
                 <Ikon ad="info" boy={18} className="mt-0.5 shrink-0 text-[var(--blue-metin)]" />
                 <p className="text-footnote text-[var(--label)]">
@@ -234,7 +176,6 @@ export function KurumsalAksiyonSheet({
       </Sihirbaz>
 
       <div className="pt-4">
-        {/* Hep kapalı: `onClick={kapat}` girilen her şeyi sessizce atıyordu. */}
         <Buton boy="lg" className="w-full" disabled>
           Kaydetme yakında
         </Buton>

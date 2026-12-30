@@ -16,7 +16,7 @@ import { GRAFIK_YUKSEKLIK, KOSE_YARICAP, Y_EKSEN_GENISLIK } from "./seri";
 
 type Isaret = "pozitif" | "negatif" | "karisik";
 
-/** Bir serinin veri boyunca işareti — yuvarlanacak uç bundan belirleniyor. */
+/** Sign of a series, which decides the end that gets rounded. */
 function seriIsareti(veri: readonly YiginNoktasi[], anahtar: string): Isaret {
   let poz = false;
   let neg = false;
@@ -29,19 +29,6 @@ function seriIsareti(veri: readonly YiginNoktasi[], anahtar: string): Isaret {
   return neg ? "negatif" : "pozitif";
 }
 
-/**
- * Yığının DIŞ köşelerini yuvarlar: her segmente ayrı yarıçap verilseydi iç
- * dikişler de yuvarlanır, yığın tek parça okunmaz olurdu.
- *
- * Hangi serinin uçta olduğu sabit indeksten DEĞİL veriden okunuyor. İşaretli
- * yığında bir bileşen bir ay pozitif, ertesi ay negatif olabilir; sabit indekse
- * verilen yuvarlama o zaman sıfırın altındaki çubuğun tepesine düşer. Bir seri
- * işaret değiştiriyorsa (karışık) yuvarlama tamamen kapanır — yanlış köşeyi
- * yuvarlamaktansa düz bırakmak doğru.
- *
- * Recharts yığını Bar sırasına göre dizer: ilk Bar sıfıra en yakın, sonrakiler
- * dışa doğru. Dolayısıyla son pozitif seri en üstte, son negatif seri en altta.
- */
 function koseYaricaplari(
   veri: readonly YiginNoktasi[],
   seriler: readonly YiginSeri[],
@@ -55,38 +42,16 @@ function koseYaricaplari(
 
   if (enUst) sonuc.set(enUst.anahtar, [KOSE_YARICAP, KOSE_YARICAP, 0, 0]);
 
-  /*
-   * ⚠️ Negatif seride de ÜST indeksler veriliyor, alt değil — sezgiye aykırı
-   * ama ölçülmüş davranış: Recharts negatif değerde dikdörtgeni ters yükseklikle
-   * üretip normalize ediyor, bu da yarıçap dizisini dikeyde aynalıyor.
-   * `[0,0,K,K]` verildiğinde yaylar turuncu barın kutusunun (y 159→194)
-   * tepesine, y≈158,5–162,5'e düşüyordu. `[K,K,0,0]` görünen dibi yuvarlıyor.
-   */
   if (enAlt) sonuc.set(enAlt.anahtar, [KOSE_YARICAP, KOSE_YARICAP, 0, 0]);
   return sonuc;
 }
 
-/*
- * İşaretli yığın bar — "Bu artış gerçek mi, kur mu?" (feature-listesi §6,
- * widget 2 ⭐). Aylık değişimi bileşenlerine ayırır: pozitifler sıfırın
- * üstünde, negatifler altında yığılır (`stackOffset="sign"`).
- *
- * ⚠️ Bar grafik 0'DAN BAŞLAR (AGENTS) — burada sıfır çizgisi anlamın kendisi:
- * üstü kazanç, altı kayıp. Alan grafiğindeki "0'dan başlamama" istisnası buraya
- * UYGULANMAZ; orada değişim, burada miktar okunuyor.
- *
- * Renk tek sinyal değil: ipucunda her bileşen adı ve tutarıyla, net toplam ayrı
- * satırda yazılı (WCAG 1.4.1).
- */
-
 export interface YiginSeri {
-  /** Veri nesnesindeki alan adı */
   anahtar: string;
   ad: string;
   renk: string;
 }
 
-/** Bir sütun: etiket + her serinin kuruş değeri (negatif olabilir). */
 export type YiginNoktasi = { etiket: string } & Record<string, number | string>;
 
 interface YiginBarProps {
@@ -106,7 +71,6 @@ export function YiginBar({ veri, seriler, yukseklik = GRAFIK_YUKSEKLIK }: YiginB
         <BarChart
           data={[...veri]}
           stackOffset="sign"
-          // right: son X etiketinin yarısı kart kenarından taşıyordu
           margin={{ top: 4, right: 14, bottom: 0, left: 0 }}
         >
           <CartesianGrid vertical={false} stroke="var(--grafik-izgara)" />
@@ -124,7 +88,6 @@ export function YiginBar({ veri, seriler, yukseklik = GRAFIK_YUKSEKLIK }: YiginB
             tick={{ fill: "var(--grafik-eksen)", fontSize: 12 }}
             tickFormatter={(v: number) => kompakt(v / 100)}
           />
-          {/* Sıfır çizgisi ızgaradan belirgin: kazanç/kayıp sınırı */}
           <ReferenceLine y={0} stroke="var(--grafik-eksen)" strokeWidth={1} />
           <Tooltip
             cursor={{ fill: "var(--hover-yuzey)" }}
@@ -144,9 +107,6 @@ export function YiginBar({ veri, seriler, yukseklik = GRAFIK_YUKSEKLIK }: YiginB
               );
             }}
           />
-          {/* Yuvarlama yalnızca yığının uçlarında — gerekçe `koseYaricaplari`de.
-              ⚠️ Bir ayda uçtaki serinin değeri 0 ise o segment hiç çizilmez ve
-              yuvarlama o çubukta görünmez; yığın grafiklerin bilinen sınırı. */}
           {seriler.map((s) => (
             <Bar
               key={s.anahtar}

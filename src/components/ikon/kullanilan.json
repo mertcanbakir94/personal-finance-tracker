@@ -1,9 +1,7 @@
 {
-  "$aciklama": [
-    "Projenin kullandığı ikonlar. Anahtar = koddaki ad, değer = Uicons dosya adı.",
-    "Yeni ikon eklemek: 05-asset/ikon/uicons-solid-rounded/svg/ içinden adı bul,",
-    "buraya bir satır ekle, sonra `npm run ikon:uret` çalıştır.",
-    "Tam sette 5059 ikon var; bundle'a YALNIZCA burada listelenenler girer."
+  "$comment": [
+    "Icons used in the app: key = name in the code, value = Uicons file name.",
+    "To add an icon, add a line here and run `npm run ikon:uret`."
   ],
   "ikonlar": {
     "angle-left": "fi-sr-angle-left",

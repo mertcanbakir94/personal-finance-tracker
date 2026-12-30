@@ -10,12 +10,7 @@ interface SifreGirdiProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "t
   hata?: string;
 }
 
-/**
- * Şifre girdisi — göster/gizle ikonlu.
- *
- * `autocomplete` tüketiciden gelir (giriş formunda `current-password`);
- * şifre yöneticileri bunu bekler.
- */
+/** Password input with a show/hide button. */
 export function SifreGirdi({ etiket, hata, id, className, ...rest }: SifreGirdiProps) {
   const [gorunur, setGorunur] = useState(false);
   const otoId = useId();

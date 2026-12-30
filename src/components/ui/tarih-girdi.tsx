@@ -11,44 +11,16 @@ import { isoAyristir } from "@/lib/takvim";
 
 interface TarihGirdiProps {
   etiket: string;
-  /** ISO `YYYY-MM-DD`. Seçim yoksa boş metin. */
+  /** ISO `YYYY-MM-DD`, or an empty string without a selection. */
   deger: string;
   degistir: (iso: string) => void;
   ipucu?: string;
   hata?: string;
   className?: string;
   id?: string;
-  /**
-   * Seçilebilecek en geç gün (dahil), ISO. Gelir/giderde `bugunIso()`:
-   * ileri tarihli kayıt bakiye serisini bozuyordu (`features/islemler`).
-   */
   enGec?: string;
 }
 
-/**
- * Tarih alanı — tetikleyici + altına açılan takvim.
- * Figma `Date and time - Collapsed` (204×34) + `Style=Compact` birleşimi.
- *
- * 🔴 `<input type="date">` YERİNE GEÇİYOR. Tarayıcının kendi denetimi her
- * platformda başka görünüyor (Chrome'da küçük bir ızgara, Safari'de step'li bir
- * alan, iOS'ta tam ekran çark) ve hiçbirinin rengi, yazı tipi ya da hafta
- * başlangıcı ayarlanamıyor. Uygulamanın geri kalanı Apple diliyle kurulmuşken
- * tarih alanının tarayıcıya bırakılması tutarsız bir yüzeydi.
- *
- * 🔴 KART GENİŞLEMİYOR, katman ÜSTTE açılıyor (kullanıcı kararı 10 Ağu 2026).
- * İlk sürüm Figma'nın `Inline` varyantıydı: takvim alanın altına giriyor ve formu
- * 264px aşağı itiyordu. Form artık hiç kaymadığı için takvim açıkken "Kaydet"
- * yerinde kalıyor ve panel kapanınca göz yeniden konum aramıyor.
- *
- * Konumlandırma, yön, boşluk doldurma ve state senkronu `AcilirKatman`'da —
- * `Secme` ile paylaşılıyor.
- *
- * ⚠️ TETİKLEYİCİ `GIRDI_SINIF` GEOMETRİSİNDE, Figma'nın kapsül pilinde değil.
- * Bu alan gelir/gider formlarında metin ve para alanlarının yanında duruyor;
- * tek kapsül, hizalanmış dikdörtgenlerin arasında bozuk bir öge gibi okunuyor.
- *
- * ⚠️ Seçim paneli KAPATIYOR — tarih tek dokunuşluk bir karar.
- */
 export function TarihGirdi({
   etiket,
   deger,
@@ -72,21 +44,16 @@ export function TarihGirdi({
   const gecerli = isoAyristir(deger) !== null;
   const aciklayan = [hata ? hataId : null, ipucu ? ipucuId : null].filter(Boolean).join(" ");
 
-  /* `AcilirKatman`ın `kapat`ı efekt bağımlılığı; kimliği kararlı olmalı. */
   const kapat = useCallback(() => setAcik(false), []);
 
   const sec = (iso: string) => {
     degistir(iso);
     setAcik(false);
-    /* Odak tetikleyiciye dönüyor: panel top-layer'dan kalkınca odak `<body>`de
-       kalırdı ve Tab kullanıcıyı formun başına atardı. */
     tetikRef.current?.focus();
   };
 
   return (
     <div className={className}>
-      {/* `<label>` değil `<span>`: tetikleyici bir `<button>`, `htmlFor` ile
-          ilişkilendirilemez. Bağ `aria-labelledby` ile kuruluyor. */}
       <span id={etiketId} className="mb-1.5 block text-subhead font-[590]">
         {etiket}
       </span>
@@ -107,8 +74,6 @@ export function TarihGirdi({
           hata !== undefined && "outline-2 outline-[var(--red)]",
         )}
       >
-        {/* Boş alan placeholder rengiyle: dolu bir alandan ayırt edilebilmesi
-            için renk gerekiyor, metin tek başına yetmiyor. */}
         <span className={gecerli ? "num" : "text-[var(--label-3)]"}>
           {gecerli ? tarihUzun(deger) : "Tarih seç"}
         </span>
@@ -119,14 +84,6 @@ export function TarihGirdi({
         />
       </button>
 
-      {/*
-        🔴 GENİŞLİK ALANLA BİREBİR (`tetikGenisliginde`, kullanıcı kararı
-        10 Ağu 2026). Önce sabit `min(370px, 100vw−48px)` vardı; masaüstünde
-        532px'lik bir alanın altında 370px'lik bir panel açılıyor ve ikisi
-        hizasız duruyordu. Genişliği artık `AcilirKatman` ölçüyor.
-        Izgaranın kendisi `Takvim` içinde sınırlı ve ortalanmış — geniş bir alanda
-        panel genişliyor ama günler birbirinden kopmuyor.
-      */}
       <AcilirKatman
         acik={acik}
         kapat={kapat}
@@ -136,18 +93,9 @@ export function TarihGirdi({
         odakSecici='[data-takvim-gun][tabindex="0"]'
         className="overflow-y-auto rounded-ios-lg bg-[var(--bg-card)] p-2 shadow-[0_8px_48px_rgba(0,0,0,0.28)] ring-[0.5px] ring-[var(--separator-v)] sm:p-3"
       >
-        {/* `max-w-[344px] mx-auto`: panel alan kadar genişliyor ama İÇERİK
-            Figma'nın ızgara genişliğinde kalıp ortalanıyor. Sınır olmasa 532px'lik
-            bir alanda hücreler 72px'e çıkıyor, 38px'lik daireler arasında 34px
-            boşluk kalıyor ve ay tek bir blok gibi okunmuyor. Sınır burada,
-            `Takvim`in içinde değil: "Bugün" satırının da aynı hizada bitmesi
-            gerekiyor. */}
         <div className="mx-auto w-full max-w-[344px]">
           <Takvim deger={gecerli ? deger : null} degistir={sec} etiketId={etiketId} enGec={enGec} />
 
-          {/* "Bugün" kısayolu: girilen kayıtların ezici çoğunluğu bugüne ait
-              (A7 akışı, kullanici-akislari.md §7). Izgarada bugünü aramak
-              yerine tek dokunuş. */}
           <div className="mt-1 flex justify-end border-t-[0.5px] border-[var(--separator-v)] pt-2">
             <button
               type="button"

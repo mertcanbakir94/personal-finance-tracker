@@ -1,28 +1,17 @@
 import { tl } from "@/lib/bicimle";
 import { type Kurus, kurusaCevir } from "@/lib/para";
 
-/*
- * Recharts grafiklerinin ortak ipucu kutusu — Apple yüzeyi.
- *
- * Recharts'ın varsayılanı beyaz kutu + gri kenarlık; dark mode'da okunmuyor ve
- * tasarım diline uymuyor. Tek yerde tanımlanıp bütün grafiklere `content`
- * olarak veriliyor.
- *
- * `glass` DEĞİL düz kart: materyal, arkasındaki hareketli veriyi bulanıklaştırıp
- * okunaksız hâle getiriyor. Liquid Glass sabit zeminler için.
- */
+/* Shared tooltip for the Recharts charts. */
 
 export interface IpucuSatiri {
   ad: string;
   renk: string;
-  /** Kuruş */
   deger: number;
 }
 
 interface IpucuProps {
   baslik?: string;
   satirlar: readonly IpucuSatiri[];
-  /** Yığın grafiklerde net toplam — işaretli yığında asıl okunan sayı */
   toplam?: number;
 }
 

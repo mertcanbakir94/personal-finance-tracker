@@ -1,34 +1,9 @@
 /**
- * Tekrarlayan gelir/gider — vadesi gelen ayları yazar.
+ * Recurring income and expenses: writes the months that are due.
  *
- *     npm run tekrar:uret                          # tüm kullanıcılar (cron)
- *     npm run tekrar:uret -- --kullanici=ad        # tek kullanıcı
- *     npm run tekrar:uret -- --kullanici=ad --kuru # yazmadan listeler
- *
- * 🔴 NEDEN VAR (29 Eyl 2026). Gelir/gider formundaki "Her ay tekrarla" anahtarı
- * "Her ayın 5'inde otomatik kaydedilir" diyordu; `islemler.tekrar_gunu`
- * yazılıyordu ama onu okuyan TEK satır kod yoktu. Kira bir kez girildi,
- * sonraki aylar hiç yazılmadı ve bunu söyleyen de olmadı.
- *
- * 🔴 KURAL EN SON KAYITTA YAŞIYOR. Tekrarlayan her işlemin yalnızca en yeni
- * örneği `tekrar_gunu` taşıyor. Bir sonraki ay yazılırken kural yeni satıra
- * TAŞINIYOR: eski satırın `tekrar_gunu`su boşaltılıyor, yenisine yazılıyor.
- * Şema değişikliği gerektirmeden iki şey kazanılıyor:
- *
- *   - Betik kaç kez çalışırsa çalışsın bir ay iki kez yazılmıyor — kuralı
- *     taşıyan satırın tarihi "en son hangi ay yazıldı"yı zaten söylüyor.
- *   - Kullanıcı en son örneği silerse tekrar da duruyor; hesap sayfasındaki
- *     silme onayı bunu söylüyor.
- *
- * Sonraki örnek DAİMA bir sonraki ayda: 28 Eyl'de girilen "her ayın 5'i"
- * kira 5 Eki'de yazılır, 5 Eyl'e geri gidilmez — girilen kayıt bu ayın
- * örneği sayılıyor.
- *
- * Bakiye kuralı uygulamayla AYNI modülden geliyor (`src/lib/bakiye-defteri.ts`);
- * iki ayrı kopya ayrışırsa cron'un yazdığı kira bakiyeye başka türlü işlenirdi.
- *
- * ⚠️ `service_role` RLS'i atlar: her sorgu `user_id` ve `hesap_id` ile ayrıca
- * süzülüyor. Arşivlenmiş ya da ₺ dışı hesabın kuralı bekletiliyor.
+ * npm run tekrar:uret                            all users (cron)
+ * npm run tekrar:uret -- --kullanici=<username>  one user
+ * npm run tekrar:uret -- --kuru                  dry run
  */
 
 import { type BakiyeNoktasi, hareketiIsle, islemEtkisi } from "../src/lib/bakiye-defteri";
@@ -38,7 +13,7 @@ import { supabaseAdmin } from "./_lib/supabase-admin";
 
 const SON_GUN = "son";
 
-/** Bir kuraldan tek çalışmada en fazla bu kadar ay yazılır — bozuk veriye karşı sigorta. */
+/** Safety limit for the number of months written per rule in one run. */
 const EN_COK_AY = 24;
 
 const SAYFA = 1000;
@@ -54,7 +29,7 @@ function liraMetni(k: bigint): string {
   return `${eksi ? "-" : ""}${m / 100n}.${(m % 100n).toString().padStart(2, "0")}`;
 }
 
-/** `"2026-09-05"` + kural → bir sonraki ayın örneği. Kısa ayda ayın son günü. */
+/** Next month's date for a rule. Short months use their last day. */
 function sonrakiTarih(iso: string, gun: string): string {
   const [y = 0, a = 1] = iso.split("-").map(Number);
   const yil = a === 12 ? y + 1 : y;
@@ -82,7 +57,7 @@ interface Kural {
   not_metni: string | null;
 }
 
-/** Hesabın bütün noktaları — 1000 satır tavanını sayfalayarak. */
+/** All balance points of the account, read page by page. */
 async function noktalariOku(sb: Istemci, hesapId: string): Promise<BakiyeNoktasi[] | null> {
   const noktalar: BakiyeNoktasi[] = [];
   for (let bas = 0; ; bas += SAYFA) {
@@ -166,8 +141,8 @@ async function main() {
         continue;
       }
 
-      /* 1) Kural eski satırdan KALKIYOR — `tekrar_gunu` hâlâ doluysa. Satır
-         dönmezse başka bir çalışma onu çoktan taşımış demektir: dur. */
+      /* 1) Take the rule off the old row, only if it is still there. No returned row means
+         another run has already moved it. */
       const { data: birakilan } = await sb
         .from("islemler")
         .update({ tekrar_gunu: null })
@@ -176,14 +151,8 @@ async function main() {
         .select("id");
       if (!birakilan || birakilan.length === 0) break;
 
-      /* 2–3) Yeni ayın satırı kuralı devralıyor, bakiye uygulamadaki
-         `islemKaydet` ile aynı kuralla işleniyor.
-         🔴 TELAFİ HER HATADA. Supabase çoğu hatayı `{ error }` olarak döndürüyor
-         ama ağ düzeyindeki kopmada promise FIRLATIYOR; yalnızca `error`a
-         bakılsaydı kural eski satırdan kalkmış, yenisi yazılmamış olarak kalır
-         ve kira bir daha hiç yazılmazdı — tam da bu betiğin kapattığı hata.
-         Her yol aynı telafiden geçiyor: yazılan örnek siliniyor, kural eski
-         yerine dönüyor, yarın yeniden deneniyor. */
+      /* 2-3) The new row takes over the rule and the balance is updated with the same logic as
+         `islemKaydet`. Any error is rolled back. */
       let yeniId: string | null = null;
       try {
         const { data: yeni, error: eklemeHatasi } = await sb
@@ -228,7 +197,7 @@ async function main() {
       } catch (e: unknown) {
         const oncekiKural = kural;
         const silinecek = yeniId;
-        /* Telafinin kendisi de düşebilir; ikisi de denenir, hata raporu kaybolmaz. */
+        /* The rollback can fail too; both steps are attempted and the error is still reported. */
         await Promise.allSettled([
           silinecek === null ? Promise.resolve() : sb.from("islemler").delete().eq("id", silinecek),
           sb
@@ -243,7 +212,7 @@ async function main() {
         break;
       }
 
-      /* `try` başarıyla bittiyse `yeniId` dolu; tip daraltması için. */
+      /* Set when the `try` block succeeds; needed for type narrowing. */
       if (yeniId === null) break;
       yazilan += 1;
       kural = { ...kural, id: yeniId, tarih };

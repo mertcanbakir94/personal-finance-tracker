@@ -1,25 +1,4 @@
-/**
- * ⚠️ TASARIM AŞAMASI VERİSİ — sentetik, gerçek finansal veri değil.
- *
- * Yatırım defteri: **lotlar kaynak, pozisyon türetilmiş.**
- *
- * 🔴 POZİSYON ELLE YAZILMAZ. Önce `ornek-veri.ts` içinde `adet`, `ortMaliyet`,
- * `deger`, `kz` ve `kzOran` beş ayrı sayı olarak duruyordu. Beşi de aynı üç
- * girdinin (lotlar, son fiyat, komisyon) sonucu; elle tutulunca biri değişip
- * diğeri unutulduğunda hangisinin doğru olduğu anlaşılmıyordu. Şemadaki
- * `generated` kolon kararının aynısı: tek kaynak, gerisi türev.
- *
- * 🔴 AĞIRLIKLI ORTALAMA MALİYET, FIFO DEĞİL (feature-listesi §2). Vergi hesabı
- * yapılmayacak. Satış maliyeti **oransal** düşürür: 1.400 adetin 200'ünü
- * satınca maliyet tabanının 200/1400'ü çıkar, birim maliyet değişmez.
- * Komisyon alışta maliyete GİRER, satışta hasılattan düşer — maliyeti şişirmez.
- *
- * 🔴 Eksik fiyat `null` — sıfır ya da bugünün fiyatı YAZILMAZ (AGENTS §3).
- * Fiyatı çekilemeyen pozisyonun değeri de K/Z'si de `null`; ekranda "—" olur.
- *
- * Kurallar burada da geçerli: tutarlar `bigint` kuruş (AGENTS §1), tarihler
- * ISO `YYYY-MM-DD` (site-haritasi §5).
- */
+/** Synthetic sample portfolio. Lots are the source; positions are derived from them. */
 
 import type { Dilim } from "@/components/grafik/seri";
 import type { IkonAdi } from "@/components/ikon";
@@ -27,7 +6,6 @@ import type { HesapTipi } from "@/config/taksonomi";
 import { hesaplar } from "./ornek-veri";
 import { type BirimFiyat, birimMaliyet, carp, fiyatToplami, type Kurus } from "./para";
 
-/** Fiyatlanabilir varlık sınıfları — `ornek-ayarlar.ts › Enstruman.sinif` ile aynı. */
 export type VarlikSinifi = "altin" | "hisse" | "fon" | "doviz";
 
 export const VARLIK_SINIFI_ADI: Record<VarlikSinifi, string> = {
@@ -44,21 +22,10 @@ export const VARLIK_SINIFI_IKONU: Record<VarlikSinifi, IkonAdi> = {
   doviz: "coins",
 };
 
-/**
- * Liste sırası — `/ayarlar/enstrumanlar` ile birebir aynı (`SIRA` sabiti).
- * İki ekran aynı varlıkları farklı sırayla dizerse kullanıcı ikisini ayrı
- * listeler sanır.
- */
+/** List order, same as `/ayarlar/enstrumanlar`. */
 export const SINIF_SIRASI: readonly VarlikSinifi[] = ["altin", "doviz", "hisse", "fon"];
 
-/**
- * Lot işlem tipi.
- *
- * `bedelsiz` · `bedelli` · `split` · `fon_birlesme` burada YOK: şema enum'ında
- * (`yatirim_islem_tipi`) duruyorlar ama giriş noktaları ayrı — `/portfoy/[sembol]`
- * detayındaki "Kurumsal aksiyon" akışı (ekle-akislari.md §4.3). Girişlerin ~%1'i
- * olan bir olayı kritik yola koymak yanlıştı.
- */
+/** Lot transaction type. */
 export type LotIslemi = "alis" | "satis" | "temettu";
 
 export const LOT_ISLEM_ADI: Record<LotIslemi, string> = {
@@ -71,27 +38,17 @@ export interface Lot {
   id: string;
   sembol: string;
   islem: LotIslemi;
-  /** ISO `YYYY-MM-DD` — işlemin gerçekleştiği gün */
   tarih: string;
-  /** Alış/satışta miktar (kesirli olabilir: 12,5 gram); temettüde 0 */
   adet: number;
-  /** Birim başına MİKRO-LİRA (`para.ts › BirimFiyat`). Temettüde `null`. */
   birimFiyat: BirimFiyat | null;
-  /** Temettüde ELE GEÇEN toplam; alış/satışta `null` */
   tutar: Kurus | null;
-  /** Aracı kurum komisyonu, kuruş */
   komisyon: Kurus;
-  /** Aracı kurum · banka · altının durduğu yer */
   kurum?: string;
   not?: string;
 }
 
-/**
- * Lot defteri — kullanıcının "Yatırım ekle" akışıyla girdiği ham kayıtlar.
- * Faz 2'de `yatirim_islemleri` tablosundan gelecek; şekil bilerek aynı.
- */
+/** Sample lots. */
 export const lotlar: readonly Lot[] = [
-  // ── Gram altın ── komisyonsuz: kuyumcu makası fiyata gömülü, ayrı satır değil
   {
     id: "lot-xau-1",
     sembol: "XAU",
@@ -127,7 +84,6 @@ export const lotlar: readonly Lot[] = [
     kurum: "Banka kasası",
   },
 
-  // ── THYAO ── satış ve temettü içeren tek pozisyon: türetim mantığını sınıyor
   {
     id: "lot-thyao-1",
     sembol: "THYAO",
@@ -174,7 +130,6 @@ export const lotlar: readonly Lot[] = [
     not: "Stopaj sonrası ele geçen",
   },
 
-  // ── ASELS ── zararda duran pozisyon: K/Z grafiğinin negatif tarafını besliyor
   {
     id: "lot-asels-1",
     sembol: "ASELS",
@@ -198,7 +153,6 @@ export const lotlar: readonly Lot[] = [
     kurum: "İş Yatırım",
   },
 
-  // ── TTE ── fonda komisyon yok, fiyat T−1
   {
     id: "lot-tte-1",
     sembol: "TTE",
@@ -222,7 +176,6 @@ export const lotlar: readonly Lot[] = [
     kurum: "İş Portföy",
   },
 
-  // ── USD ── fiyatı bugün çekilemeyen pozisyon: kısmi hata hâlini besliyor
   {
     id: "lot-usd-1",
     sembol: "USD",
@@ -258,15 +211,7 @@ export const lotlar: readonly Lot[] = [
   },
 ];
 
-/**
- * Kurumsal aksiyonlar — bedelsiz, bedelli, split, fon birleşmesi.
- *
- * ⚠️ Faz 1'de liste BİLEREK BOŞ. Kurumsal aksiyon adet ve birim fiyatı birlikte
- * değiştirir (ex-date'te fiyat düşer, adet artar, çarpım korunur); uygulanmayan
- * bir kaydı listelemek lot defteriyle çelişen bir pozisyon üretirdi. Detay
- * sayfası boş durumunu gösteriyor, giriş akışı çalışıyor — Faz 2'de kayıtla
- * birlikte türetim de devreye girecek.
- */
+/** Sample corporate actions. */
 export type KurumsalTip = "bedelsiz" | "bedelli" | "split" | "fon_birlesme";
 
 export const KURUMSAL_ADI: Record<KurumsalTip, string> = {
@@ -288,25 +233,19 @@ export interface KurumsalAksiyon {
   sembol: string;
   tip: KurumsalTip;
   tarih: string;
-  /** Bedelsiz/split oranı (1 = %100) ya da bedelli fiyatı — tipe göre okunur */
   oran: number | null;
   aciklama: string;
 }
 
 export const kurumsalAksiyonlar: readonly KurumsalAksiyon[] = [];
 
-/** Sembolün kimliği ve son fiyatı — lotlardan bağımsız, fiyat motorundan gelir. */
 interface EnstrumanTanimi {
   sembol: string;
   ad: string;
   sinif: VarlikSinifi;
-  /** Miktarın birimi — "gram", "adet", "pay", "USD" */
   birim: string;
-  /** Son kapanış, birim başına MİKRO-LİRA. `null` = fiyat çekilemedi (0 YAZMA) */
   sonFiyat: BirimFiyat | null;
-  /** Fiyatın AİT OLDUĞU gün — ISO. Hafta sonu/tatil burada görünür */
   fiyatTarihi: string | null;
-  /** Fiyat neden bayat/eksik — kullanıcıya gösterilecek sakin açıklama */
   not?: string;
 }
 
@@ -360,66 +299,35 @@ export interface Pozisyon {
   sembol: string;
   ad: string;
   sinif: VarlikSinifi;
-  /** Elde kalan miktar — lotlardan TÜRETİLİR */
   adet: number;
   birim: string;
-  /** Kaç lot kaydı var (temettü dâhil) */
   lotSayisi: number;
-  /** Kalan miktarın toplam maliyeti (komisyon dâhil), kuruş */
   maliyet: Kurus;
-  /** Ağırlıklı ortalama maliyet — birim başına MİKRO-LİRA */
   ortMaliyet: BirimFiyat;
-  /** Son kapanış — birim başına MİKRO-LİRA. `null` = fiyat çekilemedi (0 YAZMA) */
   sonFiyat: BirimFiyat | null;
-  /** Piyasa değeri, kuruş. Fiyat yoksa `null` */
   deger: Kurus | null;
-  /** Realize olmamış K/Z, kuruş */
   kz: Kurus | null;
   kzOran: number | null;
-  /** Bugüne kadar tahsil edilen temettü, kuruş */
   temettu: Kurus;
-  /**
-   * Satışlardan GERÇEKLEŞEN K/Z, kuruş — ele geçen eksi satılan payın
-   * ortalama maliyeti. Yalnızca gerçek veride dolu; örnek pozisyonlarda yok.
-   */
+  /** Realised profit and loss in kuruş. */
   realizeKz?: Kurus;
-  /** Fiyatın AİT OLDUĞU gün — ISO */
   fiyatTarihi: string | null;
   not?: string;
-  /** En son işlem gören lotun tarihi — ISO */
   sonIslem: string | null;
 }
 
-/** Bir sembolün lotları, kronolojik. Detay sayfası ve türetim aynı sırayı ister. */
 export function sembolunLotlari(sembol: string): readonly Lot[] {
   return lotlar.filter((l) => l.sembol === sembol).sort((a, b) => a.tarih.localeCompare(b.tarih));
 }
 
-/**
- * Bir lotun para karşılığı — kuruş, işlemin yönüne göre okunur.
- *
- * Komisyon alışta tutarı BÜYÜTÜR (cepten çıkan para), satışta KÜÇÜLTÜR (ele
- * geçen para). Hesap tek yerde: liste satırı, yıllık özet ve detay sayfası aynı
- * fonksiyonu çağırıyor, aksi hâlde aynı lot iki ekranda iki farklı tutar
- * gösterebilirdi.
- */
+/** Cash value of a lot in kuruş. The commission is added to buys and deducted from sells. */
 export function lotTutari(lot: Lot): Kurus {
   if (lot.islem === "temettu") return lot.tutar ?? 0n;
-  /* 🔴 `carp()` DEĞİL: o kuruş × oran yapıyordu ve fon fiyatını kuruşa
-     yuvarlıyordu. `fiyatToplami` mikro-lirayı bigint'te çarpıp TEK yuvarlamayı
-     sonda yapıyor (`para.ts`). */
   const brut = fiyatToplami(lot.birimFiyat ?? 0n, lot.adet);
   return lot.islem === "alis" ? brut + lot.komisyon : brut - lot.komisyon;
 }
 
-/**
- * Ağırlıklı ortalama maliyet defteri.
- *
- * Lotlar kronolojik işlenir: alış maliyeti ve miktarı artırır, satış ikisini de
- * ORANSAL düşürür, temettü yalnızca tahsilat toplamına girer. Sıra önemli —
- * satış o ana kadarki ortalamayı kullanır, sonradan gelen alış geçmişi
- * değiştiremez.
- */
+/** Weighted average cost ledger. Lots are processed in chronological order. */
 function pozisyonHesapla(tanim: EnstrumanTanimi): Pozisyon {
   const kendi = sembolunLotlari(tanim.sembol);
 
@@ -439,16 +347,12 @@ function pozisyonHesapla(tanim: EnstrumanTanimi): Pozisyon {
       continue;
     }
 
-    /* Satış: elde olandan fazlası satılamaz — açığa satış bu üründe yok.
-       Komisyon burada maliyete EKLENMEZ, hasılattan düşer. */
     if (miktar <= 0) continue;
     const oran = Math.min(lot.adet / miktar, 1);
     maliyet -= carp(maliyet, oran);
     miktar = Math.max(0, miktar - lot.adet);
   }
 
-  /* Kayan nokta artığını temizle: aksi hâlde adet alanında
-     "1199,9999999999998 adet" görünürdü. */
   const adet = Number(miktar.toFixed(8));
   const ortMaliyet = birimMaliyet(maliyet, adet);
   const deger = tanim.sonFiyat === null ? null : fiyatToplami(tanim.sonFiyat, adet);
@@ -475,7 +379,6 @@ function pozisyonHesapla(tanim: EnstrumanTanimi): Pozisyon {
   };
 }
 
-/** Pozisyonlar — piyasa değerine göre büyükten küçüğe; fiyatsızlar sonda. */
 export const pozisyonlar: readonly Pozisyon[] = ENSTRUMANLAR.map(pozisyonHesapla).sort((a, b) => {
   if (a.deger === null) return b.deger === null ? 0 : 1;
   if (b.deger === null) return -1;
@@ -486,14 +389,9 @@ export function pozisyonBul(sembol: string): Pozisyon | undefined {
   return pozisyonlar.find((p) => p.sembol === sembol.toLocaleUpperCase("tr"));
 }
 
-/** Fiyatı olan pozisyonlar — değer ve K/Z toplamları yalnızca bunlardan çıkar. */
 export const fiyatliPozisyonlar: readonly Pozisyon[] = pozisyonlar.filter((p) => p.deger !== null);
 
-/**
- * 🔴 Fiyatı çekilemeyen pozisyon TOPLAMA KATILMAZ — 1:1 ya da sıfır varsayılmaz
- * (AGENTS §3). Kaç tanesinin eksik olduğu ekranda ayrıca yazıyor; sessizce
- * dışarıda bırakmak toplamı sahte bir kesinlikle gösterirdi.
- */
+/** Positions without a price are left out of the total. */
 export const fiyatsizPozisyonlar: readonly Pozisyon[] = pozisyonlar.filter((p) => p.deger === null);
 
 export const portfoyPiyasaDegeri: Kurus = fiyatliPozisyonlar.reduce(
@@ -505,24 +403,11 @@ export const portfoyMaliyeti: Kurus = fiyatliPozisyonlar.reduce((t, p) => t + p.
 
 export const portfoyKz: Kurus = portfoyPiyasaDegeri - portfoyMaliyeti;
 
-/** Oran veriden türetilir: sabit bir yüzde, tutarla çelişen bir delta üretirdi. */
 export const portfoyKzOran: number =
   portfoyMaliyeti === 0n ? 0 : Number(portfoyKz) / Number(portfoyMaliyeti);
 
 export const toplamTemettu: Kurus = pozisyonlar.reduce((t, p) => t + p.temettu, 0n);
 
-/*
- * ── Hesap tarafı ──────────────────────────────────────────────────────────
- * Portföy iki katmanda okunuyor ve ikisi farklı sorulara cevap veriyor:
- *
- *   Hesap bakiyeleri → "toplam ne kadar yatırımım var?"  (vadeli mevduat dâhil,
- *                       bakiye snapshot'ından gelir, fiyat gerektirmez)
- *   Lot defteri      → "kaça aldım, ne kazandım?"         (yalnız fiyatlanan
- *                       enstrümanlar; vadeli mevduatın piyasa fiyatı yoktur)
- *
- * İkisini tek sayıya indirmek yanlış olurdu: vadeli mevduatın K/Z'si, USD'nin de
- * bugünkü değeri yok. Ekran ikisini ayrı ayrı, adlarıyla gösteriyor.
- */
 export const yatirimHesaplari = hesaplar.filter((h) => h.grup === "yatirim");
 
 export const toplamYatirimDegeri: Kurus = yatirimHesaplari.reduce((t, h) => t + h.bakiye, 0n);
@@ -534,15 +419,7 @@ export const toplamYatirimFarkOrani: number =
     ? 0
     : Number(toplamYatirimFarki) / Number(toplamYatirimDegeri - toplamYatirimFarki);
 
-/**
- * Dilim adları — `HESAP_TIPI_ADI`den AYRI ve bilerek kısa.
- *
- * Donut lejantı dar bir sütun: 6 kolonluk kartta "Değerli maden" ve "Vadeli
- * mevduat" `truncate` ile "Değerli ma…" olarak kırpılıyordu (ölçüldü). Kırpılan
- * etiket hiçbir şey anlatmıyor. Kısa adlar Özet'teki dağılım donut'uyla
- * (`ornek-veri.ts › varlikDagilimi`) da birebir aynı — aynı ürünün aynı
- * dilimleri iki ekranda farklı adlansaydı kullanıcı iki ayrı şey sanırdı.
- */
+/** Short slice names for the donut legend. */
 export const DAGILIM_ADI: Record<HesapTipi, string> = {
   vadesiz: "Vadesiz",
   nakit: "Nakit",
@@ -557,24 +434,12 @@ export const DAGILIM_ADI: Record<HesapTipi, string> = {
   kredi: "Kredi",
 };
 
-/**
- * Donut dilimleri — **hesap bakiyesinden**, pozisyon değerinden değil.
- *
- * Böylece vadeli mevduat ve fiyatı bugün çekilemeyen döviz de dağılımda yerini
- * alıyor. Pozisyon değerinden üretilseydi portföyün üçte biri grafikte hiç
- * görünmezdi ve dağılım kullanıcıyı yanıltırdı.
- */
+/** Donut slices, based on account balances. */
 export const yatirimDagilimi: readonly Dilim[] = yatirimHesaplari
   .map((h) => ({ ad: DAGILIM_ADI[h.tip], deger: Number(h.bakiye) }))
   .sort((a, b) => b.deger - a.deger);
 
-/**
- * K/Z katkısı — işaretli yığın çubuk için iki seri.
- *
- * Tek seri yeterdi ama kazanç ve kayıp aynı renkte çıkardı; sıfır çizgisinin
- * altı/üstü tek başına renk körlüğünde ayırt edilebilir bir sinyal değil
- * (WCAG 1.4.1). İki seri hem rengi hem lejant metnini ayırıyor.
- */
+/** Profit and loss contribution as two series. */
 export const kzKatkisi = [...fiyatliPozisyonlar]
   .sort((a, b) => Number((b.kz ?? 0n) - (a.kz ?? 0n)))
   .map((p) => ({
@@ -588,16 +453,7 @@ export const KZ_SERILERI = [
   { anahtar: "kayip", ad: "Zarar", renk: "var(--seri-orange)" },
 ];
 
-/**
- * Yıllara göre alım · satım · temettü — lot defterinin doğrudan özeti.
- *
- * Aylık kırılım denendi ve bırakıldı: lotlar üç yıla yayılıyor, aylık eksende
- * sütunların üçte ikisi boş kalıyordu. Yıl kırılımı hem doluyor hem "bu yıl ne
- * kadar yatırdım?" sorusunun tam karşılığı.
- *
- * Satış NEGATİF: sıfır çizgisi anlamın kendisi — üstü portföye giren para,
- * altı çıkan.
- */
+/** Buys, sells and dividends per year. */
 export const yillikHareket = (() => {
   const yillar = new Map<
     string,
@@ -628,12 +484,10 @@ export const HAREKET_SERILERI = [
 export interface SinifOzeti {
   sinif: VarlikSinifi;
   pozisyonlar: readonly Pozisyon[];
-  /** Yalnızca fiyatlanan pozisyonların toplamı; hiçbiri fiyatlanmadıysa `null` */
   deger: Kurus | null;
   kz: Kurus | null;
 }
 
-/** Pozisyon listesinin bölümleri — boş sınıf hiç dönmez. */
 export const sinifOzetleri: readonly SinifOzeti[] = SINIF_SIRASI.map((sinif) => {
   const grup = pozisyonlar.filter((p) => p.sinif === sinif);
   const fiyatli = grup.filter((p) => p.deger !== null);

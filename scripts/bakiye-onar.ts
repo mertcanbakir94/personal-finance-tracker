@@ -1,34 +1,9 @@
 /**
- * Bakiye serisi onarımı — 29 Eyl 2026 kural değişikliğinden ÖNCE yazılmış
- * `bakiye_snapshotlari` satırlarını yeni kurala göre yeniden kurar.
+ * Rebuilds `bakiye_snapshotlari` rows that were written before the current balance rule.
  *
- * Çalıştırma:
+ * npm run bakiye:onar -- --kullanici=<username>
  *
- *     npm run bakiye:onar -- --kullanici=mertcb            # KURU çalışma, yazmaz
- *     npm run bakiye:onar -- --kullanici=mertcb --uygula   # yazar
- *
- * 🔴 NEDEN GEREKİYOR. Eski `islemKaydet` bir hareketi yalnızca kendi gününe
- * yazıyor, sonraki snapshot'ları kaydırmıyordu. Kod düzeldi ama o kuralla
- * yazılmış satırlar olduğu gibi duruyor: bugün açılıp dünkü harcaması girilen
- * kart hâlâ "0 ₺ · ▲ +54.066" gösterir. Yeni kural: `src/lib/bakiye-defteri.ts`.
- *
- * 🔴 NASIL. Kullanıcının yaptıkları `created_at` sırasıyla YENİ kuralla yeniden
- * oynatılıyor:
- *
- *   açılış satırı  → hesap açılırken yazılan nokta (hesapla aynı saniyelerde)
- *   işlemler       → `hareketiIsle`
- *   beyanlar       → işlemi olmayan günlerdeki satırlar = mutabakat
- *                    (`bakiyeGuncelle`) → `bakiyeyiSabitle`
- *
- * ⚠️ AYNI GÜN HEM İŞLEM HEM MUTABAKAT VARSA mutabakat ayırt edilemiyor: satır
- * `upsert` ile ezildiği için izi kalmıyor. Eski kuralın oynatılmasıyla
- * gerçekteki satır karşılaştırılıyor; tutmuyorsa o gün "⚠ elle düzeltilmiş
- * olabilir" diye işaretleniyor. Onarım sonrası o hesabın bakiyesini uygulamadan
- * bir kez güncellemek yeter.
- *
- * ⚠️ `service_role` RLS'i atlar. Yalnızca elle ve yerelde çalıştırılır;
- * `--kullanici` zorunlu, toplu çalışma yok. Hisse/fon hesapları atlanıyor —
- * değerleri pozisyonlardan türüyor, snapshot'ları yok.
+ * This is a dry run; add --uygula to write the changes.
  */
 
 import {
@@ -40,7 +15,7 @@ import {
 } from "../src/lib/bakiye-defteri";
 import { supabaseAdmin } from "./_lib/supabase-admin";
 
-/** Hesap açılış satırı hesapla bu kadar yakın zamanda yazılmış olmalı. */
+/** Maximum time between creating an account and its opening row. */
 const ACILIS_PENCERESI_MS = 120_000;
 
 const SAYFA = 1000;
@@ -63,7 +38,7 @@ const tlYaz = (k: bigint) =>
     .replace(".", ",")
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ₺`;
 
-/** Aynı günü üzerine yazarak birleştirir, kronolojik döner. */
+/** Merges entries of the same day and returns them in chronological order. */
 function birlestir(
   eski: readonly BakiyeNoktasi[],
   yeni: readonly BakiyeNoktasi[],
@@ -163,11 +138,9 @@ async function main() {
     }));
 
     for (const s of snapshotlar) {
-      if (islemGunleri.has(s.tarih)) continue; // işlemin yazdığı satır — yeniden üretilecek
-      /* 🔴 AÇILIŞ SATIRI DEĞERİNE BAKILMADAN AÇILIŞ SAYILIYOR. Yeni kuralda
-         geriye tarihli bir harcama o satırı da kaydırıyor; değer eşitliği
-         aranırsa onarılmış veri "beyan" sanılıp ikinci kez kaydırılıyordu
-         (ölçüldü: ikinci çalıştırma kartı −108.132'ye götürdü). */
+      if (islemGunleri.has(s.tarih)) continue; // Row written by a transaction, to be regenerated
+      /* The opening row is identified by its time, not its value, because backdated transactions
+         can shift the value. */
       const acilisSatiri =
         s.tarih === h.acilis_tarihi &&
         Math.abs(new Date(s.created_at).getTime() - hesapZamani) < ACILIS_PENCERESI_MS;
@@ -185,7 +158,7 @@ async function main() {
 
     olaylar.sort((a, b) => (a.zaman < b.zaman ? -1 : a.zaman > b.zaman ? 1 : 0));
 
-    /* Eski kural: hareket yalnızca kendi gününe, beyan olduğu gibi. */
+    /* Old rule: a transaction affects only its own day. */
     let eskiKural = baslangic;
     for (const o of olaylar) {
       eskiKural = birlestir(eskiKural, [
@@ -195,9 +168,8 @@ async function main() {
       ]);
     }
 
-    /* Yeni kural. `beyanDuzeltmesi` beyanın bugünkü değerinden, kendisinden
-       SONRA girilip ÖNCEYE tarihlenen işlemlerin payını düşüyor: veri zaten
-       yeni kuralla yazıldıysa beyanın ilk hâli bu. */
+    /* New rule: transactions entered after a declared balance but dated before it are subtracted
+       from that balance. */
     const yeniKural = (beyanDuzeltmesi: boolean) => {
       let seri = baslangic;
       for (const o of olaylar) {
@@ -224,20 +196,8 @@ async function main() {
     const eskiBakiye = snapshotlar.at(-1) ? kurus(snapshotlar.at(-1)?.tl_karsiligi ?? 0) : acilis;
     console.log(`── ${h.ad} [${h.tip}]`);
 
-    /* 🔴 YALNIZCA KESİN DURUMDA YAZILIYOR, TAHMİN YOK.
-     *
-     *   eski kurala uyuyor, yeni kurala uymuyor → eski veri, onarılır
-     *   yeni kurala uyuyor, eski kurala uymuyor → zaten onarılmış
-     *   ikisine de uyuyor                         → BELİRSİZ, dokunulmaz
-     *   hiçbirine uymuyor                          → dokunulmaz, uyarı
-     *
-     * Belirsiz durum gerçek: "22 Eyl'de 2.000 beyan edildi, sonra 21 Eyl
-     * tarihli 300 ₺ gider girildi" hem eski kuralın çıktısı (beyan 2.000, gider
-     * ona yansımadı) hem de yeni kuralın çıktısı (beyan 2.300'dü, gider onu
-     * 2.000'e indirdi) olabiliyor — veride fark yok. Birini seçmek ya gideri
-     * iki kez saymak ya da hiç saymamak demek; ekrandaki mevcut rakama
-     * dokunmamak tek güvenli seçenek (ölçüldü, QA "Senaryo B"). Betik bu
-     * sayede tekrar tekrar çalıştırılabiliyor. */
+    /* Writes only when the series matches the old rule and not the new one. Ambiguous cases are
+       reported, never guessed. */
     const eskiyeUyuyor = ayni(eskiKural);
     const yeniyeUyuyor = ayni(yeniKural(true));
     if (yeniyeUyuyor && !eskiyeUyuyor) {

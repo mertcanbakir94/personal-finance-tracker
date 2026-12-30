@@ -12,26 +12,18 @@ import { Rozet } from "@/components/ui/rozet";
 import { tarih } from "@/lib/bicimle";
 import { type Enstruman, enstrumanlar, KAYNAK_ADI, SINIF_ADI } from "@/lib/ornek-ayarlar";
 
-/** Sınıf sırası — Portföy'deki dilim sırasıyla aynı. */
+/** Class order, same as the Portfolio page. */
 const SIRA: readonly Enstruman["sinif"][] = ["altin", "doviz", "hisse", "fon"];
 
 /**
- * Takip edilen semboller ve fiyat kaynakları.
- *
- * 🔴 Kaynak adı satırda AÇIKÇA yazıyor ("TCMB EVDS", "TEFAS"). "Otomatik"
- * demek yetmez: fiyat yanlış geldiğinde kullanıcının hangi kurumu
- * sorgulayacağını bilmesi gerekiyor, yoksa tek yapabileceği uygulamaya
- * güvenmemek olur.
- *
- * Fiyatı hiç çekilememiş sembol kırmızı rozetle değil **ünlem ikonlu araç
- * ipucuyla** işaretleniyor: renk tek sinyal olamaz (HIG) ve sebep rozet
- * metnine sığmıyor.
+ * Tracked symbols and their price sources. The source is always named so the user knows where a
+ * wrong price came from.
  */
 export default function EnstrumanAyarlariSayfasi() {
   const ac = useAksiyon();
   const [arsivGoster, setArsivGoster] = useState(false);
 
-  /* Örnek enstrümanlar yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. */
+  /* Sample instruments are shown to admins only, see `lib/ornek-veri-kapisi.ts`. */
   const gorunenler = useOrnekVeri() ? enstrumanlar : [];
   const takipte = gorunenler.filter((e) => e.takipte);
   const birakilan = gorunenler.filter((e) => !e.takipte);
@@ -90,10 +82,6 @@ export default function EnstrumanAyarlariSayfasi() {
                   }
                 >
                   <span className="flex items-center gap-2">
-                    {/*
-                      Sembol 590 ağırlıkta ve tabular: listede göz sembole
-                      tutunuyor, tam ada değil. Ad ikinci sırada, sönük.
-                    */}
                     <span className="num text-body font-[590]">{e.sembol}</span>
                     <span className="min-w-0 truncate text-body text-[var(--label-2)]">{e.ad}</span>
                   </span>
@@ -109,17 +97,11 @@ export default function EnstrumanAyarlariSayfasi() {
           );
         })}
 
-        {/* Boş hesapta "0 sembol" satırı bilgi taşımıyor, yalnızca gürültü. */}
         {gorunenler.length > 0 && (
           <ListeGrup
             baslik="Takibi bırakılanlar"
             dipnot="Takibi bırakılan sembolün fiyatı artık çekilmez. Geçmiş fiyatları durur — eski işlemlerin değerlemesi bozulmasın diye."
           >
-            {/*
-            Katlanır: bu liste zamanla uzuyor ve ekranın altında sürekli yer
-            kaplaması gerekmiyor. Varsayılan kapalı ama sayı görünür — kaç tane
-            olduğunu açmadan bilmek çoğu zaman yetiyor.
-          */}
             <ListeSatir
               tiklanabilir
               chevronlu={false}
@@ -156,7 +138,6 @@ export default function EnstrumanAyarlariSayfasi() {
   );
 }
 
-/** Chevron 90° dönerek açık/kapalı durumu taşır — transform, layout'a dokunmaz. */
 function sarmalSinifi(acik: boolean): string {
   return acik
     ? "rotate-90 transition-transform duration-[var(--sure-hizli)]"

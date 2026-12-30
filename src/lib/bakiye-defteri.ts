@@ -1,40 +1,7 @@
 import type { Kurus } from "./para";
 import { gunEkle } from "./takvim";
 
-/**
- * Bakiye defteri — `bakiye_snapshotlari` serisinin TEK kuralı.
- *
- * 🔴 NEDEN VAR (29 Eyl 2026, kullanıcı bildirdi). Kural üç ayrı dosyada üç
- * ayrı biçimde yaşıyordu ve biri yanlıştı. `islemKaydet` bir hareketi yalnızca
- * KENDİ gününe yazıyor, sonraki snapshot'lara dokunmuyordu ("sonraki kayıt
- * kullanıcının beyanıdır" gerekçesiyle). Sonuç:
- *
- *   kart bugün açıldı → 29 Eyl snapshot'ı: 0
- *   25 Eyl tarihli 54.066 ₺ market harcaması → 25 Eyl: −54.066
- *   ekran "en son" snapshot'ı okuyor → bakiye 0, fark 0 − (−54.066) = ▲ +54.066
- *
- * Harcama borcu artırmak yerine hesaba para girmiş gibi görünüyordu. Aynı kural
- * sıra dışı girilen iki işlemden birini de yutuyordu: bugünkü gider önce,
- * dünkü sonra girilince dünkü hiçbir zaman güncel bakiyeye ulaşmıyordu.
- * Açılıştaki 0 bir beyan değildi (kart formu borç sormuyor), işlemin yazdığı
- * snapshot hiç değildi.
- *
- * 🔴 YENİ KURAL: HER HAREKET, KENDİ GÜNÜNDEN İTİBAREN SERİYİ KAYDIRIR.
- *
- *   o günün noktası   = o güne kadarki bakiye + etki   (yoksa açılır)
- *   sonraki noktalar  = kendi değeri + etki
- *
- * Kullanıcının zihnindeki model bu: "harcama ekledim → bakiye düştü", tarih ne
- * olursa olsun. Mutabakat da aynı kaydırmanın özel hâli: o günün bakiyesini
- * beyan edilen değere çeken fark, sonraki noktalara da uygulanıyor.
- *
- * ⚠️ Bedeli: mutabakattan ÖNCEYE tarihli, sonradan hatırlanan bir gider o
- * beyanı da kaydırır. Beyan o gideri zaten içeriyorsa bakiye bir kez daha
- * güncellenmeli. Tersinin (girilen kaydın bakiyeye hiç ulaşmaması) yanında bu
- * görünür ve kullanıcının düzeltebileceği bir durum.
- *
- * Saf modül: veritabanına dokunmuyor, istemcide de sunucuda da çalışıyor.
- */
+/** Balance ledger: the single set of rules for the `bakiye_snapshotlari` series. */
 
 export interface BakiyeNoktasi {
   /** ISO `YYYY-MM-DD` */
@@ -42,19 +9,10 @@ export interface BakiyeNoktasi {
   kurus: Kurus;
 }
 
-/** Gelir bakiyeyi artırır; gider azaltır. Kartta bakiye borç olduğu için eksi = borç arttı. */
 export const islemEtkisi = (tip: "gelir" | "gider", tutar: Kurus): Kurus =>
   tip === "gelir" ? tutar : -tutar;
 
-/**
- * `gun` günündeki bakiye: o güne kadarki son nokta.
- *
- * Hiç nokta yoksa AÇILIŞ. Açılış "kayıtlı ilk hareketten önceki bakiye"
- * olarak okunuyor, açılış tarihine bakılmıyor: kart bugün açılıp dünkü
- * harcama girildiğinde dünün bakiyesi 0 − harcama olmalı, "hesap yoktu" değil.
- *
- * ISO gün sabit genişlikte — sözlüksel kıyas kronolojik (projedeki genel kural).
- */
+/** Balance on a given day: the last point up to that day, or the opening balance. */
 export function bakiyeAsOf(noktalar: readonly BakiyeNoktasi[], acilis: Kurus, gun: string): Kurus {
   let sonuc = acilis;
   for (const n of noktalar) {
@@ -65,14 +23,8 @@ export function bakiyeAsOf(noktalar: readonly BakiyeNoktasi[], acilis: Kurus, gu
 }
 
 /**
- * `tarih` gününe `etki` kadar bir hareket işlendiğinde YAZILMASI GEREKEN
- * noktalar — değişmeyenler dönmüyor.
- *
- * O günün noktası `etki` sıfır olsa da dönüyor: mutabakatta aynı değeri
- * yeniden beyan etmek "bugün kontrol ettim" demek ve son güncelleme tarihi
- * ilerlemeli.
- *
- * @param noktalar hesabın TÜM noktaları, kronolojik
+ * Points to write when a transaction of `etki` is dated `tarih`. Later points shift by the same
+ * amount.
  */
 export function hareketiIsle(
   noktalar: readonly BakiyeNoktasi[],
@@ -91,11 +43,7 @@ export function hareketiIsle(
   ];
 }
 
-/**
- * Mutabakat: `tarih` günündeki bakiyeyi `deger`e çeker; sonraki noktalar aynı
- * farkla kayar. Sonrası olmayan olağan durumda (bugüne yazılan beyan) yalnızca
- * o günün noktası döner.
- */
+/** Sets the balance of a day to `deger` and shifts the later points by the same difference. */
 export const bakiyeyiSabitle = (
   noktalar: readonly BakiyeNoktasi[],
   acilis: Kurus,
@@ -104,20 +52,11 @@ export const bakiyeyiSabitle = (
 ): BakiyeNoktasi[] =>
   hareketiIsle(noktalar, acilis, tarih, deger - bakiyeAsOf(noktalar, acilis, tarih));
 
-/** "Aylık değişim" penceresi — Özet ve hesap detayı aynı pencereyi kullanıyor. */
 export const DEGISIM_PENCERESI_GUN = 30;
 
 /**
- * Son `gunSayisi` günün değişimi: bugünkü bakiye − pencere başındaki bakiye.
- *
- * 🔴 SON İKİ NOKTANIN FARKI DEĞİL. Eski hâl öyleydi ve ekran metni ("Delta son
- * 30 günün değişimi") yalan söylüyordu; üstelik geriye tarihli bir hareket
- * araya yeni bir nokta sokunca fark anlamsız bir aralığı ölçüyordu. Pencere
- * başı açılıştan önceyse açılış bakiyesi kıyas noktası: yeni açılan hesabın
- * kendi açılışı "artış" diye okunmuyor.
- *
- * `bugun` son noktadan önceyse (eski veride ileri tarihli satır) güncel
- * bakiye o son nokta — ekranda gösterilen rakamla aynı.
+ * Change over the last `gunSayisi` days: today's balance minus the balance at the start of the
+ * window.
  */
 export function donemFarki(
   noktalar: readonly BakiyeNoktasi[],
@@ -129,13 +68,7 @@ export function donemFarki(
   return guncel - bakiyeAsOf(noktalar, acilis, gunEkle(bugun, -gunSayisi));
 }
 
-/**
- * Sparkline değerleri, kuruş — son `adet` nokta.
- *
- * İlk nokta açılıştan farklıysa (kayıtlı ilk hareket geriye tarihliyse) seri
- * açılışla başlıyor: yoksa kartın tek harcaması düz bir çizgi olarak
- * görünürdü, düşüş kaybolurdu.
- */
+/** Sparkline values in kuruş for the last `adet` points. */
 export function sonNoktalar(
   noktalar: readonly BakiyeNoktasi[],
   acilis: Kurus,
@@ -146,17 +79,7 @@ export function sonNoktalar(
   return tum.slice(-adet);
 }
 
-/**
- * Seyrek noktalar → `bas`tan `bitis`e HER GÜN bir nokta, o günün bakiyesiyle
- * (`bakiyeAsOf` ile aynı kural: ilk noktadan önce açılış).
- *
- * 🔴 NEDEN (29 Eyl 2026, grafik testi). Grafiğin X ekseni kategorik: her nokta
- * eşit aralıkla çiziliyor. 20 Tem, 10 Eyl, 28 Eyl'deki üç kayıt ekranda eşit
- * boşluklu duruyor, 52 günlük sessizlikle 18 günlük aralık aynı eni kaplıyordu.
- * Günlük doldurunca eksen zamanla orantılı; kayıt olmayan gün de gerçekten bir
- * önceki kaydın bakiyesinde duruyor — ara noktaları düz çizgiyle birleştirmek
- * olmamış bir kademeli değişim çizerdi.
- */
+/** Expands sparse points to one point per day. */
 export function gunlukNoktalar(
   noktalar: readonly BakiyeNoktasi[],
   acilis: Kurus,
@@ -176,25 +99,7 @@ export function gunlukNoktalar(
   return sonuc;
 }
 
-/**
- * Açılışı BEYAN EDİLMEMİŞ hesapta bu bakiye beyanı açılışın kendisi mi?
- *
- * 🔴 NEDEN (29 Eyl 2026, kart testi). Kredi kartı formu mevcut borcu sormuyor,
- * kartı 0 ile açıyor (`features/hesaplar/actions.ts › krediKartiOlustur`).
- * Kullanıcı borcunu hemen "Bakiye güncelle" ile girince 0 → −54.066 bir
- * HAREKET gibi işleniyordu: kart "son 30 günde ▼ −54.066", net servet
- * "▼ −74.269" gösteriyor, grafik bugün bir çöküş çiziyordu. Uygulama o borcun
- * ne zaman oluştuğunu bilmiyor; o 0'ı kullanıcı söylemedi, form yazdı.
- *
- * Koşullar — hepsi birden:
- *   · hiç işlem yok
- *   · tek kayıt açılış gününde ve açılış değerinde (başka bir günde beyan
- *     yapıldıysa o gün bir nokta yazıldı, açılış artık beyan edilmiş)
- *   · açılış hâlâ formun yazdığı 0 ya da beyan açılış GÜNÜNDE (aynı gün düzeltme)
- *
- * ⚠️ Son koşul şart: yalnız bakiye güncelleyerek kart tutan kullanıcının
- * ertesi ayki beyanı açılışı yeniden yazsaydı her ay geçmiş silinirdi.
- */
+/** Whether this declared balance is the opening balance of an account that has none yet. */
 export function ilkBeyanMi(
   noktalar: readonly BakiyeNoktasi[],
   acilis: Kurus,
@@ -207,11 +112,7 @@ export function ilkBeyanMi(
   return acilis === 0n || bugun === acilisTarihi;
 }
 
-/**
- * İlk beyanın yazılacak noktaları: mevcut her gün ve `bugun`, hepsi `beyan`.
- * Tarihler tekil — aynı istekte bir satırı iki kez upsert etmek Postgres'te
- * hata (`ON CONFLICT DO UPDATE ... cannot affect row a second time`).
- */
+/** Points to write for the first declared balance. */
 export function acilisBeyani(
   noktalar: readonly BakiyeNoktasi[],
   bugun: string,

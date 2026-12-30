@@ -1,15 +1,10 @@
-name: Tekrarlayan işlemler
+name: Recurring transactions
 
-# "Her ay tekrarla" ile girilen kira, fatura, maaş gibi kayıtların vadesi gelen
-# aylarını yazar (scripts/tekrar-uret.ts). 29 Eyl 2026'ya kadar bu iş hiç
-# yapılmıyordu: anahtar kuralı kaydediyor, sonraki aylar hiç yazılmıyordu.
-#
-# ⚠️ GitHub zamanlayıcısı saatlerce gecikebiliyor (fiyat-cek.yml'deki ölçümler).
-#    Sorun değil: betik bugüne kadar vadesi gelen HER ayı yazıyor ve idempotent
-#    — kaçırılan ya da iki kez çalışan gün çift kayıt üretmiyor.
+# Writes the due months of recurring income and expenses (scripts/tekrar-uret.ts). The script is
+# idempotent and catches up on missed days.
 on:
   schedule:
-    - cron: "20 3 * * *" # 06:20 TSİ — gün başında, gecikse de aynı gün içinde
+    - cron: "20 3 * * *" # 06:20 TRT
   workflow_dispatch:
 
 concurrency:

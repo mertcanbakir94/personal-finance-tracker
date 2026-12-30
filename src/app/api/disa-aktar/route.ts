@@ -6,32 +6,13 @@ import { bugunIso } from "@/lib/bicimle";
 import { hizSiniriAsildi } from "@/lib/hiz-siniri";
 import { oturumProfili } from "@/lib/kimlik";
 
-/**
- * Dışa aktarım — `GET /api/disa-aktar?bicim=json` · `?bicim=csv&tablo=<tablo>`.
- *
- *   - `json` → bütün tablolar tek dosyada (`features/veri/disa-aktarim-bicimi.ts`).
- *   - `csv`  → tek tablo; `tablo` şunlardan biri: `islemler`,
- *     `bakiye_snapshotlari`, `hesaplar`, `yatirim_islemleri`,
- *     `kredi_karti_detay`. Neden tablo başına ayrı dosya: `features/veri/tipler.ts`.
- *
- * 🔴 Oturum kontrolü BURADA da var (`api/piyasa/route.ts` ile aynı gerekçe):
- * `proxy.ts` oturumsuzu zaten `/giris`e yolluyor ama tek savunma hattı olarak
- * ona güvenilmiyor. Pasif hesap da `oturumProfili()`de null döndüğü için 401.
- *
- * 🔴 Veri kullanıcının KENDİ oturumuyla okunuyor, service-role ile değil
- * (`features/veri/disa-aktarim.ts`).
- *
- * 🔴 `cache-control: no-store`: yanıt kişisel finansal veri. Ara bir katmanın
- * ya da tarayıcının onu saklaması, paylaşılan bir bilgisayarda bir sonraki
- * kişiye yedeği teslim etmek olurdu.
- */
+/** Data export: `GET /api/disa-aktar?bicim=json` or `?bicim=csv&tablo=<table>`. */
 
 const GIZLI_BASLIKLAR = { "cache-control": "no-store" } as const;
 
 const hataYaniti = (hata: string, status: number) =>
   NextResponse.json({ hata }, { status, headers: GIZLI_BASLIKLAR });
 
-/** Dosya indirme yanıtı — adı ASCII, tarih Europe/Istanbul günü. */
 function dosyaYaniti(govde: string, tur: string, dosyaAdi: string): Response {
   return new Response(govde, {
     headers: {
@@ -54,15 +35,11 @@ export async function GET(istek: Request) {
   if (bicim !== "json" && bicim !== "csv") {
     return hataYaniti("Biçim json ya da csv olmalı.", 400);
   }
-  /* CSV'de tablo zorunlu; JSON'da yok sayılıyor (her şey tek dosyada). */
   const csvTablosu = bicim === "csv" && disaTabloMu(tablo) ? tablo : null;
   if (bicim === "csv" && csvTablosu === null) {
     return hataYaniti(`CSV için bir tablo seç: ${DISA_TABLOLAR.join(", ")}.`, 400);
   }
 
-  /* Sınır kullanıcı + dosya başına: beş CSV'yi arka arkaya indirmek meşru, aynı
-     dosyayı dakikada beşten fazla istemek değil — her istek bütün tabloyu
-     sayfa sayfa okuyor. */
   if (hizSiniriAsildi(`disa-aktar:${profil.id}:${bicim}:${csvTablosu ?? ""}`)) {
     return hataYaniti("Çok sık indirdin. Bir dakika sonra tekrar dene.", 429);
   }
@@ -89,9 +66,6 @@ export async function GET(istek: Request) {
       `finans-${DISA_TABLO_BILGISI[csvTablosu].dosya}-${gun}.csv`,
     );
   } catch (hata) {
-    /* Ayrıntı yalnızca sunucu günlüğünde: veritabanı mesajı kullanıcıya bir şey
-       anlatmaz, altyapı bilgisi sızdırabilir. Kullanıcı kimliği yazılıyor,
-       verinin kendisi asla. */
     console.error(`[disa-aktar] basarisiz — kullanici: ${profil.id}, bicim: ${bicim}`, hata);
     return hataYaniti("Veri okunamadı. Birazdan tekrar dene.", 500);
   }

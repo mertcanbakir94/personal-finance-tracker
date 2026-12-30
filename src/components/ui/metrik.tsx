@@ -16,12 +16,6 @@ const DELTA_RENK = {
   flat: "var(--label-2)",
 } as const;
 
-/**
- * Büyük rakam + delta kalıbı (HIG Charts: "The data itself should be most
- * prominent"). Delta'da renk tek sinyal değil: ▲/▼ + işaret + sr-only metin
- * (WCAG 1.4.1). Kontrastı sağlayan şey ise ağırlık değil `--green-metin` /
- * `--red-metin` aksiyon renkleri — font ağırlığı kontrast oranını değiştirmez.
- */
 export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps) {
   const [tam, kalan] = tl(deger).split(",");
   const d = fark === undefined ? undefined : delta(fark);
@@ -31,7 +25,6 @@ export function Metrik({ etiket, deger, fark, farkOran, className }: MetrikProps
       <p className="text-subhead text-[var(--label-2)]">{etiket}</p>
       <p className="num text-large-title">
         {tam}
-        {/* nowrap: para birimi rakamdan kopup alt satıra düşmesin */}
         <span className="whitespace-nowrap text-[0.6em] text-[var(--label-2)]">,{kalan}</span>
       </p>
       {d && fark !== undefined && (

@@ -8,20 +8,7 @@ import {
   VARLIK_SINIFI_ADI,
 } from "@/lib/portfoy-veri";
 
-/**
- * Portföy türetmeleri — pozisyon ve lot listesinden hesaplanan HER ŞEY.
- *
- * 🔴 NEDEN AYRI MODÜL
- *
- * Bu değerler `portfoy-veri.ts`te modül seviyesinde SABİTTİ: örnek diziden bir
- * kez hesaplanıyor, ekran doğrudan onları okuyordu. Gerçek veriye geçerken
- * sabitleri fonksiyona çevirmek gerekti — ama mantığı kopyalamak iki doğruluk
- * kaynağı üretirdi (biri örnek, biri gerçek; biri değişip diğeri unutulur).
- *
- * Artık tek kaynak burası. Örnek veri de gerçek veri de aynı fonksiyondan
- * geçiyor, yani "örnekte doğru görünen ama canlıda yanlış hesaplanan" bir
- * fark oluşamaz.
- */
+/** Values derived from positions and lots. */
 
 export interface PortfoyTuretilmis {
   fiyatliPozisyonlar: readonly Pozisyon[];
@@ -38,13 +25,7 @@ export interface PortfoyTuretilmis {
   toplamYatirimDegeri: Kurus;
 }
 
-/**
- * K/Z katkısı — işaretli yığın çubuk için İKİ seri.
- *
- * Tek seri yeterdi ama kazanç ve kayıp aynı renkte çıkardı; sıfır çizgisinin
- * altı/üstü tek başına renk körlüğünde ayırt edilebilir bir sinyal değil
- * (WCAG 1.4.1). İki seri hem rengi hem lejant metnini ayırıyor.
- */
+/** Profit and loss contribution as two series, so gains and losses have different colours. */
 function kzKatkisiKur(fiyatli: readonly Pozisyon[]) {
   return [...fiyatli]
     .sort((a, b) => Number((b.kz ?? 0n) - (a.kz ?? 0n)))
@@ -55,12 +36,7 @@ function kzKatkisiKur(fiyatli: readonly Pozisyon[]) {
     }));
 }
 
-/**
- * Yıllara göre alım · satım · temettü.
- *
- * Satış NEGATİF: sıfır çizgisi anlamın kendisi — üstü portföye giren para,
- * altı çıkan.
- */
+/** Buys, sells and dividends per year. Sells are negative. */
 function yillikHareketKur(lotlar: readonly Lot[]) {
   const yillar = new Map<
     string,
@@ -82,7 +58,6 @@ function yillikHareketKur(lotlar: readonly Lot[]) {
   return [...yillar.values()];
 }
 
-/** Pozisyon listesinin bölümleri — boş sınıf hiç dönmez. */
 function sinifOzetleriKur(pozisyonlar: readonly Pozisyon[]): SinifOzeti[] {
   return SINIF_SIRASI.map((sinif) => {
     const grup = pozisyonlar.filter((p) => p.sinif === sinif);
@@ -102,10 +77,6 @@ export function portfoyTuret(
 ): PortfoyTuretilmis {
   const fiyatliPozisyonlar = pozisyonlar.filter((p) => p.deger !== null);
 
-  /* 🔴 Fiyatı çekilemeyen pozisyon TOPLAMA KATILMAZ — 1:1 ya da sıfır
-     varsayılmaz (AGENTS §3). Kaç tanesinin eksik olduğu ekranda ayrıca
-     yazıyor; sessizce dışarıda bırakmak toplamı sahte bir kesinlikle
-     gösterirdi. */
   const fiyatsizPozisyonlar = pozisyonlar.filter((p) => p.deger === null);
 
   const portfoyPiyasaDegeri = fiyatliPozisyonlar.reduce((t, p) => t + (p.deger ?? 0n), 0n);
@@ -114,16 +85,6 @@ export function portfoyTuret(
 
   const sinifOzetleri = sinifOzetleriKur(pozisyonlar);
 
-  /*
-   * 🔴 DAĞILIM POZİSYONDAN, HESAP BAKİYESİNDEN DEĞİL.
-   *
-   * Örnek veride bu donut hesap bakiyelerinden çiziliyordu; böylece vadeli
-   * mevduat ve döviz de dilim alıyordu. Gerçek veride şu an yalnızca hisse ve
-   * fon kalıcılaşıyor (döviz/altın/vadeli hesap bakiyesi olarak modelleniyor,
-   * yazma yolları henüz yok). Var olmayan dilimleri çizmek yerine
-   * pozisyonların sınıf kırılımı gösteriliyor — eksik ama YANLIŞ değil.
-   * O ürünler kalıcılaşınca dağılım hesap tarafına döner.
-   */
   const yatirimDagilimi = sinifOzetleri
     .filter((o) => o.deger !== null)
     .map((o) => ({ ad: VARLIK_SINIFI_ADI[o.sinif], deger: Number(o.deger ?? 0n) }))
@@ -135,8 +96,6 @@ export function portfoyTuret(
     portfoyPiyasaDegeri,
     portfoyMaliyeti,
     portfoyKz,
-    /* Oran veriden türetilir: sabit bir yüzde, tutarla çelişen bir delta
-       üretirdi. */
     portfoyKzOran: portfoyMaliyeti === 0n ? 0 : Number(portfoyKz) / Number(portfoyMaliyeti),
     toplamTemettu: pozisyonlar.reduce((t, p) => t + p.temettu, 0n),
     sinifOzetleri,

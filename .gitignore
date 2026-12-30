@@ -4,27 +4,27 @@
 next-env.d.ts
 *.tsbuildinfo
 
-# Bağımlılıklar
+# Dependencies
 /node_modules
 
-# Env — HİÇBİRİ COMMIT EDİLMEZ
+# Environment files
 .env
 .env*.local
 .env.production
 
-# Supabase yerel
+# Supabase local
 /supabase/.branches
 /supabase/.temp
 
 # Vercel
 .vercel
 
-# OS / editör
+# OS / editor
 .DS_Store
 *.pem
 npm-debug.log*
 
-# ⚠️ Finansal veri asla girmez
+# Financial data
 /veri/
 *.csv
 *.pdf

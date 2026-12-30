@@ -30,31 +30,11 @@ const CRON_ROZETI: Record<CronKaydi["durum"], RozetTasarimi> = {
   hata: { ton: "negatif", etiket: "Hata" },
 };
 
-/**
- * Veri — dışa aktarma, veri tazeliği, otomatik iş durumu.
- *
- * 🔴 Export ekranın EN ÜSTÜNDE. Kendi finansal verisini dışarı alamayan bir
- * uygulama kullanıcıyı rehin tutar; bu ürünün baştan verdiği söz "veri senin"
- * ve o sözün görünür karşılığı bu satır. Aranması gereken bir yere gömmek
- * sözü fiilen geri almak olurdu.
- *
- * 🔴 Tazelik ve cron durumu AÇIK gösteriliyor. Alternatif — hatayı yutup son
- * bilinen fiyatı sessizce göstermek — kullanıcıya yanlış bir kesinlik satar:
- * rakam taze sanılır, kararlar onun üstüne kurulur. Bayat veri gösterilebilir,
- * ama bayat olduğu söylenerek.
- */
+/** Data page: export, data freshness, job status and reset. */
 export default async function VeriAyarlariSayfasi() {
-  /* Örnek veri yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`. Tazelik ve
-     cron satırları da o kümeden geliyor; alt kullanıcıya kendi verisiyle
-     ilgisiz bir "6 sembolden 5'i güncellendi" satırı göstermek yanlış. */
-  /* Üç okuma birbirinden bağımsız — sıralı beklemenin sebebi yok. */
   const [profil, gercekHesapVar, sifirlamaOzeti] = await Promise.all([
     oturumProfili(),
     hesapVarMi(),
-    /* Sayım her açılışta yapılıyor: onay kutusundaki rakam kartla birlikte
-       gelmezse kullanıcı "emin misin"e ikinci bir bekleme ile ulaşırdı.
-       Yönetici olmayan için sonuç kullanılmıyor — RLS zaten kendi satırlarını
-       saydırıyor, yani sızan bir bilgi de yok. */
     sifirlanacakOzet(),
   ]);
   const ornekVeri = ornekVeriGorunur(profil?.rol, gercekHesapVar);
@@ -64,8 +44,6 @@ export default async function VeriAyarlariSayfasi() {
   return (
     <Sayfa baslik="Veri" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
       <div className="flex flex-col gap-6">
-        {/* İndirme istemcide (`fetch` + blob) — gerekçe `disa-aktar-karti.tsx`.
-            Veri `/api/disa-aktar`tan, kullanıcının kendi oturumuyla geliyor. */}
         <DisaAktarKarti />
 
         <ListeGrup
@@ -127,27 +105,13 @@ export default async function VeriAyarlariSayfasi() {
                   {is.tarife} · son çalışma{" "}
                   {is.sonCalisma === null ? "yok" : tarihUzun(is.sonCalisma)}
                 </span>
-                {/*
-                  Sonuç metni ayrı satırda ve tam: "kısmi" rozetinin tek başına
-                  kullanışlı bir bilgisi yok — hangi sembolde patladığını
-                  görmeden kullanıcı ne düzelteceğini bilemez.
-                */}
                 <span className="block text-footnote text-[var(--label-3)]">{is.sonuc}</span>
               </ListeSatir>
             );
           })}
         </ListeGrup>
 
-        {/*
-          🔴 SIFIRLAMA YALNIZCA YÖNETİCİYE ve sayfanın EN ALTINDA (kullanıcı
-          kararı, 20 Ağu 2026). Buradaki gizleme yalnızca sunum; asıl yetki
-          kontrolü `features/veri/actions.ts`in ilk satırında — Server Action
-          istemciden doğrudan çağrılabildiği için arayüzdeki koşula güvenilmez
-          (AGENTS §9).
-
-          Yeri de karar: export bloğunun ardında duruyor, yani "verini al"dan
-          sonra "verini sil". Apple'ın Genel › Aktar veya Sıfırla düzeni.
-        */}
+        {/* The reset card is hidden from non-admins. The action itself also checks permissions on the server. */}
         {profil?.rol === "admin" && <SifirlaKarti ozet={sifirlamaOzeti} />}
       </div>
     </Sayfa>

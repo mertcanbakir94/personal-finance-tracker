@@ -1,24 +1,7 @@
 /**
- * Enstrüman kataloğunu doldurur — arama kutusunun veri kaynağı.
+ * Fills the instrument catalogue used by the symbol search: npm run katalog:guncelle
  *
- * Kullanım: npm run katalog:guncelle
- *
- * 🔴 KATALOG ≠ TAKİP LİSTESİ. Buraya ~3.300 sembol yazılıyor ama fiyatı
- *    ÇEKİLMİYOR. Fiyat yalnızca `enstrumanlar` tablosundakiler için çekilir
- *    (`fiyat-cek.ts`). Katalogun tek işi "yatırım ekle" ekranında arama.
- *
- * Kaynaklar (12 Ağu 2026'da ölçülen sayılar):
- *   · TradingView  → 619 BIST hissesi, kod + tam şirket adı, tek istek
- *   · TEFAS        → YAT 2.031 · EMK 400 · BYF 30 · GYF 255, tip başına tek istek
- *
- * Kadans: haftada bir yeter. Yeni halka arz ve yeni fon nadir; günlük
- * çalıştırmanın kazancı yok, TEFAS'ın istek bütçesini boşuna harcar.
- *
- * 🔴 HER PARÇA AYRI YAZILIR. 16 Ağu – 27 Eyl 2026 arası her Pazar YAT
- *    çekildikten sonra EMK'da TEFAS bağlantısı zaman aşımına düştü ve tek
- *    istisna TÜM fon listesini çöpe attı; job da kırmızı bitti. Şimdi çekilen
- *    tip yazılıyor, düşen tip uyarı olarak raporlanıyor. Job yalnızca bir
- *    kaynağın TAMAMI düşerse kırmızı biter.
+ * The catalogue is not the watch list. Prices are fetched only for symbols in `enstrumanlar`.
  */
 
 import { hataMetni, uyu } from "./_lib/ag";
@@ -32,14 +15,10 @@ import {
 import { tradingviewBist } from "./_lib/saglayici-tradingview";
 import { supabaseAdmin } from "./_lib/supabase-admin";
 
-/** Tek upsert'te gönderilecek satır sayısı. */
+/** Rows per upsert. */
 const PARCA = 500;
 
-/**
- * Fon adlarını almak için bakılan gün penceresi. Fiyat ucu aynı zamanda
- * `fonUnvan` taşıyor; tek günlük pencere hafta sonu/tatilde BOŞ dönerdi ve
- * katalog o gün silinmiş gibi görünürdü.
- */
+/** Date window for reading fund names; a single day would be empty on weekends and holidays. */
 const AD_PENCERESI_GUN = 7;
 
 const TSI_OFSET_MS = 3 * 60 * 60 * 1000;
@@ -65,7 +44,7 @@ function gunEkle(iso: string, gun: number): string {
   return t.toISOString().slice(0, 10);
 }
 
-/** BIST hisseleri — kod ve tam şirket adı. */
+/** BIST stocks: code and full company name. */
 async function bistSatirlari(simdi: string): Promise<KatalogSatiri[]> {
   const kalemler = await tradingviewBist();
   return kalemler.map((k) => ({
@@ -78,16 +57,7 @@ async function bistSatirlari(simdi: string): Promise<KatalogSatiri[]> {
   }));
 }
 
-/**
- * TEFAS fonları — dört tipin tamamı, her tip bağımsız.
- *
- * Aynı fon pencerede birden çok gün için dönüyor; `Map` en son görüleni
- * tutuyor. Fon unvanı zaman içinde değişebiliyor, en güncel olanı istiyoruz.
- *
- * ⚠️ Boş dönen tip de HATA sayılır: 7 günlük pencerede bir tipin hiç fonu
- *    olmaması gerçek değil. Başarılı sayılsaydı o tipin bütün fonları
- *    "kaynakta yok" diye pasife çekilirdi.
- */
+/** TEFAS funds of all four types. The most recent name wins, and an empty type is an error. */
 async function fonSatirlari(
   simdi: string,
 ): Promise<{ satirlar: KatalogSatiri[]; cekilenTipler: FonTipi[]; hatalar: string[] }> {
@@ -133,14 +103,8 @@ async function upsertEt(satirlar: readonly KatalogSatiri[]): Promise<void> {
 }
 
 /**
- * Kaynakta artık görünmeyen sembolleri pasife çeker.
- *
- * 🔴 SİLMEZ. Silinseydi o sembolde pozisyonu olan kullanıcının geçmişi adsız
- *    kalırdı — portföy ekranında kod görünür, isim boş gelirdi.
- *
- * 🔴 `turler` verilirse YALNIZCA o tiplere bakar. Çekilemeyen tipin fonları
- *    `guncel` kümesinde yok; süzülmeseydi hepsi "kaynaktan düştü" sanılıp
- *    pasife çekilir, arama kutusundan kaybolurdu.
+ * Deactivates symbols that disappeared from the source. They are not deleted, so past positions
+ * keep their names.
  */
 async function dusenleriPasifeCek(
   sinif: Sinif,
@@ -191,7 +155,7 @@ async function main() {
   const simdi = new Date().toISOString();
   const dusenler: string[] = [];
 
-  // BIST düştü diye fonlar, fonlar düştü diye BIST atılmasın
+  // A failure in one source must not discard the other.
   const bolum = async (ad: string, fn: () => Promise<void>) => {
     console.log(`→ ${ad}`);
     try {

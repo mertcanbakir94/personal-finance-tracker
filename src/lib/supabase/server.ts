@@ -18,7 +18,7 @@ export async function supabaseSunucu() {
               cookieStore.set(name, value, options);
             }
           } catch {
-            // Server Component'ten çağrıldı — proxy.ts session'ı zaten tazeliyor
+            // Called from a Server Component; proxy.ts already refreshes the session
           }
         },
       },

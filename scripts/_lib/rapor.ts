@@ -1,29 +1,18 @@
 import { appendFileSync } from "node:fs";
 
-/**
- * Cron çıktısı — konsol + GitHub annotation + adım özeti.
- *
- * 🔴 NEDEN VAR: kısmi hatalar yalnızca `console.error` ile basılıyordu. Job
- *    yeşil bitiyor, "⚠ TEFAS EMK: fetch failed" satırı logun içinde
- *    kayboluyordu (28 Eyl 2026, run 36452956077 — üç fon tipi haftalardır
- *    çekilemiyordu, kimse görmedi). Annotation run sayfasının en üstünde
- *    görünür; özet (`$GITHUB_STEP_SUMMARY`) logu açmadan okunur.
- *
- * GitHub dışında (yerel çalıştırma) yalnızca konsola yazar.
- */
+/** Cron output: console, GitHub annotations and the job summary. */
 
 const GITHUB_MI = process.env.GITHUB_ACTIONS === "true";
 
 /**
- * Kişisel ayrıntı (hesap adı, kategori, portföydeki sembol) — Actions'ta genel
- * metne iner. Repo public: run logları ve özetler herkese açık. Yerelde ayrıntı
- * aynen görünür.
+ * Replaces personal details (account name, category, held symbol) with a generic text on GitHub
+ * Actions, where logs may be public.
  */
 export function gizli(ayrinti: string, genel: string): string {
   return GITHUB_MI ? genel : ayrinti;
 }
 
-/** Workflow komutunun veri kısmı — `%`, CR ve LF kaçırılmazsa mesaj bölünür. */
+/** Escapes the data part of a workflow command. */
 function kacir(metin: string): string {
   return metin.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
@@ -34,7 +23,7 @@ function ozeteEkle(satir: string): void {
   try {
     appendFileSync(dosya, `${satir}\n`);
   } catch (e) {
-    // Özet süs; yazılamaması fiyat yazımını durdurmamalı
+    // A failed summary must not stop the price update.
     console.error("Adım özeti yazılamadı:", e);
   }
 }
@@ -48,13 +37,13 @@ export function basariBildir(mesaj: string): void {
   ozeteEkle(`- ✓ ${mesaj}`);
 }
 
-/** Kısmi hata — job yeşil kalır ama run sayfasında sarı uyarı çıkar. */
+/** Partial failure: the job stays green and shows a warning. */
 export function uyariBildir(mesaj: string): void {
   console.log(GITHUB_MI ? `::warning::${kacir(mesaj)}` : `⚠ ${mesaj}`);
   ozeteEkle(`- ⚠ ${mesaj}`);
 }
 
-/** Kaynak düştü — çağıran ayrıca non-zero exit ile bitirir. */
+/** Source failure: the caller also exits with a non-zero code. */
 export function hataBildir(mesaj: string): void {
   console.log(GITHUB_MI ? `::error::${kacir(mesaj)}` : `✗ ${mesaj}`);
   ozeteEkle(`- ✗ **${mesaj}**`);

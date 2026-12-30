@@ -1,14 +1,4 @@
-/**
- * Ortam değişkeni sınır doğrulaması.
- *
- * `process.env.X!` yazmak eksik değişkeni `undefined` olarak geçirir; hata
- * Supabase istemcisinin içinde, bağlamsız bir mesajla patlar. Burada sınırda
- * durdurup hangi değişkenin eksik olduğunu söylüyoruz.
- *
- * ⚠️ `process.env.NEXT_PUBLIC_*` çağrı yerinde birebir yazılmalı — Next build
- * sırasında bu ifadeyi metin olarak değiştirir. Dinamik erişim (`process.env[ad]`)
- * istemci tarafında `undefined` döner.
- */
+/** Validates environment variables, so a missing one fails with a clear message. */
 export function zorunluOrtam(ad: string, deger: string | undefined): string {
   if (!deger) {
     throw new Error(

@@ -1,18 +1,6 @@
-/**
- * Ayarlar ekranlarının Faz 1 örnek verisi.
- *
- * `ornek-veri.ts`'ten ayrı duruyor: orası Özet/Portföy'ün finansal fotoğrafı,
- * burası uygulamanın kendi ayar yüzeyi. İkisi Faz 2'de farklı tablolara
- * bağlanacak (`enstrumanlar`, `auth.sessions`, cron kayıtları), o yüzden
- * şimdiden ayrı dosyalar.
- *
- * ⚠️ Hepsi sentetik. Gerçek veri `06-veri/` altında ve asla repoya girmez.
- */
+/** Synthetic sample data for the settings pages. */
 
-/**
- * Fiyatın nereden geldiği. Kullanıcıya kaynak adı gösterilir — "otomatik"
- * demek yetmez: fiyat yanlışsa hangi kaynağı sorgulayacağını bilmesi gerekir.
- */
+/** Price source, shown to the user. */
 export type FiyatKaynagi = "bist" | "tefas" | "tcmb" | "ons" | "manuel";
 
 export const KAYNAK_ADI: Record<FiyatKaynagi, string> = {
@@ -28,9 +16,7 @@ export interface Enstruman {
   ad: string;
   sinif: "hisse" | "fon" | "altin" | "doviz";
   kaynak: FiyatKaynagi;
-  /** Kaç pozisyonda kullanılıyor — 0 ise güvenle silinebilir */
   kullanim: number;
-  /** Fiyatın ait olduğu son gün; `null` = hiç fiyat çekilemedi */
   sonFiyatTarihi: string | null;
   takipte: boolean;
 }
@@ -112,13 +98,9 @@ export interface Oturum {
   id: string;
   cihaz: string;
   tarayici: string;
-  /**
-   * Kaba konum — IP'den. Tam IP gösterilmiyor: kendi cihazını tanıman için
-   * şehir yeterli, IP ise ekran paylaşımında sızacak fazladan bir veri.
-   */
+  /** Approximate location based on the IP address. */
   konum: string;
   sonGorulme: string;
-  /** Bu istekteki oturum — kapatılamaz, "Çıkış yap" ile kapanır */
   buCihaz: boolean;
 }
 
@@ -151,11 +133,9 @@ export const oturumlar: readonly Oturum[] = [
 
 export interface CronKaydi {
   ad: string;
-  /** İnsan okunur tarife — cron ifadesi gösterilmiyor, kimse okumuyor */
   tarife: string;
   sonCalisma: string | null;
   durum: "basarili" | "kismi" | "hata";
-  /** Ne olduğu — "hata" demek yetmez, hangi sembolde patladığı lazım */
   sonuc: string;
 }
 
@@ -183,14 +163,7 @@ export const cronKayitlari: readonly CronKaydi[] = [
   },
 ];
 
-/**
- * Ana para birimi seçenekleri.
- *
- * 🔴 Ana para birimi **net serveti hangi birimde okuduğunu** değiştirir,
- * kayıtları değiştirmez: her hesap kendi para biriminde durur, dönüşüm
- * görüntüleme anında yapılır. Geri dönüşü olan, zararsız bir ayar — bu yüzden
- * onay diyaloğu yok, satır içi segmentli kontrol yetiyor.
- */
+/** Base currency options. They change how totals are displayed, not the stored records. */
 export const PARA_BIRIMLERI = [
   { deger: "TRY", etiket: "₺ TL" },
   { deger: "USD", etiket: "$ USD" },

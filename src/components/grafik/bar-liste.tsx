@@ -3,19 +3,7 @@ import { type Kurus, kurusaCevir } from "@/lib/para";
 import { sinif } from "@/lib/sinif";
 import { type Dilim, dilimleriHesapla, VARSAYILAN_EN_FAZLA } from "./seri";
 
-/*
- * Bar listesi — kategori dağılımı (YOL-HARITASI §6: "mobilde donut'tan çok
- * daha okunaklı"). Donut'la aynı veriyi ve aynı paleti kullanır; hangisinin
- * gösterileceğini yer darlığı belirler.
- *
- * Çubuk metnin ARKASINDA ve düşük opaklıkta: etiket `--label` ile yazıldığı
- * için kontrast tam kalır ve "doygun zemin üstünde metin" sorunu hiç doğmaz.
- * Çubuk tek taşıyıcı değil — tutar ve pay her satırda metin olarak duruyor
- * (WCAG 1.4.1).
- *
- * ⚠️ Ölçek EN BÜYÜK dilime göre, toplama göre değil: amaç payları değil
- * büyüklükleri karşılaştırmak. Pay zaten sağdaki yüzdede yazıyor.
- */
+/* Bar list for category shares. Uses the same data and palette as the donut. */
 
 interface BarListeProps {
   dilimler: readonly Dilim[];
@@ -29,7 +17,7 @@ export function BarListe({ dilimler, enFazla = VARSAYILAN_EN_FAZLA, className }:
   const { dilimler: hesaplanan } = dilimleriHesapla(dilimler, enFazla);
   if (hesaplanan.length === 0) return null;
 
-  // biome-ignore lint/style/noNonNullAssertion: dilimleriHesapla büyükten küçüğe sıralar
+  // biome-ignore lint/style/noNonNullAssertion: dilimleriHesapla sorts in descending order
   const enBuyuk = hesaplanan[0]!.deger;
 
   return (

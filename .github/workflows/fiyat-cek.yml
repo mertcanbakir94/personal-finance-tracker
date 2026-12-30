@@ -1,29 +1,18 @@
-name: Fiyat çek
+name: Fetch prices
 
-# ⚠️ Türkiye kalıcı UTC+3, yaz saati YOK. TSİ = UTC + 3.
-# ⚠️ Saat başına (:00) kurma — GitHub Actions zamanlayıcısı orada tıkanıyor,
-#    ölçümlerde yoğun günlerde 30+ dk kayma görülüyor.
-# ⚠️ GitHub kaçırdığı çalışmayı TEKRAR DENEMEZ — script idempotent olmalı
-#    ve her çalışmada son 30 günün eksiklerini doldurmalı. Üç kaynakta da
-#    dolduruyor: İş Yatırım + TEFAS aralık sorgusuyla, TCMB arşiv dosyasıyla.
-#    Doldurulamayan tek şey BIST açılışı (TradingView yalnızca son seansı verir).
-# ⚠️ Gecikme SAATLERCE olabiliyor (Eyl 2026 ölçümü: 16:30 → 19:04–22:14 UTC,
-#    08:07 → 12:40–16:42 UTC). Script buna göre yazıldı — açılış tarihini TSİ
-#    takviminden değil son seanstan alıyor. Saati öne çekmek çözmez.
+# Turkey is UTC+3 all year round, with no daylight saving time.
+# Avoid scheduling on the hour: GitHub Actions queues are congested then.
+# GitHub never retries a missed run, so the script is idempotent and fills the gaps of the last
+# 30 days on every run.
 on:
   schedule:
-    - cron: "30 16 * * 1-5"   # 19:30 TSİ — BIST kapanışı + TCMB kuru → T
-    - cron: "7 8 * * 1-5"     # 11:07 TSİ — TEFAS fon NAV'ları        → T−1 ⚠️
-    # Cumartesi "haftasonu" işi kaldırıldı: yalnızca "henüz uygulanmadı" yazıp
-    # yeşil bitiyordu. Hafta sonunu as-of sorgusu karşılıyor — gerekçe
-    # `scripts/fiyat-cek.ts` başlığında.
-    # Katalog = arama kutusunun sembol listesi. Haftada bir yeter: yeni halka
-    # arz ve yeni fon nadir, günlük çalıştırmanın kazancı yok.
-    - cron: "40 6 * * 0"      # Paz 09:40 TSİ — enstrüman kataloğu
+    - cron: "30 16 * * 1-5"   # 19:30 TRT, after the BIST close and the TCMB rates
+    - cron: "7 8 * * 1-5"     # 11:07 TRT, TEFAS fund prices for the previous day
+    - cron: "40 6 * * 0"      # Sun 09:40 TRT, instrument catalogue
   workflow_dispatch:
     inputs:
       gorev:
-        description: "Hangi görev"
+        description: "Which job to run"
         required: false
         default: "hepsi"
         type: choice
@@ -36,18 +25,16 @@ concurrency:
 jobs:
   cek:
     runs-on: ubuntu-latest
-    # TEFAS kısıtına takılan istek 45 + 135 sn bekleyip yeniden deneniyor;
-    # katalogda dört tipin üçü düşerse ~10 dk sürer. 15 dk yetmiyordu.
+    # TEFAS rate limiting triggers waits of 45 s and 135 s, so a full catalogue run can take
+    # about 10 minutes.
     timeout-minutes: 25
     steps:
-      # v7: Node 24 üzerinde koşuyor — v4'ün "Node.js 20 is deprecated"
-      # uyarısı ve setup-node'un url.parse()/punycode uyarıları onlardandı
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
 
-      - name: Görevi belirle
+      - name: Select job
         id: gorev
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -60,9 +47,7 @@ jobs:
             echo "ad=piyasa" >> "$GITHUB_OUTPUT"
           fi
 
-      # Katalog AYRI bir script: fiyat çekmiyor, arama listesini tazeliyor.
-      # `fiyat:cek --gorev=katalog` demek yerine ayrı komut — iki işin
-      # başarısızlığı birbirine karışmasın.
+      # The catalogue job refreshes the symbol search list and does not fetch prices.
       - if: steps.gorev.outputs.ad == 'katalog'
         run: npm run katalog:guncelle
         env:

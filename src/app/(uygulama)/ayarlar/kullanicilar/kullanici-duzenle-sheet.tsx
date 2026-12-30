@@ -14,21 +14,11 @@ import {
 import type { YonetilenKullanici } from "@/features/kullanicilar/tipler";
 import { SifreKutusu } from "./sifre-kutusu";
 
-/** Bölümleri ayıran ince çizgi — dört eylem grubunda da aynı. */
 const BOLUM = "flex flex-col gap-3 border-t-[0.5px] border-[var(--separator-v)] pt-5";
 
 /**
- * Kullanıcı düzenleme — ad, şifre, aktiflik, silme.
- *
- * Kullanıcı adı ve rol burada YOK, bilinçli olarak:
- *   · Kullanıcı adı kimliğin kendisi; değişirse geçmiş kayıtların kime ait
- *     olduğu okunamaz hâle gelir. RLS politikası da onu sabitliyor.
- *   · Rol değişimi hâlâ açık bir ürün sorusu (akış dokümanı §11.2) — "ikinci
- *     yönetici olacak mı" kararı verilmeden yetki yükseltme düğmesi konmaz.
- *
- * 🔴 Yıkıcı eylemler kendine uygulanamaz: yönetici kendini kapatırsa geri
- * giremez (şifremi-unuttum yok), silerse hiç dönemez. Sunucu da aynı kuralı
- * uyguluyor — buradaki engelleme kolaylık, kapı değil.
+ * User editing: name, password, active state and deletion. The username and the role cannot be
+ * changed.
  */
 export function KullaniciDuzenleSheet({
   kullanici,
@@ -43,9 +33,7 @@ export function KullaniciDuzenleSheet({
   const [hata, setHata] = useState<string | undefined>();
   const [islemde, basla] = useTransition();
 
-  /* Sheet tek örnek, kullanıcı değişerek geliyor — durum her açılışta yeniden
-     kurulmalı, yoksa bir öncekinin adı ve açık kalmış silme onayı yeni
-     kullanıcıya taşınır. */
+  /* One sheet is reused for all users, so the state is reset on every opening. */
   useEffect(() => {
     if (!kullanici) return;
     setAd(kullanici.ad ?? "");
@@ -60,7 +48,6 @@ export function KullaniciDuzenleSheet({
     basla(async () => {
       const sonuc = await eylem();
       if (sonuc.hata) {
-        /* Hata varken sheet AÇIK kalıyor: kapatmak "oldu" izlenimi verirdi. */
         setHata(sonuc.hata);
         return;
       }
@@ -155,11 +142,7 @@ export function KullaniciDuzenleSheet({
             </Buton>
           </div>
 
-          {/*
-            Silme kendine kapalı ve tek dokunuşla olmuyor. Onay metni mikro-copy
-            kuralına uyuyor: ne olacağını ve geri alınamayacağını SÖYLÜYOR,
-            "emin misin?" diye sormuyor (akış dokümanı §10).
-          */}
+          {/* Admins cannot delete themselves, and deletion needs a second confirmation. */}
           {!kullanici.benMiyim && (
             <div className={BOLUM}>
               {silmeOnayi ? (

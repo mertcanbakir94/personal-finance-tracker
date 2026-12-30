@@ -1,32 +1,9 @@
 /**
- * Günlük fiyat çekme — GitHub Actions'ın çalıştırdığı ana script.
+ * Daily price update, run by GitHub Actions.
  *
- * Tasarım kuralları:
- *  1. IDEMPOTENT — iki kez çalışırsa bozulmaz (upsert)
- *  2. price_date kaynağın söylediği gündür, sistem tarihi DEĞİL
- *  3. TEFAS T−1'e yazar (fon NAV'ı ertesi iş günü yayınlanır)
- *  4. Bir kaynak düşerse diğerleri devam eder, hata bildirilir
- *
- * 🔴 GÜN İÇİ ÇEKİM YOK. Kullanıcı kararı (12 Ağu 2026): yalnızca günün
- *    açılışı ve kapanışı saklanır, arayüzde yenileme butonu yoktur. Bu bir
- *    eksiklik değil — portföy değerlemesi gün sonu fiyatıyla yapılır.
- *
- * 🔴 GEÇMİŞE DÖNÜK FİYAT ÇEKİLMEZ. Alış fiyatını kullanıcı elle giriyor:
- *    gün içinde %10 oynayan bir hissede kapanışı alış fiyatı saymak K/Z'yi
- *    yanlış hesaplar. Aşağıdaki `GERIYE_GUN` penceresi geçmişe gitmek için
- *    DEĞİL, GitHub Actions'ın ATLADIĞI çalışmayı telafi etmek içindir —
- *    kaçırılan çalışma tekrar denenmez, backfill olmazsa seride sessiz
- *    delikler oluşur. Pencere üç kaynağın üçünde de geçerli: İş Yatırım ve
- *    TEFAS aralık sorgusuyla, TCMB arşiv dosyalarıyla.
- *
- * 🔴 `haftasonu` GÖREVİ KALDIRILDI (29 Eyl 2026). Her Cumartesi yalnızca
- *    "henüz uygulanmadı" yazıp yeşil bitiyordu. Planlanan iş — hafta sonu için
- *    `bayat_mi = true` taşıma satırı — hem gereksiz hem zararlı: as-of sorgusu
- *    (`fiyat_as_of`, `kur_as_of`) hafta sonunu zaten son iş gününün fiyatıyla
- *    karşılıyor; taşıma satırı ise Cuma fiyatını Cumartesi tarihli, yani
- *    "Veri tazeliği" kartında TAZE gösterirdi (kart en yeni `price_date`'e
- *    bakıyor, `bayat_mi`ya değil). Hafta sonu altın fiyatı gerçek bir ihtiyaç
- *    ama altın hafta içi de henüz çekilmiyor — önce o.
+ * 1. Idempotent: running it twice is safe (upsert).
+ * 2. `price_date` is the date given by the source, not the system date.
+ * 3. TEFAS prices belong to the previous day.
  */
 
 import { hataMetni, uyu } from "./_lib/ag";
@@ -46,16 +23,19 @@ const GOREVLER = ["hepsi", "piyasa", "tefas"] as const;
 
 const gorev = process.argv.find((a) => a.startsWith("--gorev="))?.split("=")[1] ?? "hepsi";
 
-/** Kaçırılan cron telafisi için geriye bakılan gün sayısı. */
+/** Number of days to look back for missed runs. */
 const GERIYE_GUN = 30;
 
-/** Türkiye kalıcı UTC+3, yaz saati YOK — dönüşüm sabit. */
+/** Turkey is UTC+3 all year round. */
 const TSI_OFSET_MS = 3 * 60 * 60 * 1000;
 
-/** BIST sürekli işlemi 10:00'da başlar; öncesinde TradingView önceki seansı gösteriyor. */
+/**
+ * BIST continuous trading starts at 10:00; before that the source still shows the previous
+ * session.
+ */
 const SEANS_BASLANGIC_SAATI = 10;
 
-/** TCMB arşiv istekleri arası — yayımlanmış kota yok, kibar davranıyoruz. */
+/** Delay between TCMB archive requests in ms. */
 const TCMB_ISTEKLER_ARASI_MS = 300;
 
 type Sinif = "bist_hisse" | "tefas_fon";
@@ -72,7 +52,7 @@ type FiyatSatiri = {
   bayat_mi: boolean;
 };
 
-/** İstanbul saatine göre bugünün ISO tarihi. */
+/** Today's ISO date in Istanbul. */
 function bugunTsi(): string {
   return new Date(Date.now() + TSI_OFSET_MS).toISOString().slice(0, 10);
 }
@@ -84,27 +64,18 @@ function gunEkle(iso: string, gun: number): string {
 }
 
 /**
- * TradingView `open`ının ait olduğu seans günü.
- *
- * 🔴 `bugunTsi()` DEĞİL. GitHub zamanlayıcısı 19:30 işini saatlerce
- *    geciktiriyor (ölçüldü: 28 Eyl'in 16:30 UTC cron'u 22:14 UTC'de koştu =
- *    TSİ 01:14, ertesi gün). O saatte TSİ tarihi ertesi güne geçmiş,
- *    TradingView ise hâlâ dünkü seansın açılışını veriyor; `bugun` ile
- *    eşleşmeyince açılış hiçbir satıra iliştirilmiyor ve kalıcı olarak
- *    kayboluyordu (tarihsel açılış kaynağı yok).
- *
- * Tatil gününde tatilin kendisini döndürür; İş Yatırım'da o günün satırı
- * olmadığı için açılış yazılmaz — yanlış güne yazılmasından iyidir.
+ * Session day of the opening price. Based on the last session, not the clock, because scheduled
+ * runs can start hours late and after midnight.
  */
 function seansGunu(): string {
   const tsi = new Date(Date.now() + TSI_OFSET_MS);
   if (tsi.getUTCHours() < SEANS_BASLANGIC_SAATI) tsi.setUTCDate(tsi.getUTCDate() - 1);
-  // Pazar (0) ve Cumartesi (6) → Cuma
+  // Sunday (0) and Saturday (6) → Friday
   while (tsi.getUTCDay() === 0 || tsi.getUTCDay() === 6) tsi.setUTCDate(tsi.getUTCDate() - 1);
   return tsi.toISOString().slice(0, 10);
 }
 
-/** `[baslangic, bitis]` aralığındaki hafta içi günler. TCMB hafta sonu kur belirlemez. */
+/** Weekdays between two dates, inclusive. TCMB sets no rates on weekends. */
 function haftaIciGunler(baslangic: string, bitis: string): string[] {
   const gunler: string[] = [];
   for (let g = baslangic; g <= bitis; g = gunEkle(g, 1)) {
@@ -114,7 +85,7 @@ function haftaIciGunler(baslangic: string, bitis: string): string[] {
   return gunler;
 }
 
-/** Takip edilen semboller — katalogdakiler DEĞİL, kullanıcının tuttukları. */
+/** Symbols held by users, not the whole catalogue. */
 async function takipEdilenler(sinif: Sinif): Promise<string[]> {
   const db = supabaseAdmin();
   const { data, error } = await db.from("enstrumanlar").select("sembol").eq("sinif", sinif);
@@ -131,22 +102,14 @@ async function fiyatlariYaz(satirlar: readonly FiyatSatiri[]): Promise<void> {
   if (error) throw error;
 }
 
-/**
- * TCMB gösterge kurları — günde bir, 15:30'da yayınlanır.
- *
- * 🔴 EKSİK GÜNLER ARŞİVDEN. Önce yalnızca today.xml okunuyordu: cron bir gün
- *    koşmazsa o günün kuru KALICI olarak eksik kalıyor, `kur_as_of` sessizce
- *    bir önceki günün kurunu döndürüyordu. Workflow'daki "son 30 günü doldur"
- *    sözü kurlar için doğru değildi. Şimdi pencerede tabloda olmayan her hafta
- *    içi gün arşivden soruluyor; tatil 404 döner, atlanır.
- */
+/** TCMB indicative rates. Missing days are filled from the archive. */
 async function kurlar(): Promise<void> {
   const db = supabaseAdmin();
   const bugun = bugunTsi();
   const liste = await tcmbGunlukKurlar();
   const sonGun = liste[0]?.price_date;
 
-  // USD her XML'de var; günün yazılıp yazılmadığını ondan anlıyoruz
+  // USD is in every file, so it shows whether a day has been written.
   const { data, error } = await db
     .from("kurlar")
     .select("price_date")
@@ -173,8 +136,7 @@ async function kurlar(): Promise<void> {
     await uyu(TCMB_ISTEKLER_ARASI_MS);
   }
 
-  /* Aynı anahtar tek upsert'te iki kez geçerse Postgres reddeder ("cannot
-     affect row a second time") — arşiv dosyası beklenmedik bir Tarih taşırsa. */
+  /* Postgres rejects an upsert that contains the same key twice. */
   const tekil = new Map([...liste, ...arsiv].map((k) => [`${k.kaynak_pb}|${k.price_date}`, k]));
   const { error: yazmaHatasi } = await db
     .from("kurlar")
@@ -185,7 +147,10 @@ async function kurlar(): Promise<void> {
   basariBildir(`TCMB — ${liste.length} kur, price_date=${sonGun}${ek}`);
 }
 
-/** Son seansın açılışları. Kaynak düşerse boş döner — kapanış yine yazılır. */
+/**
+ * Opening prices of the last session. Empty when the source fails, so closing prices are still
+ * written.
+ */
 async function bugununAcilislari(): Promise<Map<string, number>> {
   const acilislar = new Map<string, number>();
   try {
@@ -199,13 +164,8 @@ async function bugununAcilislari(): Promise<Map<string, number>> {
 }
 
 /**
- * BIST kapanışı (İş Yatırım) + günün açılışı (TradingView).
- *
- * İkisi TEK satırda birleşiyor: `fiyatlar`ın anahtarı (sembol, price_date,
- * kaynak) olduğu için ayrı satırlara yazılsalardı değerleme sorgusu hangisini
- * alacağını bilemez, `kapanis`i boş olan satırı seçtiğinde portföy sessizce
- * sıfırlanırdı. Açılış yalnızca SON SEANSIN satırına iliştirilir — TradingView
- * tarihsel açılış vermiyor, geçmiş günlerde alan boş kalır.
+ * BIST closing prices (İş Yatırım) and opening prices (TradingView), merged into one row per
+ * symbol and day.
  */
 async function bist(): Promise<void> {
   const semboller = await takipEdilenler("bist_hisse");
@@ -225,7 +185,7 @@ async function bist(): Promise<void> {
       sembol: g.sembol,
       sinif: "bist_hisse",
       price_date: g.price_date,
-      kapanis: g.kapanis, // ⭐ HAM fiyat — düzeltilmiş ASLA saklanmaz
+      kapanis: g.kapanis, // Raw price; adjusted prices are never stored
       acilis,
       acilis_kaynak: acilis === null ? null : "tradingview",
       para_birimi: "TRY",
@@ -242,10 +202,7 @@ async function bist(): Promise<void> {
   basariBildir(`BIST — ${satirlar.length} fiyat / ${semboller.length} sembol`);
 }
 
-/**
- * Ham/düzeltilmiş oran kırılması = bedelsiz, bedelli veya temettü.
- * Hangi olay olduğunu SÖYLEMEZ; kullanıcı doğru işlem tipini elle girer.
- */
+/** Reports breaks in the raw/adjusted ratio. The user records the matching corporate action. */
 function kurumsalAksiyonlariBildir(
   gunler: Parameters<typeof kurumsalAksiyonBayraklari>[0],
   semboller: readonly string[],
@@ -263,15 +220,7 @@ function kurumsalAksiyonlariBildir(
   }
 }
 
-/**
- * Takip edilen fonların TEFAS tipleri — katalogdan.
- *
- * 🔴 NEDEN: dört tipin hepsini sormak dört istek demek. TEFAS art arda gelen
- *    isteği kısıyor ve GitHub runner'ından ilkinden sonrakiler hiç
- *    bağlanamıyordu (21 Eyl 2026'dan beri her gün EMK/BYF/GYF düştü, job yine
- *    yeşil bitti). Portföydeki fonlar çoğunlukla tek tipte — tek istek yetiyor.
- *    Katalogda bulunamayan ya da tipi tanınmayan fon varsa güvenli taraf: hepsi.
- */
+/** TEFAS types of the held funds, so that only the needed types are requested. */
 async function gerekenFonTipleri(semboller: ReadonlySet<string>): Promise<readonly FonTipi[]> {
   const db = supabaseAdmin();
   const { data, error } = await db
@@ -288,15 +237,7 @@ async function gerekenFonTipleri(semboller: ReadonlySet<string>): Promise<readon
   return tipler.length === turler.size ? tipler : FON_TIPLERI;
 }
 
-/**
- * TEFAS fon NAV'ları.
- *
- * Fon tipi başına TEK istek — `fonKodu: null` o tipin tüm fonlarını getiriyor.
- * Portföyde kaç fon olduğu istek sayısını DEĞİŞTİRMEZ; yalnızca portföydeki
- * fonların tipleri sorulur.
- *
- * ⚠️ price_date yanıttaki `tarih`ten okunur; T−1 olması normaldir.
- */
+/** TEFAS fund prices, one request per fund type regardless of the number of funds. */
 async function tefas(): Promise<void> {
   const semboller = new Set(await takipEdilenler("tefas_fon"));
   if (semboller.size === 0) {
@@ -318,9 +259,9 @@ async function tefas(): Promise<void> {
         satirlar.push({
           sembol: k.sembol,
           sinif: "tefas_fon",
-          price_date: k.price_date, // ⭐ kaynağın söylediği gün
+          price_date: k.price_date, // date given by the source
           kapanis: k.kapanis,
-          acilis: null, // fonda açılış YOK — birim pay değeri günde tek kez
+          acilis: null, // funds have one price per day, so there is no opening price
           acilis_kaynak: null,
           para_birimi: "TRY",
           kaynak: "tefas",
@@ -345,8 +286,7 @@ async function tefas(): Promise<void> {
   if (eksikler.length === 0) return;
   const eksikMetni = gizli(eksikler.join(", "), `${eksikler.length} fon`);
 
-  /* Fiyatı gelmeyen fon + düşen istek = portföydeki fon bayat kaldı. Bu
-     kırmızı olmalı: eskiden yalnızca "⚠" basılıyor, job yeşil bitiyordu. */
+  /* A failed request with missing prices leaves holdings stale, so the job must fail. */
   if (hatalar.length > 0) throw new Error(`TEFAS: ${eksikMetni} fiyatı alınamadı`);
   uyariBildir(
     `TEFAS: ${eksikMetni} için kayıt gelmedi — fon kapanmış ya da tipi değişmiş olabilir`,
@@ -371,12 +311,11 @@ async function main() {
     }
   };
 
-  /* TCMB ve BIST ayrı adımlar: önce `piyasa()` ikisini sırayla çağırıyordu,
-     TCMB düşünce BIST hiç denenmiyordu. */
+  /* TCMB and BIST are separate steps, so one failure does not block the other. */
   if (gorev === "piyasa" || gorev === "hepsi") {
     await calistir("TCMB", kurlar);
     await calistir("BIST", bist);
-    // TODO: gram altın (GenelPara/Truncgil) → fiyatlar
+    // TODO: gram gold prices
   }
   if (gorev === "tefas" || gorev === "hepsi") await calistir("TEFAS", tefas);
 

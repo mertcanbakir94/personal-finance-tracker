@@ -17,17 +17,7 @@ import { sinif } from "@/lib/sinif";
 import { kayitliTema, sistemeBirak, temayiUygula } from "@/lib/tema";
 import { adiGuncelle } from "./eylemler";
 
-/**
- * Kimlik kartı — Ayarlar'ın en üstü.
- *
- * iOS'ta Ayarlar'ın ilk satırı her zaman "sen kimsin"dir. Burada ek bir
- * gerekçesi var: masaüstünde bu bilgi sidebar'ın profil satırında duruyor ama
- * **mobilde sidebar yok** — kullanıcının hangi hesapla girdiğini görebildiği
- * tek yer burası.
- *
- * Ad `profiller.ad`'a yazılıyor (`adiGuncelle`). Kullanıcı adı, rol ve aktiflik
- * buradan DEĞİŞTİRİLEMEZ — onları RLS politikası `with check` ile sabitliyor.
- */
+/** Profile card. On mobile there is no sidebar, so this is where the signed-in user is shown. */
 export function ProfilKarti() {
   const kullanici = useKullanici();
   const gorunenAd = kullanici.ad?.trim() || kullanici.kullaniciAdi;
@@ -42,9 +32,8 @@ export function ProfilKarti() {
   const degisti = temiz !== gorunenAd;
 
   const duzenlemeyiAc = () => {
-    /* Taslağı BURADA tazeliyoruz: `useState(gorunenAd)` yalnızca ilk mount'ta
-       çalışır, kaydedilen ad ise sonradan sunucudan geliyor. Tazelenmezse
-       ikinci düzenlemede alan eski adla açılırdı. */
+    /* `useState` reads its initial value only on mount, so the draft is refreshed when editing
+       starts. */
     setTaslak(gorunenAd);
     setHata(undefined);
     setDuzenlemede(true);
@@ -52,15 +41,14 @@ export function ProfilKarti() {
 
   const kaydet = () => {
     if (!degisti) {
-      /* Değişiklik yoksa ağa hiç çıkma — kullanıcı için sonuç aynı. */
+      /* Skip the request when nothing changed. */
       setDuzenlemede(false);
       return;
     }
     basla(async () => {
       const sonuc = await adiGuncelle(temiz);
       if (sonuc.hata) {
-        /* 🔴 Hata varken düzenleme MODU AÇIK kalıyor: alanı kapatmak
-           kullanıcının yazdığını silip "kaydedildi" izlenimi verirdi. */
+        /* Keep the editor open on error so the input is not lost. */
         setHata(sonuc.hata);
         return;
       }
@@ -71,19 +59,7 @@ export function ProfilKarti() {
 
   return (
     <ListeGrup>
-      {/*
-        `flex-wrap` KALKTI. Daha önce şarttı: rozet ve metinli "Düzenle" birlikte
-        ~180px yiyor, 375px'te metne 35px kalıyor ve ad tek harfe iniyordu
-        (ölçülmüştü). Rozet artık kullanıcı adı satırında, buton da 44px'lik bir
-        ikon — sağ taraf 180px'ten 44'e indi, sarmaya gerek kalmadı. Tek satır
-        kalması avatarla butonun hizasını da garantiliyor.
-      */}
       <div className="flex items-center gap-4 px-5 py-5">
-        {/*
-          Avatarın kendisi seçiciyi açıyor — iOS'ta da profil fotoğrafına
-          dokunmak onu değiştirir. Ayrı bir "Avatar değiştir" satırı aynı işi
-          bir dokunuş uzağa taşırdı.
-        */}
         <button
           type="button"
           onClick={() => setSeciciAcik(true)}
@@ -91,7 +67,6 @@ export function ProfilKarti() {
           className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]"
         >
           <Avatar ad={gorunenAd} boy="size-16" className="text-title-3" />
-          {/* Kalem rozeti: avatarın tıklanabilir olduğunu söyleyen tek işaret */}
           <span
             aria-hidden
             className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full border-2 border-[var(--bg-card)] bg-[var(--blue-aksiyon)] text-white transition-transform duration-[var(--sure-hizli)] group-hover:scale-110"
@@ -101,11 +76,7 @@ export function ProfilKarti() {
         </button>
 
         {duzenlemede ? (
-          /*
-            Gerçek bir `form`: tek satırlık bir alanda Enter'a basmak kaydetmek
-            demektir. `div` içindeyken Enter hiçbir şey yapmıyor, kullanıcı da
-            fareye uzanmak zorunda kalıyordu.
-          */
+          /* A real form, so that Enter submits. */
           <form
             className="flex min-w-0 flex-1 flex-col gap-3"
             onSubmit={(o) => {
@@ -118,8 +89,6 @@ export function ProfilKarti() {
               value={taslak}
               onChange={(o) => {
                 setTaslak(o.target.value);
-                /* Yazmaya başlayınca eski hata mesajı düşsün — ekranda duran
-                   uyarı artık geçerli olmayan bir değere aitti. */
                 if (hata) setHata(undefined);
               }}
               hata={hata}
@@ -151,26 +120,12 @@ export function ProfilKarti() {
           <>
             <div className="min-w-0 flex-1 overflow-hidden">
               <p className="truncate text-title-3">{gorunenAd}</p>
-              {/*
-                Rozet kullanıcı adının ÖNÜNDE: ikisi de kimliğin parçası ve aynı
-                satırda okunuyorlar. Sağ tarafta dururken ayrı bir aksiyon
-                grubuna aitmiş gibi görünüyordu.
-
-                Rozet yalnızca yöneticide. "Kullanıcı" rozeti basmak bilgi
-                taşımaz — herkes kullanıcı; işaretlenmesi gereken ayrıcalıktır.
-              */}
               <p className="flex items-center gap-2 text-subhead text-[var(--label-2)]">
                 {kullanici.rol === "admin" && <Rozet>Yönetici</Rozet>}
                 <span className="truncate">@{kullanici.kullaniciAdi}</span>
               </p>
             </div>
 
-            {/*
-              İkon buton: 44×44 dokunma hedefi, 16px glif (HIG). Metinli
-              butondan çok daha dar olduğu için ada kalan yer büyüyor — 375px'te
-              ad artık kırpılmıyor. Satır `items-center` olduğu için avatarın
-              tam hizasında duruyor.
-            */}
             <button
               type="button"
               onClick={duzenlemeyiAc}
@@ -183,28 +138,17 @@ export function ProfilKarti() {
         )}
       </div>
 
-      {/* Kapanınca monteden çıkar (gerekçe `layout/aksiyon-sheet.tsx`) — seçici
-          her açılışta kayıtlı avatarı yeniden okur. */}
+      {/* Unmounted when closed, so the picker re-reads the stored avatar on every opening. */}
       {seciciAcik && <AvatarSecici acik kapat={() => setSeciciAcik(false)} ad={gorunenAd} />}
     </ListeGrup>
   );
 }
 
-/**
- * Avatar seçici — 28 memoji, YÜKLEME YOK.
- *
- * 🔴 Yükleme bilinçli olarak dışarıda: kullanıcı fotoğrafı depolamak bu
- * uygulamanın hiç istemediği bir sorumluluk (saklama, boyutlandırma, içerik
- * denetimi, silme hakkı). Sabit bir setten seçmek aynı kişiselleştirmeyi
- * sıfır veri sorumluluğuyla veriyor.
- *
- * Seçili olan mavi halka + tik ile işaretli — renk tek sinyal değil (HIG).
- */
+/** Avatar picker with a fixed set. Uploads are intentionally not supported. */
 function AvatarSecici({ acik, kapat, ad }: { acik: boolean; kapat: () => void; ad: string }) {
   const [secili, setSecili] = useState<string | null>(null);
 
-  /* Kayıt `localStorage`'ta; render sırasında okunamaz (sunucuda yok), mount'ta
-     okunuyor. İlk boyamayı bu değil, layout'taki bloklayıcı betik çiziyor. */
+  /* The choice is stored in `localStorage`, which can only be read after mount. */
   useEffect(() => {
     if (acik) setSecili(kayitliAvatar());
   }, [acik]);
@@ -217,21 +161,7 @@ function AvatarSecici({ acik, kapat, ad }: { acik: boolean; kapat: () => void; a
   return (
     <Sheet acik={acik} kapat={kapat} baslik="Avatar seç">
       <div className="flex flex-col gap-4">
-        {/*
-          `p-1`: seçili hücrenin halkası `outline-2` + `outline-offset-2` ile
-          4px dışarı taşıyor; sheet ise `overflow-hidden` olduğu için ilk
-          sütunun halkası sol kenardan kırpılıyordu (ölçüldü). Izgaranın kendi
-          iç dolgusu bu payı veriyor — sheet'in dolgusunu büyütmek diğer
-          içerikleri de kaydırırdı.
-        */}
         <ul className="grid grid-cols-5 gap-3 p-1 sm:grid-cols-7">
-          {/*
-            🔴 "Baş harfleri kullan" ızgaranın İLK hücresi, altta ayrı bir
-            buton değil. Seçimi geri almak da bir seçim; aynı ızgarada, aynı
-            biçimde ve aynı işaretlerle (halka + tik) durması gerekiyor.
-            Aşağıda ayrı bir satırdayken listeden kopuk, ikinci sınıf bir
-            eylem gibi duruyordu.
-          */}
           <li>
             <button
               type="button"
@@ -303,20 +233,10 @@ const GORUNUM_SECENEKLERI = [
   { deger: "koyu" as const, etiket: "Koyu" },
 ];
 
-/**
- * Görünüm + ana para birimi.
- *
- * 🔴 Görünüm ÜÇ durumlu, iki değil. Sidebar'daki güneş/ay anahtarı hızlı
- * geçiş için; oraya "sistem" durumu sıkıştırılamaz ve bir kez dokunan
- * kullanıcı bir daha işletim sistemine dönemez. Ayarlar kanonik yer olduğu
- * için üçüncü durum burada yaşıyor — macOS'un Görünüm segmentiyle aynı.
- */
+/** Appearance and base currency. The appearance has three states: system, light and dark. */
 export function GenelBolum() {
-  /*
-   * Sunucu kullanıcının temasını bilemez. "sistem" ile başlayıp mount'ta
-   * düzeltmek hidrasyon uyuşmazlığını engelliyor; segment göstergesi transform
-   * ile kaydığı için düzeltme sıçrama değil kısa bir kayma olarak görünüyor.
-   */
+  /* The server does not know the theme, so rendering starts with "system" to avoid a hydration
+     mismatch. */
   const [gorunum, setGorunum] = useState<GorunumSecimi>("sistem");
   const [paraBirimi, setParaBirimi] = useState<ParaBirimi>("TRY");
 
@@ -332,17 +252,6 @@ export function GenelBolum() {
 
   return (
     <ListeGrup baslik="Genel">
-      {/*
-        Segmentli kontrol satırın SAĞINA sığmıyor: üç segment + etiket 375px'te
-        birbirini eziyor. Etiket üstte, kontrol altta tam genişlikte — iOS'un
-        da dar bağlamda yaptığı yerleşim.
-      */}
-      {/*
-        Kontroller `max-w-xs` ile sınırlı. Kart genişliğine yayıldıklarında
-        masaüstünde ~530px'e uzuyorlardı; segmentli kontrol iOS'ta bir
-        seçicidir, bir araç çubuğu değil — o genişlikte gösterge de kayarken
-        abartılı bir yol kat ediyordu (ölçüldü).
-      */}
       <div className="flex flex-col gap-3 px-5 py-4">
         <div>
           <p className="text-body">Görünüm</p>
@@ -379,17 +288,7 @@ export function GenelBolum() {
   );
 }
 
-/**
- * Çıkış — kartın içinde tek satır, ortalanmış kırmızı metin (iOS deseni).
- *
- * Onay sorulmuyor: eylemin bedeli yeniden giriş yapmak, yani geri dönüşü var.
- * Onay diyaloğu burada gereksiz sürtünme olurdu.
- *
- * 🔴 Masaüstünde GİZLİ. Orada sidebar'ın altında birebir aynı eylem zaten
- * duruyor; ikisi birden görünürken ekranda iki ayrı "çıkış" varmış gibi
- * oluyordu. `ProfilButonu`'nun `md:hidden` gerekçesiyle aynı: bir eylemin tek
- * bir kanonik yeri olur.
- */
+/** Sign-out row, hidden on desktop where the sidebar has the same action. */
 export function CikisSatiri({ cikisYap }: { cikisYap: () => void }) {
   return (
     <ListeGrup className="md:hidden">

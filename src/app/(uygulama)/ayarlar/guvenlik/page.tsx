@@ -12,20 +12,12 @@ import { SifreGirdi } from "@/components/ui/sifre-girdi";
 import { gorelizaman } from "@/lib/bicimle";
 import { oturumlar } from "@/lib/ornek-ayarlar";
 
-/** En kısa şifre — giris-ve-kullanici-yonetimi.md'deki eşikle aynı. */
+/** Minimum password length. */
 const EN_AZ_KARAKTER = 12;
 
 /**
- * Güvenlik — kendi şifreni değiştir, açık oturumları gör.
- *
- * 🔴 "Şifremi unuttum" YOK ve olmayacak. E-posta hiç toplanmıyor, dolayısıyla
- * sıfırlama bağlantısı gönderilecek bir adres de yok. Şifresini unutan
- * kullanıcının yolu yöneticiden yeni şifre istemek — bu bir eksiklik değil,
- * e-postasız kimlik kararının doğrudan sonucu.
- *
- * 🔴 Oturum listesi IP göstermiyor, şehir gösteriyor. Kendi cihazını tanımak
- * için şehir yeterli; tam IP ise ekran paylaşımında ya da bir ekran
- * görüntüsünde sızacak fazladan bir veri olurdu.
+ * Security: change the password and review open sessions. There is no password reset by email;
+ * the admin sets a new one.
  */
 export default function GuvenlikAyarlariSayfasi() {
   const [yeni, setYeni] = useState("");
@@ -35,9 +27,7 @@ export default function GuvenlikAyarlariSayfasi() {
   const uyusmuyor = tekrar.length > 0 && tekrar !== yeni;
   const gecerli = yeni.length >= EN_AZ_KARAKTER && tekrar === yeni;
 
-  /* 🔴 Örnek oturumlar yalnızca yöneticiye — `lib/ornek-veri-kapisi.ts`.
-     Bu küme BAŞKA BİRİNİN cihaz ve konum bilgisi; alt kullanıcıya göstermek
-     kapının en açık sızıntısıydı. */
+  /* Sample sessions are shown to admins only, see `lib/ornek-veri-kapisi.ts`. */
   const gorunenOturumlar = useOrnekVeri() ? oturumlar : [];
   const digerleri = gorunenOturumlar.filter((o) => !o.buCihaz);
 
@@ -118,11 +108,6 @@ export default function GuvenlikAyarlariSayfasi() {
 
         {digerleri.length > 0 && (
           <ListeGrup>
-            {/*
-              Toplu kapatma ayrı kartta ve yıkıcı renkte: yukarıdaki tekil
-              "Kapat" butonlarıyla aynı listede dursaydı yanlışlıkla ona basmak
-              bir satır kaymasına bakardı.
-            */}
             <button
               type="button"
               className="flex min-h-11 w-full items-center justify-center gap-2 px-5 py-[11px] text-body font-[590] text-[var(--red-metin)] transition-colors duration-[var(--sure-hizli)] hover:bg-[var(--hover-yuzey)] active:bg-[var(--hover-guclu)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]"

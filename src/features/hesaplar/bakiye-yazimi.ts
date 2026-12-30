@@ -5,35 +5,15 @@ import type { Kurus } from "@/lib/para";
 import { tumSatirlariOku } from "@/lib/supabase/sayfali";
 import type { supabaseSunucu } from "@/lib/supabase/server";
 
-/**
- * `bakiye_snapshotlari` okuma/yazma kapısı — kuralın kendisi
- * `lib/bakiye-defteri.ts`te, burada yalnızca veritabanıyla konuşan kısım.
- *
- * 🔴 `"use server"` YOK. Fonksiyonlar bir Supabase istemcisi alıyor; Server
- * Action olsalardı istemciden çağrılabilir uçlar hâline gelirlerdi. Çağıranlar
- * `features/islemler/actions.ts` ve `features/hesaplar/actions.ts` — ikisi de
- * yetki kontrolünü kendi başında yapıyor.
- *
- * Önceden `liraMetni` ve `kurusaCevir` bu iki dosyada ayrı ayrı kopyalanmıştı;
- * snapshot yazan her yol artık aynı dönüşümden geçiyor.
- */
+/** Reads and writes `bakiye_snapshotlari`. The rules are in `lib/bakiye-defteri.ts`. */
 
 type Istemci = Awaited<ReturnType<typeof supabaseSunucu>>;
 
-/**
- * PostgREST `bigint`i sayı, `numeric`i sürüme göre sayı ya da metin
- * döndürüyor. Kuruş değerleri 2⁵³'ün çok altında (`para-girisi.ts ›
- * MAKS_TAMSAYI_BASAMAK`), `Number` üzerinden geçmek kayıp üretmiyor.
- */
+/** PostgREST returns `bigint` as a number and `numeric` as a number or a string. */
 export const kurusaCevir = (deger: number | string | null | undefined): Kurus =>
   deger === null || deger === undefined ? 0n : BigInt(Math.round(Number(deger)));
 
-/**
- * Kuruş → `numeric` metni: `8742000n` → `"87420.00"`.
- *
- * `bakiye_snapshotlari.miktar` "gram/adet/birim" taşıyor; ₺ hesapta bu,
- * liranın kendisi. Değer hiçbir noktada ikili kayan noktadan geçmiyor.
- */
+/** Kuruş to `numeric` text: `8742000n` → `"87420.00"`. */
 export function liraMetni(kurus: Kurus): string {
   const negatif = kurus < 0n;
   const mutlak = negatif ? -kurus : kurus;
@@ -41,12 +21,8 @@ export function liraMetni(kurus: Kurus): string {
 }
 
 /**
- * Bir hesabın TÜM noktaları, kronolojik.
- *
- * Sayfalı okuma şart: kaydırma kuralı sonraki bütün noktalara dokunuyor ve
- * 1000 satır tavanında kesilen bir liste, kesilen noktaları kaydırmadan
- * bırakırdı (`lib/supabase/sayfali.ts`). `unique (hesap_id, tarih)` sırayı
- * tek başına kararlı kılıyor.
+ * All points of an account in chronological order, read page by page because of the 1000-row
+ * limit.
  */
 export async function hesapNoktalari(
   db: Istemci,
@@ -67,7 +43,6 @@ export async function hesapNoktalari(
   return { noktalar: data.map((s) => ({ tarih: s.tarih, kurus: kurusaCevir(s.tl_karsiligi) })) };
 }
 
-/** `upsert`e giden satır — yalnızca ₺ hesaplar (miktar = liranın kendisi). */
 export const snapshotSatiri = (userId: string, hesapId: string, nokta: BakiyeNoktasi) => ({
   user_id: userId,
   hesap_id: hesapId,
@@ -77,13 +52,7 @@ export const snapshotSatiri = (userId: string, hesapId: string, nokta: BakiyeNok
   tl_karsiligi: Number(nokta.kurus),
 });
 
-/**
- * Noktaları TEK istekte yazar.
- *
- * Tek `upsert` tek SQL ifadesi: ya hepsi yazılır ya hiçbiri. Kaydırılan on
- * noktadan yedisinin yazılıp üçünün eski değerde kalması — serinin kendi
- * içinde çelişmesi — bu yüzden mümkün değil.
- */
+/** Writes all points in one upsert, so either all or none are stored. */
 export async function noktalariYaz(
   db: Istemci,
   satirlar: readonly ReturnType<typeof snapshotSatiri>[],

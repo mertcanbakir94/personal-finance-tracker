@@ -8,19 +8,10 @@ import { kullaniciOlustur } from "@/features/kullanicilar/actions";
 import { KULLANICI_ADI_DESENI } from "@/features/kullanicilar/tipler";
 import { SifreKutusu } from "./sifre-kutusu";
 
-/** Sheet kapanma animasyonunun süresi — durum ondan sonra sıfırlanıyor. */
+/** Duration of the closing animation in ms; the state is reset afterwards. */
 const KAPANMA_MS = 300;
 
-/**
- * Yeni alt kullanıcı.
- *
- * İki aşamalı: form → şifre. Şifre görünürken form geri gelmiyor, çünkü o
- * noktada kullanıcı zaten oluşmuş durumda; formu açık bırakmak "kaydetmedim
- * galiba" diye ikinci bir hesap açtırırdı.
- *
- * Kullanıcı adı sunucuda TEKRAR doğrulanıyor — buradaki desen anında geri
- * bildirim için, kapı değil.
- */
+/** New user in two steps: form, then the generated password. */
 export function KullaniciEkleSheet({ acik, kapat }: { acik: boolean; kapat: () => void }) {
   const [kullaniciAdi, setKullaniciAdi] = useState("");
   const [ad, setAd] = useState("");
@@ -33,9 +24,8 @@ export function KullaniciEkleSheet({ acik, kapat }: { acik: boolean; kapat: () =
 
   const kapatVeSifirla = () => {
     kapat();
-    /* Sıfırlama gecikmeli: sheet kapanma animasyonu sırasında hâlâ görünür ve
-       alanların bir anda boşalması göze çarpıyor. Yine de sıfırlanmak ZORUNDA —
-       sonraki açılışta bir önceki kullanıcının adı duruyor olamaz. */
+    /* The reset waits for the closing animation, and must happen so the password does not stay
+       in memory. */
     setTimeout(() => {
       setKullaniciAdi("");
       setAd("");
@@ -73,9 +63,7 @@ export function KullaniciEkleSheet({ acik, kapat }: { acik: boolean; kapat: () =
               setKullaniciAdi(o.target.value);
               if (hata) setHata(undefined);
             }}
-            /* Alan boşken kızarma yok: henüz yanlış yapmamış birini uyarmak
-               olurdu. Sunucudan gelen hata (ad alınmış) desen geçerliyken
-               gösteriliyor. */
+            /* An empty field shows no error. Server errors appear only when the format is valid. */
             hata={temizAd !== "" && !gecerli ? "3-32 karakter; küçük harf, rakam ve _" : hata}
             autoComplete="off"
             autoCapitalize="none"

@@ -2,29 +2,10 @@ import { basHarfler } from "@/components/layout/sidebar";
 import { sinif } from "@/lib/sinif";
 
 /**
- * Profil avatarı — memoji varsa o, yoksa baş harfler.
- *
- * 🔴 **Görsel React'ten GELMİYOR.** Zemin, `<html>` üstündeki
- * `--avatar-gorsel` değişkeninden okunuyor ve o değişkeni ilk boyamadan önce
- * çalışan bir betik yazıyor (`lib/avatar.ts`). Seçim React state'inde tutulsa
- * her açılışta önce baş harfler, sonra memoji çizilir ve avatar gözle görülür
- * biçimde takla atardı. Tema anahtarında da aynı karar verilmişti.
- *
- * Baş harfler `avatar-bas-harf` sınıfıyla işaretli: `globals.css` avatar
- * seçiliyken onları gizliyor. DOM her iki durumda da aynı — sunucu ile
- * istemci arasında uyuşmazlık üretecek bir dallanma yok.
+ * Profile avatar: image or initials. The image comes from the `--avatar-gorsel` CSS variable, so
+ * it is correct on the first paint.
  */
-export function Avatar({
-  ad,
-  boy,
-  className,
-}: {
-  /** Görünen ad — baş harfler bundan türetilir */
-  ad: string;
-  /** Tailwind boyut sınıfı, ör. `size-10` */
-  boy: string;
-  className?: string;
-}) {
+export function Avatar({ ad, boy, className }: { ad: string; boy: string; className?: string }) {
   return (
     <span
       aria-hidden

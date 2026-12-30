@@ -1,42 +1,19 @@
-/**
- * BIST sembol listesi ve günün AÇILIŞ fiyatı — TradingView scanner.
- *
- * Uç 12 Ağu 2026'da canlı doğrulandı: tek POST, auth yok, 619 hisse.
- * `01-arastirma/veri-kaynaklari/2026-08-12-bist-ve-fon-veri-cekme.md` §4.2.
- *
- * İki işi birden görüyor:
- *   1. **Açılış fiyatı** — İş Yatırım'ın tarihsel ucunda açılış alanı YOK
- *      (ölçüldü: HGDG_KAPANIS/AOF/MIN/MAX var, açılış yok). Açılışı veren
- *      tek ücretsiz kaynak bu.
- *   2. **Katalog** — 619 hissenin kodu ve tam şirket adı; arama kutusunun
- *      hisse tarafı buradan doluyor.
- *
- * ⚠️ YALNIZCA İÇİNDE BULUNULAN GÜN. Tarihsel açılış serisi vermiyor. Geçmişe
- *    dönük doldurulan günlerde `acilis` boş kalır — bu bir eksiklik değil,
- *    ücretsiz kaynaklarda o veri yok.
- *
- * ⚠️ VERİ 15 DAKİKA GECİKMELİ. Yanıttaki `update_mode` alanı bunu açıkça
- *    söylüyor: `delayed_streaming_900` (900 sn). Akşam 19:30'da çalıştığımız
- *    için kapanış çoktan oturmuş oluyor; gün içi kullanımda önemli olurdu.
- *
- * ⚠️ Yahoo Finance BİLEREK kullanılmadı: `query1.finance.yahoo.com` temiz bir
- *    IP'den yapılan İLK istekte HTTP 429 döndü (ölçüldü). Yedek değil.
- */
+/** BIST symbol list and opening prices from the TradingView scanner. */
 
 import { istekAt } from "./ag";
 
 const URL_TARAYICI = "https://scanner.tradingview.com/turkey/scan";
 
-/** BIST'te işlem gören hisse sayısı ~619; tavanı bolca üstte tutuyoruz. */
+/** Upper limit for the number of listed stocks. */
 const UST_SINIR = 2000;
 
 export type BistKalemi = {
   sembol: string;
-  /** Tam şirket adı — arama kutusu buna da bakıyor */
+  /** Full company name, also used by the search box. */
   ad: string;
-  /** Günün açılışı; `null` = kaynak vermedi */
+  /** Opening price; `null` when the source has none. */
   acilis: number | null;
-  /** Son/kapanış fiyatı; `null` = kaynak vermedi */
+  /** Last or closing price; `null` when the source has none. */
   kapanis: number | null;
 };
 
@@ -51,18 +28,13 @@ function govde(): string {
   });
 }
 
-/** 0 ve sayı olmayan → null. Piyasada sıfır fiyat yoktur; sıfır "veri yok"tur. */
+/** Zero and non-numeric values become null: a zero price means "no data". */
 function pozitifSayiVeyaNull(deger: unknown): number | null {
   if (typeof deger !== "number" || !Number.isFinite(deger) || deger <= 0) return null;
   return deger;
 }
 
-/**
- * BIST'te işlem gören tüm hisseler — tek istek.
- *
- * Yalnızca TRY kotasyonlular alınır: yabancı para cinsinden satır gelirse
- * `fiyatlar.para_birimi` varsayımımız (TRY) sessizce yanlış olurdu.
- */
+/** All stocks traded on BIST. Only quotes in TRY are accepted, because prices are stored as TRY. */
 export async function tradingviewBist(): Promise<BistKalemi[]> {
   const yanit = await istekAt(
     "TradingView",
@@ -80,8 +52,7 @@ export async function tradingviewBist(): Promise<BistKalemi[]> {
   );
   const satirlar = Array.isArray(yanit.data) ? (yanit.data as HamSatir[]) : [];
 
-  /* Boş liste HATADIR — 619 hisselik bir piyasa bir anda boşalmaz. Sessizce
-     geçilseydi katalog silinir, arama kutusu boş kalırdı. */
+  /* An empty list is an error; otherwise the whole catalogue would be deactivated. */
   if (satirlar.length === 0) throw new Error("TradingView: boş sonuç (beklenen ~619 hisse)");
 
   const kalemler: BistKalemi[] = [];

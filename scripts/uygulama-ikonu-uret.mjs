@@ -1,19 +1,8 @@
 /**
- * Uygulama ikonu üreteci — ana ekran (apple-touch-icon), PWA manifest
- * ikonları ve favicon tek bir SVG kaynağından üretilir.
+ * App icon generator: builds the apple-touch-icon, the PWA icons and the favicon from one SVG
+ * source.
  *
- *   npm run uygulama-ikonu:uret
- *
- * Tasarım (16 Ara 2026, kullanıcı seçimi "A": minimal, 3 boyut, liquid
- * glass): mavi zemin üstünde tek başına cam bir ₺. Çerçeve, para, grafik
- * YOK — önceki eğri "ne olduğu belli değil", cam para "minimal değil"
- * diye reddedildi. Cam hissi katmanlardan: altta kalınlık, içte kayan
- * renkli ışık (kırılma), pah ışığı ve sol üstte parlayan ince kenar. Tam
- * dolu kare — köşeleri iOS yuvarlar, şeffaflık KULLANILMAZ (iOS şeffaf
- * alanı siyaha boyar).
- *
- * Maskelenebilir (Android) sürümde işaret %80'e küçültülüyor ki dairesel
- * maske ucu kesmesin.
+ * npm run uygulama-ikonu:uret
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -22,23 +11,10 @@ import sharp from "sharp";
 
 const yol = (goreli) => fileURLToPath(new URL(goreli, import.meta.url));
 
-/**
- * ₺ işareti — SF Pro Display'deki glifin ölçülerinden (16 Ara 2026, 1000 pt'de
- * piksel piksel ölçüldü; kullanıcı: "orijinal TL simgesini referans al").
- * Yazı tipi kullanılmıyor: sharp'ın SVG motoru fontu her ortamda bulamaz.
- *
- *   gövde   x 354–474 (120 kalın), y 160–834, üstü düz
- *   çubuk   55 kalın, ~22° eğik, uçları dikey kesik (x 242 ve 641)
- *   kuyruk  dipten kıvrılıp y 517'de yatay kesikle biter (x 676–791)
- *
- * 🔴 YUVARLAMA YALNIZCA UÇLARDA (kullanıcı: "sadece bitim yerlerine"):
- * gövdenin tepesi, kuyruğun ucu ve çubukların iki ucu. Çubukların gövdeyi
- * kestiği iç köşeler ve gövdenin sol alt köşesi KESKİN kalıyor — bu yüzden
- * işaret çizgi kalınlığıyla (stroke-linecap) değil, dolu şekil olarak çiziliyor.
- */
+/** The ₺ sign, drawn as a path because sharp cannot rely on installed fonts. */
 const UC_YARICAP = 18;
 
-/** Bir köşeyi `r` kadar yuvarlayan parça: köşeye varmadan dur, Q ile dön. */
+/** Rounds a corner by `r` with a quadratic curve. */
 function yuvarlakKose([ax, ay], [px, py], [bx, by], r = UC_YARICAP) {
   const birim = (x, y) => {
     const n = Math.hypot(x, y);
@@ -50,7 +26,7 @@ function yuvarlakKose([ax, ay], [px, py], [bx, by], r = UC_YARICAP) {
   return `L${f(px + ux * r)} ${f(py + uy * r)} Q${px} ${py} ${f(px + vx * r)} ${f(py + vy * r)}`;
 }
 
-/** Dört köşesi de uç olan eğik çubuk. */
+/** Slanted bar with four outer corners. */
 function cubuk(sol, sag, kalinlik = 55) {
   const k = [sol, sag, [sag[0], sag[1] + kalinlik], [sol[0], sol[1] + kalinlik]];
   const kose = (i) => yuvarlakKose(k[(i + 3) % 4], k[i], k[(i + 1) % 4]);
@@ -65,16 +41,16 @@ const LIRA = `
     ${cubuk([242, 389], [641, 226])}
     ${cubuk([242, 532], [641, 369])}`;
 
-/** Glif kutusu (x 242–791, y 160–834) tuvalde bu ölçekle ortalanıyor. */
+/** The glyph box is centred on the canvas at this scale. */
 const OLCEK = 0.7;
 const MERKEZ = [516.5, 497];
 
-/** ₺'yi tuvale yerleştirir; `dy` kalınlık katmanları için aşağı kaydırır. */
+/** Places the ₺ sign; `dy` shifts it down for the depth layers. */
 const lira = (renk, dy = 0) =>
   `<g transform="translate(${512 - MERKEZ[0] * OLCEK} ${520 - MERKEZ[1] * OLCEK + dy}) scale(${OLCEK})" fill="${renk}">${LIRA}
   </g>`;
 
-/** 1024'lük tuvalde ikon. `olcek` işareti merkezden küçültür (maskelenebilir için). */
+/** Icon on a 1024 canvas. `olcek` scales the sign from the centre for maskable icons. */
 function svg(olcek = 1) {
   const donustur =
     olcek === 1 ? "" : ` transform="translate(512 512) scale(${olcek}) translate(-512 -512)"`;

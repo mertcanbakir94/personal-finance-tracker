@@ -15,12 +15,11 @@
     line-height: var(--text-body--line-height);
     letter-spacing: var(--text-body--letter-spacing);
     -webkit-font-smoothing: antialiased;
-    font-synthesis-weight: none; /* tarayıcı sahte kalın üretmesin */
+    font-synthesis-weight: none; /* prevents synthetic bold */
     overscroll-behavior-y: contain;
     overflow-x: clip;
   }
 
-  /* ⚠️ iOS Safari: 16px altındaki input'ta otomatik zoom yapar */
   input,
   select,
   textarea {
@@ -31,46 +30,25 @@
     user-select: none;
   }
 
-  /* HIG: reduce motion her animasyonda kontrol edilir.
-     `!important` kasıtlı — bileşen içi animasyonları ezmesi gerekiyor, yoksa
-     kural sessizce etkisiz kalır. Erişilebilirlik sıfırlamasının standart deseni. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması bileşen animasyonlarını ezmeli */
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override component animations */
       animation-duration: 0.01ms !important;
-      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması bileşen geçişlerini ezmeli */
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override component transitions */
       transition-duration: 0.01ms !important;
-      /* biome-ignore lint/complexity/noImportantStyles: erişilebilirlik sıfırlaması yumuşak kaydırmayı ezmeli */
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override smooth scrolling */
       scroll-behavior: auto !important;
     }
   }
 }
 
-/* Finansal rakamlar — pazarlık dışı.
-   Proportional rakamda canlı güncellenen sayı her değiştiğinde genişliği
-   değişir ve yanındaki her şey titrer. */
 @utility num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
-/* Tab bar paneli — Liquid Glass. Figma referansı 233:170'ten birinci el:
-   Glass/chrome blur 14 · panel %70 beyaz · gölge 0 8px 15px rgb(0 0 0 / .12).
-
-   KONTUR YOK. Kenarı çizen şey gri bir çizgi değil, camın kendi specular
-   rim'i: Apple'ın Light Angle 0 değeri ışığı üstten verir, bu yüzden üst
-   kenar parlak, alt kenar yalnızca hafif bir dönüş ışığı alır. Yanlara da
-   çok ince bir iç halka konur — bu bir border değil, cam kalınlığının
-   kenarda yakaladığı ışıktır ve beyaz zeminde panelin kaybolmasını önler.
-
-   `saturate` camın altındaki rengi canlandırır — Apple'ın imzası budur.
-
-   ⚠️ Buraya `brightness(light-dark(...))` YAZMA. `light-dark()` yalnızca
-   <color> değerleri için tanımlıdır; sayı verilince bildirimin tamamı
-   geçersiz olur ve `backdrop-filter` sessizce `none`a düşer, yani cam
-   efekti tümüyle kaybolur. Bu hata bir kez yapıldı. */
 @utility glass-nav {
   background: var(--tab-panel);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
@@ -82,96 +60,14 @@
     0 8px 15px rgb(0 0 0 / 0.12);
 }
 
-/* Üst kenar scroll edge effect — Apple Music'in pencere başlığındaki bant.
-
-   `scroll-edge`in (tokens.css) aynadaki hâli: o tab bar için YUKARI doğru
-   maskeliyor, bu üst bar için AŞAĞI. İkisi ayrı yön, biri diğerinin yerini
-   almaz.
-
-   Materyal Liquid Glass: yarı saydam zemin + blur + saturate. Maske onu alta
-   doğru eritiyor — üstte başlık okunacak kadar yoğun, altta tamamen şeffaf,
-   böylece kart kenarı bantla çarpışmıyor.
-
-   Kenarlık, rim ışığı ve gölge YOK. `glass`in kendisi kullanılsaydı bunlar da
-   gelir ve bant içeriğin üstünde çerçeveli ayrı bir levha gibi dururdu; burada
-   istenen şey kenarı olmayan, arka plana karışan bir geçiş. */
 @utility scroll-edge-ust {
-  /* Zemin yarı saydam ama %88 — %72'de altındaki donut'un doygun renkleri
-     banda vurup gökkuşağı gibi lekeler bırakıyordu (ekranda ölçüldü). Cam hâlâ
-     çalışıyor, arkasındaki içerik hâlâ seziliyor; ama renk taşımıyor.
-
-     `saturate` 180 → 130: 180 kroma yükseltici olduğu için tam da o lekeleri
-     güçlendiren şeydi. Tab bar'da 180 doğru çünkü orada arkada düz zemin var;
-     burada arkada grafik var. */
-  /* 🔴 Zemin ARKA PLAN RENGİ (`--bg-grouped`), açık bir yüzey rengi DEĞİL.
-     Bir ara `--bg-card`'a (dark #2c2c2e) çekilmişti: bant her yerde görünür
-     oluyordu ama üstte gri bir plaka gibi duruyor, sayfadan kopuyordu.
-
-     Kesilme hissinin gerçek sebebi renk değil ÖRTÜCÜLÜKTÜ. %88'de grafiklerin
-     doygun renkleri banda sızıp parlak lekeler bırakıyordu; lekeler kartların
-     bittiği yerde bittiği için bant sağdan ve soldan kesikmiş gibi
-     görünüyordu — oysa bant hep tam genişlikteydi (0→1639 ölçüldü).
-
-     %94: sızıntı kesiliyor, şerit bir uçtan bir uca aynı tonda okunuyor.
-     Cam hâlâ çalışıyor — maske aşağı doğru saydamlaştığı için içerik banda
-     eriyerek giriyor, ama renk taşımıyor. */
-  /* ⬇️ %94 → %84 (kullanıcı kararı, 10 Ağu 2026): bant fazla örtücüydü,
-     altındaki içerik "eriyor" değil "kesiliyor" gibi duruyordu.
-
-     🔴 Opaklığı düşürmenin bedeli yukarıdaki notta yazılı: %88'de grafiklerin
-     doygun renkleri banda sızıp parlak lekeler bırakıyordu. %84 o eşiğin
-     ALTINDA, yani sızıntı riski geri geliyor — bu yüzden opaklık tek başına
-     düşürülmedi, iki telafiyle birlikte düşürüldü:
-
-       blur     20 → 28px  : daha geniş çekirdek doygun rengi lekeye dönüşemeyecek
-                             kadar dağıtıyor. Camın kendisi güçleniyor, zayıflamıyor.
-       saturate 130 → 112% : kroma yükselten bileşen kısıldı. %112 hâlâ camın
-                             "altındaki rengi canlandırma" imzasını taşıyor
-                             (Apple'ın işareti) ama lekeyi beslemiyor.
-
-     Üçü birlikte çalışıyor: bant bir uçtan bir uca aynı tonda kalıyor, altındaki
-     kart kenarları artık daha erken seziliyor. Liquid glass üç bileşeniyle
-     ayakta: yarı saydam zemin + blur + saturate. */
   background: color-mix(in srgb, var(--bg-grouped) 84%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(112%);
   backdrop-filter: blur(28px) saturate(112%);
 
-  /* Kaydırma boyunca her karede yeniden boyanan bir backdrop katmanı —
-     tarayıcıya kendi katmanında tutmasını söylemek repaint'i ucuzlatıyor. */
   will-change: opacity;
   contain: paint;
 
-  /* Dört duraklı maske: düz iki duraklı gradyan lineer düşüyor ve gözde bir
-     "kenar" bırakıyordu. Ara duraklar eğriyi ease-out'a yaklaştırıp geçişi
-     yumuşatıyor.
-
-     ⬇️ Kuyruk 44 → 28px (kullanıcı kararı, 10 Ağu 2026: "geçişi kısaltarak
-     yumuşat"). Solma mesafesi kısaldı ama dört durak korundu: aynı eğri daha
-     kısa mesafeye sığdığı için birim uzunlukta daha yumuşak, üstelik zeminin
-     opaklığı %84 olduğundan geçiş boyunca kat edilen kontrast da az. Alfa
-     dizisi 1 → 0,70 → 0,28 → 0 ile üst uçtan biraz daha erken açılıyor.
-
-     🔴 Duraklar YÜZDE DEĞİL, kuyruğa bağlı. Yüzdeyken (`38%`) opak bölge bar'ın
-     boyuyla birlikte oynuyordu: bar 92px'ken opaklık 46px'e kadar sürüyordu,
-     mobilde iki satıra çıkıp 130px olunca 60px'e kaydı ve başlık satırı
-     (72-106px) solma bölgesine düştü — altındaki liste satırı başlığın
-     arkasından okunur hâle geldi (ölçüldü).
-
-     🔴 Opak bölge artık bar'ın TAMAMINI değil, bar'ın İÇERİK ALT KENARINI
-     örtüyor: `bant yüksekliği = bar - BAR_DOLGU + kuyruk`, dolayısıyla
-     `100% - kuyruk` durağı tam içerik alt kenarına düşüyor (ust-bar.tsx).
-     Kullanıcı kararı: bandın "Ekle" butonu ve avatarın hizasında bitmesi.
-
-     Bu, başlığı solma bölgesine DÜŞÜRMÜYOR — ölçüldü:
-       tek satır  → bar 92,  içerik altı 68  = buton/avatarın alt kenarı
-       iki satır  → bar 130, içerik altı 106 = başlığın alt kenarı
-     Yani aynı formül tek satırda butona, iki satırda başlığa hizalanıyor;
-     solma her iki durumda da bar'ın ALT DOLGUSUNDA başlıyor, içeriğin üstünde
-     değil. Alt dolguda çizilen bir şey olmadığı için orada saydamlaşmak
-     bedelsiz.
-
-     `--bant-kuyruk`ı bileşen inline yazıyor (ust-bar.tsx, `BANT_KUYRUK`);
-     buradaki değer CSS tek başına okunduğunda da anlamlı kalsın diye. */
   --bant-kuyruk: 28px;
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -189,29 +85,16 @@
   );
 }
 
-/* ── Profil avatarı ──
-   Görsel `<html>` üstündeki değişkenden geliyor; onu ilk boyamadan önce çalışan
-   betik yazıyor (`lib/avatar.ts`). React'e bağlansaydı her açılışta önce baş
-   harfler, sonra memoji çizilir ve avatar takla atardı — tema anahtarındaki
-   kararın aynısı.
-
-   Değişken tanımsızken `background-image: none` çözülüyor, yani zemin
-   `--fill-2` kalıyor ve baş harfler görünüyor. Ayrı bir "avatar yok"
-   dallanmasına gerek yok. */
 @utility avatar-gorsel {
   background-image: var(--avatar-gorsel, none);
   background-size: cover;
   background-position: center;
 }
 
-/* Avatar seçiliyken baş harfler gizlenir. `visibility` kullanılıyor,
-   `display: none` değil: öğe yerinde kalınca ızgara hizası bozulmuyor. */
 [data-avatar] .avatar-bas-harf {
   visibility: hidden;
 }
 
-/* Sheet giriş hareketi — iOS sheet eğrisi.
-   prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
 @keyframes sheet-yukari {
   from {
     transform: translateY(100%);
@@ -225,57 +108,12 @@
   animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
 }
 
-/* Sheet perdesi — opaklığı JS sürüyor, sabit değil.
- *
- * 🔴 `backdrop:bg-black/40` yerine bu sınıf var çünkü perde artık SÜRÜKLEMEYLE
- * SÖNÜYOR: sheet aşağı çekildikçe arkadaki ekran geri geliyor, kullanıcı
- * kapanmaya ne kadar yaklaştığını hareketin ortasında görüyor. Geri bildirim
- * yalnızca sonda değil her karede (`ui/sheet.tsx › yaz`).
- *
- * ⚠️ Değişken dialog'un ÜSTÜNDE tanımlı, `::backdrop`ta değil. `::backdrop`
- * bugün kendi öğesinden miras alıyor (Chrome 122+/Safari 17.4+, projenin
- * Baseline hedefinin içinde). Miras alamayan bir tarayıcıda `var()`in yedeği
- * devreye giriyor ve perde eski davranışa, sabit %40'a düşüyor — bozulmuyor.
- */
 @utility sheet-perde {
   &::backdrop {
     background: rgb(0 0 0 / var(--perde, 0.4));
   }
 }
 
-/* ── Uyarı katmanı — kararın önüne çıkan alert ────────────────────────
-   Bileşen: `ui/uyari.tsx`
-
-   🔴 SHEET GİBİ KAYMIYOR, YERİNDE MADDELEŞİYOR. Sheet aşağıdan yukarı geliyor
-   çünkü bir YERE gidiyor: ekranın altındaki katmandan çıkıp oraya dönüyor.
-   Alert'in böyle bir yeri yok — bir gezinme adımı değil, akışın kesilmesi.
-   Mekânsal bir yol uydurmak (yukarıdan düşmek, yandan girmek) kullanıcıya
-   olmayan bir hiyerarşi anlatırdı.
-
-   Onun yerine ölçek + opaklık BİRLİKTE: yüzey yaklaşarak yoğunlaşıyor, düz bir
-   fade değil. HIG'in "materialize, don't just fade" kuralı — cam bir malzeme
-   olarak geliyor, bir katman olarak yanıp sönmüyor.
-
-   1,08 bilinçli olarak küçük: 300px'lik bir yüzeyde daha büyük bir sıçrama
-   "patlama" gibi okunuyor ve alert'in sakin olması gerekiyor — kullanıcı zaten
-   geri alınamaz bir kararın önünde. (`acilir-giris` de aynı sebeple 0,94.)
-
-   🔴 GİRİŞ VE ÇIKIŞ AYNI YOLDAN (WWDC: "if something disappears one way, we
-   expect it to emerge from where it came"). Tek bir kapalı durum tanımlı,
-   geçiş iki yönde de onu kullanıyor: 1,08'den gelip 1,08'e dönüyor.
-
-   ⚠️ ÇIKIŞ `allow-discrete` OLMADAN OYNAMAZ. `dialog.close()` `display:none`u
-   ANINDA uyguluyor; `display` ve `overlay` ayrık geçiş olarak listelenmezse
-   kapanış bir karede bitiyor ve yalnızca açılış animasyonlu kalıyor. Sheet bu
-   sorunu JS yayıyla çözmüştü (orada sürükleme hızını taşımak da gerekiyordu);
-   burada jest yok, CSS yetiyor.
-
-   `@starting-style` açılışın BAŞLANGIÇ karesini veriyor — o olmadan tarayıcı
-   ilk boyamada geçilecek bir değer bulamıyor ve giriş de atlanıyor.
-
-   prefers-reduced-motion sıfırlaması @layer base'te: süre 0,01ms'ye düşüyor,
-   alert anında belirip anında kayboluyor. Ayrık geçişler o sürede de
-   çalıştığı için kapanış bozulmuyor. */
 @utility uyari-katman {
   opacity: 0;
   transform: scale(1.08);
@@ -297,9 +135,6 @@
     }
   }
 
-  /* Perde: karartma var, BULANIKLIK YOK. Alert'in kendi camı arkasındakini
-     zaten bulanıklaştırıyor; perdeye ikinci bir blur koymak iki saydam yüzeyi
-     üst üste bindirirdi — HIG'in açıkça yasakladığı şey. */
   &::backdrop {
     background: rgb(0 0 0 / 0);
     transition:
@@ -319,14 +154,6 @@
   }
 }
 
-/* Kademeli wizard adımı — bir önceki adım cevaplanınca aşağıda beliren kart.
-   Hareket süs değil, nedensellik anlatıyor: "az önceki seçimin BUNU açtı".
-   Animasyonsuz hâlde adım sheet'in içinde birdenbire belirdiği için kullanıcı
-   yeni bir şey çıktığını fark etmiyor, eski adıma bakmaya devam ediyordu.
-
-   Yalnızca `opacity` + `transform`: ikisi de compositor'da çalışır. Adımın
-   açılması zaten sheet yüksekliğini değiştiriyor; layout'a ikinci bir yük
-   binmemeli. prefers-reduced-motion sıfırlaması yukarıdaki @layer base'te. */
 @keyframes adim-belir {
   from {
     opacity: 0;
@@ -342,23 +169,6 @@
   animation: adim-belir var(--sure-normal) var(--ease-ios);
 }
 
-/* ── Açılır katman — tetikleyicisinden büyür ──────────────────────────
-   Bileşen: `ui/acilir-katman.tsx` · tüketiciler: `Secme`, `TarihGirdi`
-
-   🔴 ORİJİN MERKEZ DEĞİL. Katman şimdiye kadar hiç hareketsiz beliriyordu;
-   bir karede yoktu, bir karede vardı. Bu, mekânsal bağı okunmaz kılıyor:
-   kullanıcı menünün nereden çıktığını göremediği için onu kapattığında da
-   neye geri döndüğünü bilmiyor.
-
-   Ölçek tetikleyicinin YATAY MERKEZİNDEN ve katmanın ÜST kenarından
-   başlıyor. `--cipa-x`i `yerlestir()` her açılışta yazıyor; katman yatayda
-   ekran kenarına kenetlenmiş olsa bile orijin gerçek tetikleyicinin üstünde
-   kalıyor. Yedek `50%`: değişken bir sebeple yazılamazsa hareket merkezden
-   olur — yanlış ama bozuk değil.
-
-   0,94 ölçek bilinçli olarak küçük: katman bir kartın içinde açılıyor ve
-   daha büyük bir sıçrama "patlıyor" gibi duruyor. Yalnızca `transform` ve
-   `opacity` — ikisi de compositor'da. */
 @keyframes acilir-belir {
   from {
     opacity: 0;
@@ -375,23 +185,9 @@
   animation: acilir-belir var(--sure-hizli) var(--ease-ios);
 }
 
-/* ── Bildirim — sağ üstten düşen geçici onay ─────────────────────
-   Bileşen: `components/ui/bildirim.tsx` · kuyruk: `layout/bildirimler.tsx`
-
-   🔴 İKİ ANİMASYON, İKİ AYRI İŞ.
-
-   `bildirim-in` HAREKET: yukarıdan aşağı düşme. Kart ekranın üstünden geliyor,
-   kullanıcının baktığı yerden değil; nereden çıktığı hareketten okunmalı.
-
-   `bildirim-omur` ZAMANLAYICI: hiçbir şeyi kıpırdatmıyor, yalnızca süresi
-   dolunca `animationend` tetikliyor. `setTimeout` yerine bunun seçilme sebebi
-   duraklatma: `animation-play-state: paused` kalan süreyi koruyor,
-   `clearTimeout` ise kaybediyor ve geçen süreyi elle saymayı gerektiriyor. */
 @keyframes bildirim-in {
   from {
     opacity: 0;
-    /* `scale` de var: yalnızca kayma iOS'un banner'ından daha düz duruyor.
-       İkisi de compositor'da; layout'a dokunmuyor. */
     transform: translate3d(0, -14px, 0) scale(0.96);
   }
   to {
@@ -400,7 +196,6 @@
   }
 }
 
-/* Hareketsiz karşılık — yalnızca opaklık. */
 @keyframes bildirim-belir {
   from {
     opacity: 0;
@@ -425,43 +220,15 @@
     bildirim-omur var(--bildirim-sure, 4000ms) linear var(--sure-normal) 1 forwards;
 }
 
-/*
- * 🔴 İMLEÇ ÜSTÜNDEYKEN VE ODAKTAYKEN SAYAÇ DURUR — WCAG 2.2.1 (*Timing
- * Adjustable*). Kendiliğinden kaybolan içerik, okumaya yeni başlamış birinin
- * elinden alınamaz.
- *
- * 🔴 CSS, JS DEĞİL. React state'iyle yapılınca her `mouseenter` yığını yeniden
- * render ediyordu ve kap bir `div` üzerinde fare olayı taşıdığı için statik
- * öğeye etkileşim eklemiş oluyordu (a11y lint uyarısı). Duraklatma zaten
- * görsel bir durum; kaskad tam olarak bunun için var.
- *
- * Duraklatma YIĞININ TAMAMINA: imleç bir karta girdiğinde komşusunun altından
- * kayıp gitmesi, okunan listenin zeminini kaydırırdı.
- *
- * Yalnızca İKİNCİ animasyon duruyor: giriş hareketi imleç kartın üstüne
- * geldiğinde yarıda kalmamalı.
- */
 .bildirim-yigin:hover .bildirim-giris,
 .bildirim-yigin:focus-within .bildirim-giris {
   animation-play-state: running, paused;
 }
 
-/*
- * 🔴 GENEL HAREKET SIFIRLAMASININ İSTİSNASI.
- *
- * `@layer base` altındaki `prefers-reduced-motion` kuralı her animasyonu
- * `0.01ms`ye indiriyor — doğru davranış, ama `bildirim-omur` bir hareket değil
- * ZAMANLAYICI. Sıfırlansaydı bildirim doğduğu karede kapanır, hareketi kapatan
- * kullanıcı mesajı hiç göremezdi.
- *
- * Bu yüzden hareket kısmı düşürülüyor (kayma yerine sade beliriş) ama süre
- * korunuyor.
- */
 @media (prefers-reduced-motion: reduce) {
   .bildirim-giris {
-    /* Kayma yerine sade beliriş — hareket düşüyor. */
     animation-name: bildirim-belir, bildirim-omur;
-    /* biome-ignore lint/complexity/noImportantStyles: `@layer base`teki erişilebilirlik sıfırlaması `animation-duration`ı `!important` ile 0,01ms'ye çekiyor; ömür sayacını korumanın tek yolu aynı ağırlık */
+    /* biome-ignore lint/complexity/noImportantStyles: the reset above shortens all animations; the notification timer must keep its duration */
     animation-duration: var(--sure-hizli), var(--bildirim-sure, 4000ms) !important;
     animation-delay: 0ms, var(--sure-hizli);
     animation-timing-function: linear, linear;
@@ -470,17 +237,6 @@
   }
 }
 
-/* ── Tema anahtarı ──
-   Görsel durum CSS'ten sürülür, React durumundan DEĞİL.
-
-   Neden: sunucu kullanıcının temasını bilemez. Knob'un yerini ve hangi ikonun
-   görüneceğini React state'ine bağlasaydık sunucu bir varsayımla çizer,
-   hidrasyondan sonra ikon güneşten aya zıplardı. Aşağıdaki kurallar ilk
-   boyamada doğru sonucu veriyor; React yalnızca `aria-checked` için durum
-   tutuyor.
-
-   İki koşul var çünkü tercih iki kaynaktan gelebiliyor: açık seçim
-   (`data-tema`) ya da hiç seçim yokken sistemin kendisi. */
 .tema-koyu-goster {
   display: none;
 }
@@ -505,36 +261,6 @@
   }
 }
 
-/* ── Giriş ekranı zemini ──
-   Dört görsel var (masaüstü/mobil × açık/koyu) ama sayfa başına YALNIZCA biri
-   inilir: tarayıcı yalnızca eşleşen medya sorgusundaki `background-image`i
-   getirir.
-
-   Neden `<picture>` değil: onun medya sorguları gerçek sistem tercihine bakar.
-   Bu uygulamada tema zorlanabiliyor (`data-tema`), yani sistemi koyu olup açık
-   temayı seçen biri yanlış görseli görürdü. Tema anahtarındaki desenin aynısı
-   burada da geçerli — iki koşul: açık seçim ya da hiç seçim yokken sistem.
-
-   Sanat yönetimi kırılımı 768px: mobil görsel 1320×2868 (dikey), masaüstü
-   2880×1985 (yatay). Aynı görselin kırpılması değil, ayrı kadrajlar. */
-/* ⚠️ Görsel `main`'in KENDİ zemininde değil, `fixed inset-0` bir katmanda.
-   Sebep ölçüldü: `main` `min-h-dvh` kadar yer kaplıyor ve `dvh`, Safari'nin
-   adres çubuğu göründükçe küçülüyor — arka plan da onunla birlikte küçülüp
-   üstte/altta `body`nin siyahını (dark'ta #000) açıkta bırakıyordu. Sabit
-   katman güvenli alanlar ve çubuk bölgeleri dâhil tüm ekranı kaplar, çubuk
-   açılıp kapandıkça yeniden boyutlanmaz.
-
-   `z-index: -1`: negatif katman kök yığının arka planının ÜSTÜNDE ama normal
-   akış içeriğinin ALTINDA boyanır — body'nin siyahını örter, kartı örtmez. */
-/* Canvas rengi — parmakla esnetince (rubber-band) viewport DIŞINDA kalan
-   alanda `::before` görünmez, oraya kök elementin rengi boyanır. Varsayılan
-   `body` zemini dark'ta #000 olduğu için orası siyah çakıyordu.
-
-   Renkler görselin üst kenarından ölçüldü; `theme-color` ile aynı değerler,
-   böylece Safari'nin chrome'u, canvas ve görsel tek parça okunuyor.
-   `body` şeffaflaşmalı, yoksa opak zemini kökü örter. */
-/* Canvas rengi — görselin UÇ piksel satırından (ortalama değil), böylece
-   Safari'nin chrome'u ile görselin birleştiği yerde kesinti görünmez. */
 :root:has(.giris-zemin) {
   background: #827164;
 }
@@ -547,31 +273,17 @@
   }
 }
 
-/* Giriş ekranı KİLİTLİ: sayfa hiç kaydırılmaz.
-   · overflow hidden      → kart yerinden oynamaz
-   · overscroll none      → parmakla esnetme (rubber-band) yok, dolayısıyla
-                            viewport dışında canvas da hiç görünmez
-   · height 100dvh        → gövde tam görünür alan kadar, taşma üretmez
-   Klavye açıldığında kart yine yukarı çıkar; o hareket kaydırmaya değil
-   `--klavye` + transform'a bağlı (klavye-izleyici.tsx). */
 body:has(.giris-zemin) {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
   background: transparent;
-  /* Zoom'un ikinci katmanı. `user-scalable=no` meta'sı tek başına yetmiyor:
-     iOS Safari onu tarihsel olarak yok sayıyor. `manipulation` çift dokunma
-     yakınlaştırmasını kaldırır ve dokunma gecikmesini de siler; tıklama,
-     odaklanma ve klavye açılışı etkilenmez. */
   touch-action: manipulation;
 }
 
 .giris-zemin::before {
   content: "";
   position: fixed;
-  /* Güvenli alanların DIŞINA taşar: çentik ve home-indicator bölgelerinde
-     kenar boşluğu kalmasın. Negatif değerler `viewport-fit=cover` sayesinde
-     gerçek inset'leri okur; desteklenmeyen yerde 0 olur ve zarar vermez. */
   top: calc(-1 * env(safe-area-inset-top, 0px));
   right: calc(-1 * env(safe-area-inset-right, 0px));
   bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
@@ -580,8 +292,6 @@ body:has(.giris-zemin) {
   background-image: url("/gorsel/mobile-light.jpg");
   background-position: center;
   background-size: cover;
-  /* Hafif yakınlaştırma: tarayıcı çubukları açılıp kapandıkça alan değişse de
-     görselin kenarı asla içeri düşmez, boşluk açılmaz. */
   transform: scale(1.06);
   transform-origin: center;
 }
@@ -607,16 +317,6 @@ body:has(.giris-zemin) {
   }
 }
 
-/* ── Giriş kartı, dikey alan darken ──
-   Klavye açıldığında `interactive-widget=resizes-content` layout viewport'u
-   kısaltır, yani bu sorgu klavyeyle birlikte devreye girer. Aynı kural küçük
-   ekranlarda da geçerli — koşul cihaz değil, kalan yükseklik.
-
-   Ölçüldü: 375×390'da kart 420px'te kalınca "Giriş yap" 5px kırpılıyordu.
-   Marka küçülüp alt başlık gizlenince ve iç boşluk azalınca kart sığıyor.
-
-   Kimlik değil YOĞUNLUK değişiyor: marka duruyor, başlık duruyor, alanların
-   44px dokunma hedefi korunuyor. Yalnızca dekoratif nefes payı kısılıyor. */
 @media (height < 480px) {
   .giris-kart {
     padding: 1rem;
@@ -636,32 +336,13 @@ body:has(.giris-zemin) {
   .giris-kart .giris-alt-baslik {
     display: none;
   }
-  /* Kart neredeyse tüm yüksekliği kaplıyor ve sabit konumlu anahtar sağ üst
-     köşeye biniyordu (ölçüldü: 36×29px çakışma). Klavye açıkken kullanıcı
-     yazı yazıyor, tema değiştirmiyor — kabuk geri çekilir. */
   .giris-tema {
     display: none;
   }
 }
 
-/* ── Kaydırma göstergesi — kendi yuvasında, yalnızca kaydırırken görünür ─────
-   Kullanıcı kararı 11 Ağu 2026: *"Scroll barı slot yap ve 2 saniye sonra
-   otomatik kaybolsun."* Eskiden sheet'in sağında sürekli duran uzun gri bir
-   çubuk vardı ve içeriğin bir parçası gibi okunuyordu.
-
-   🔴 `scrollbar-gutter: stable` = "slot". Yuva, içerik kaydırılabilir olmasa da
-   ayrılı kalıyor; olmasaydı içerik uzayıp çubuk belirdiği anda kartlar yana
-   zıplardı. ⚠️ Yuva YALNIZCA klasik çubuklu platformlarda yer kaplıyor
-   (Windows, macOS "Always"); overlay çubukta genişliği sıfır — ölçüldü, bu
-   makinede `offsetWidth − clientWidth = 0`. Bu yüzden `ui/sheet.tsx`in yatay
-   dolgusu simetrik 12px, yuvadan pay beklemiyor.
-
-   Görünürlüğü `data-kaydiriliyor` özniteliği sürüyor; `ui/sheet.tsx` kaydırma
-   olayında ekliyor, 2 sn sonra siliyor. Sönme `background-color` geçişiyle —
-   `::-webkit-scrollbar-thumb` opacity'yi animasyonlamıyor ama rengi ediyor. */
 .kaydirma-gostergesi {
   scrollbar-gutter: stable;
-  /* Firefox: iki değer de zorunlu (thumb, track) */
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   transition: scrollbar-color var(--sure-normal) ease;
@@ -689,9 +370,6 @@ body:has(.giris-zemin) {
   background: var(--label-3);
 }
 
-/* Gösterge KAYBOLMAYA devam ediyor, yalnızca sönerken yumuşamıyor: hareketi
-   kısıtlayan kullanıcı için doğru davranış ani görünüp kaybolmak, göstergeyi
-   kalıcı hâle getirmek değil. */
 @media (prefers-reduced-motion: reduce) {
   .kaydirma-gostergesi,
   .kaydirma-gostergesi::-webkit-scrollbar-thumb {
@@ -710,35 +388,7 @@ body:has(.giris-zemin) {
   white-space: nowrap;
 }
 
-/* ══════════════════════════════════════════════════════════════
-   Görüntüleme tercihleri — hareketin YANINDA iki sinyal daha
-   ══════════════════════════════════════════════════════════════
-
-   Sistemde hareketi kısıtlamak tek erişilebilirlik ayarı değil. iOS ve macOS
-   üç ayrı anahtar sunuyor ve üçü ayrı ayrı açılabiliyor:
-
-     Reduce Motion       → `prefers-reduced-motion`   (zaten @layer base'te)
-     Reduce Transparency → `prefers-reduced-transparency`
-     Increase Contrast   → `prefers-contrast: more`
-
-   Bugüne kadar yalnızca birincisi karşılanıyordu. Kalan ikisi tam da bu
-   uygulamanın en çok yaslandığı şeyi hedefliyor: Liquid Glass. Saydamlığı
-   kapatan kullanıcı bunu genellikle OKUYAMADIĞI için kapatıyor — cam yüzeyin
-   arkasındaki hareketli içerik metnin altında desen üretiyor.
-
-   🔴 KURALLAR SON SIRADA VE KATMANSIZ. Tailwind yardımcı sınıfları
-   `@layer utilities` içinde; katmansız (unlayered) bir kural kaskadda her
-   katmanlı kuralı yener. Yani `.glass`ın kendi bildirimlerini `!important`
-   olmadan eziyorlar.
-
-   ⚠️ Kenar `outline`, `border` DEĞİL. `.glass` 0,5px kenarlık taşıyor ve onu
-   kalınlaştırmak kutu ölçüsünü değiştirip düzeni oynatırdı; `outline` akış
-   dışıdır, hiçbir şeyi kaydırmaz. */
-
 @media (prefers-reduced-transparency: reduce) {
-  /* Cam kapanır: bulanıklık kalkar, yüzey katılaşır. Kenar ışığı (rim) da
-     gider — o ışık camın KALINLIĞINI anlatıyordu, katı bir yüzeyde anlamsız;
-     yerine yüzeyi zeminden ayıran sade bir gölge kalıyor. */
   .glass,
   .glass-medium,
   .glass-nav {
@@ -748,8 +398,6 @@ body:has(.giris-zemin) {
     box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
   }
 
-  /* Üst bant: zeminin kendisi olur. Maske DURUYOR — o bir saydamlık efekti
-     değil, bandın içerikle çarpışmadan bitmesini sağlayan geçiş. */
   .scroll-edge-ust {
     background: var(--bg-grouped);
     -webkit-backdrop-filter: none;
@@ -758,9 +406,6 @@ body:has(.giris-zemin) {
 }
 
 @media (prefers-contrast: more) {
-  /* Yüksek kontrast saydamlığı da kaldırır (yarı saydam zeminde kontrast oranı
-     tanımsızdır — arkasında ne varsa ona bağlıdır) ve üstüne belirgin bir kenar
-     ekler. */
   .glass,
   .glass-medium,
   .glass-nav {
@@ -777,9 +422,6 @@ body:has(.giris-zemin) {
     backdrop-filter: none;
   }
 
-  /* Ayırıcılar ve ikincil metin: alfa tabanlı token'lar yüksek kontrastta
-     yetersiz kalıyor (light'ta ayırıcı 1,4:1), tam opak karşılıklarına
-     çekiliyorlar. Token'ı ezmek her tüketiciyi tek satırda kapsıyor. */
   :root {
     --separator: var(--kontur-guclu);
     --separator-v: var(--kontur-guclu);

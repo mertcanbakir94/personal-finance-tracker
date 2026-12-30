@@ -6,60 +6,24 @@ import { type Kurus, kurusaCevir } from "@/lib/para";
 import { sinif } from "@/lib/sinif";
 import { type Dilim, dilimleriHesapla, KOSE_YARICAP, VARSAYILAN_EN_FAZLA } from "./seri";
 
-/*
- * Varlık dağılımı donut'u — "Hangi sepetlerde?" (feature-listesi §6, widget 3).
- *
- * Recharts DEĞİL, saf SVG: bu grafiğin eksene, ölçeklemeye veya tooltip
- * altyapısına ihtiyacı yok; halka `stroke-dasharray` ile çiziliyor ve maliyeti
- * 0 KB. Recharts, ekseni gerçekten olan grafiklere saklanıyor (bundle bütçesi
- * ~130 KB — AGENTS "Yasak" listesi).
- *
- * Dilimler arasında AÇIKLIK var, kontur değil: boşluktan kart zemini görünür,
- * böylece iki seri hiçbir zaman temas etmez. Komşu renk ayrımı yapısal olarak
- * çözülür ve palet hue'ları bozulmadan kalır (gerekçe: tokens.css `--seri-*`).
- */
+/* Asset allocation donut in plain SVG; it needs no axes or scaling. */
 
 const BOY = 176;
 const KALINLIK = 20;
-/** Dilimler arası açıklık — yay uzunluğu (px) cinsinden. */
 const ARALIK = 3;
-/**
- * Bir dilim bundan kısa çizilemez; aksi hâlde %0,2'lik bir pay yalnızca
- * açıklık kadar yer kaplayıp görünmez olur. Kırpılan fark en büyük dilimden
- * geri alınır, böylece toplam çevre korunur.
- */
 const EN_KISA_YAY = 6;
 
 const DIS_YARICAP = BOY / 2;
 const IC_YARICAP = DIS_YARICAP - KALINLIK;
 
-/**
- * Merkezdeki toplam bu uzunluğu aşarsa kompakt yazılır. Halkanın iç çapı
- * 136px; 16px tabular rakamda ~11 glif sığıyor. Aşınca "2,9 Mn ₺"ye düşer —
- * kırpmak yerine ölçek değiştirmek, çünkü kırpılan rakam yanlış okunur.
- */
 const MERKEZ_MAKS_KARAKTER = 11;
 
-/** Kutupsal → kartezyen. Merkez halkanın ortası. */
 function nokta(r: number, aci: number): string {
   return `${(BOY / 2 + r * Math.cos(aci)).toFixed(2)} ${(BOY / 2 + r * Math.sin(aci)).toFixed(2)}`;
 }
 
-/**
- * Köşeleri yuvarlatılmış halka dilimi.
- *
- * Neden `<path>`: `stroke-dasharray` ile çizilen yay köşe yarıçapı kabul etmez —
- * `stroke-linecap` yalnızca "düz" (butt) veya "tam yarım daire" (round) verir,
- * aradaki 4px'lik değer yoktur. Bu yüzden her dilim iki büyük yay (dış + iç) ve
- * dört köşe yayından oluşan kendi yolunu taşıyor.
- *
- * Köşe çemberi hem yarıçap doğrusuna hem halkanın kenarına teğet olmak zorunda;
- * bu da merkezini dış köşede `Ro − c`, iç köşede `Ri + c` uzaklığa oturtuyor,
- * açısal kaymayı da `asin(c / merkez uzaklığı)` yapıyor.
- */
 function dilimYolu(a0: number, a1: number): string {
   const acilim = a1 - a0;
-  // Dar dilimde tam yarıçap köşeleri birbirine geçirir; sığdığı kadarına kırpılır.
   const c = Math.min(KOSE_YARICAP, (0.45 * acilim) / (1 / DIS_YARICAP + 1 / IC_YARICAP));
 
   const disKayma = Math.asin(c / (DIS_YARICAP - c));
@@ -85,22 +49,13 @@ function dilimYolu(a0: number, a1: number): string {
 
 interface DonutProps {
   dilimler: readonly Dilim[];
-  /** Halkanın ortasında ne yazacak — varsayılan "Toplam" */
   merkezEtiket?: string;
-  /** Kaç dilimden sonra "Diğer"e toplanacağı */
   enFazla?: number;
   className?: string;
 }
 
-/** Kuruş (number) → Kurus; grafik verisi sayı taşır, gösterim bigint ister. */
 const kurusa = (n: number): Kurus => kurusaCevir(n / 100);
 
-/**
- * Dağılım donut'u — halka + merkez toplam + lejant.
- *
- * Renk asla tek sinyal değil (WCAG 1.4.1): her dilimin adı, tutarı ve payı
- * lejantta metin olarak var. Halka bu bilginin görsel özeti.
- */
 export function Donut({
   dilimler,
   merkezEtiket = "Toplam",
@@ -117,21 +72,15 @@ export function Donut({
   const cevre = 2 * Math.PI * yaricap;
   const tek = hesaplanan.length === 1;
 
-  // Tek dilimde açıklık yok — halkada sebepsiz bir çentik olurdu
   const bosluk = tek ? 0 : ARALIK;
   const yaylar = hesaplanan.map((d) => Math.max(d.oran * cevre - bosluk, EN_KISA_YAY));
   const fazla = yaylar.reduce((t, u) => t + u, 0) + bosluk * hesaplanan.length - cevre;
   if (fazla > 0) {
     const enBuyukIdx = yaylar.indexOf(Math.max(...yaylar));
-    // biome-ignore lint/style/noNonNullAssertion: indexOf dolu diziden geliyor
+    // biome-ignore lint/style/noNonNullAssertion: indexOf returns an index of a non-empty array
     yaylar[enBuyukIdx] = Math.max(yaylar[enBuyukIdx]! - fazla, EN_KISA_YAY);
   }
 
-  /*
-   * Merkezdeki toplam kuruşsuz: "2.890.220,00 ₺" 20px'te ~150px sürüyor, oysa
-   * halkanın iç çapı 136px — taşıyordu. Kuruş burada bilgi taşımıyor zaten,
-   * lejantta her dilimin tam tutarı kuruşuyla duruyor.
-   */
   const toplamTam = tl(kurusa(toplam)).split(",")[0] ?? "";
   const merkezToplam =
     toplamTam.length > MERKEZ_MAKS_KARAKTER ? `${kompakt(toplam / 100)} ₺` : `${toplamTam} ₺`;
@@ -143,16 +92,9 @@ export function Donut({
     .join(", ");
 
   return (
-    /*
-     * Kırılım viewport'a değil KABIN genişliğine bakar: aynı donut Özet'te
-     * 4 kolonluk dar bir kartta, başka yerde geniş bir kartta duruyor. `sm:`
-     * viewport eşiğiyle dar kartta da yan yana diziliyor ve lejant taşıyordu
-     * (ölçüldü: 1440'ta kart iç genişliği ~300px, sayılar kırpılıyor).
-     */
     <div className={sinif("@container", className)}>
       <div className="flex flex-col items-center gap-5 @sm:flex-row @sm:gap-6">
         <div className="relative shrink-0" style={{ width: BOY, height: BOY }}>
-          {/* -90°: dağılım okuması saat 12'den başlar */}
           <svg
             width={BOY}
             height={BOY}
@@ -163,7 +105,7 @@ export function Donut({
           >
             <title id={baslikId}>{`Varlık dağılımı: ${ozet}`}</title>
             {hesaplanan.map((d, i) => {
-              // biome-ignore lint/style/noNonNullAssertion: yaylar hesaplananla aynı uzunlukta
+              // biome-ignore lint/style/noNonNullAssertion: both arrays have the same length
               const uzunluk = yaylar[i]!;
               const offset = imlec;
               imlec += uzunluk + bosluk;
@@ -175,11 +117,6 @@ export function Donut({
                   "transition-opacity duration-[var(--sure-hizli)] ease-ios motion-reduce:transition-none",
               };
 
-              /*
-               * Tek dilim tam çemberi kaplar; yuvarlatılmış yolun başlangıç ve
-               * bitiş kenarı üst üste düşer ve yol dejenere olur. O durumda
-               * halka konturla çiziliyor — köşe zaten yok.
-               */
               if (tek) {
                 return (
                   <circle
@@ -196,7 +133,6 @@ export function Donut({
                 );
               }
 
-              // Yay uzunluğundan açıya: merkez çizgi yarıçapı üzerinden
               return (
                 <path
                   key={d.ad}
@@ -207,7 +143,7 @@ export function Donut({
             })}
           </svg>
 
-          {/* Merkez — HIG Charts: "the data itself should be most prominent" */}
+          {/* Centre label */}
           <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
             <span className="text-caption-1 text-[var(--label-2)]">{merkezEtiket}</span>
             <span className="num text-callout font-[590] tabular-nums">{merkezToplam}</span>
@@ -230,7 +166,6 @@ export function Donut({
                   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--blue)]",
                 )}
               >
-                {/* Yuvarlak, kare değil — halkanın parçası olduğu okunsun */}
                 <span
                   aria-hidden
                   className="size-2.5 shrink-0 rounded-full"

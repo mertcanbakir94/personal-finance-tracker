@@ -11,19 +11,7 @@ import {
 } from "recharts";
 import { GRAFIK_YUKSEKLIK, Y_EKSEN_GENISLIK } from "./seri";
 
-/*
- * Reel getiri — "Enflasyonu yendim mi?" (feature-listesi §6, widget 5).
- *
- * İki seri üst üste: nominal getiri ve TÜFE ile düzeltilmiş reel getiri.
- * Aradaki boşluk enflasyonun yediği kısım; asıl okunan şey o mesafe.
- *
- * ⚠️ `Ipucu` burada kullanılamıyor: o bileşen değerleri kuruş kabul edip `tl()`
- * ile biçimlendiriyor, buradaki seriler ise YÜZDE. Kendi küçük ipucu kutusu
- * aynı yüzey diliyle kuruldu.
- *
- * ⚠️ Y ekseni 0'dan başlamaz (HIG Charts: sıfır alt sınır bar chart içindir) —
- * ama negatif reel getiri anlamlı olduğu için sıfır ızgarada görünür kalır.
- */
+/* Real return chart: nominal and inflation-adjusted return. */
 
 export interface CiftCizgiNoktasi {
   etiket: string;
@@ -47,10 +35,8 @@ export function CiftCizgi({ veri, yukseklik = GRAFIK_YUKSEKLIK }: CiftCizgiProps
   if (veri.length === 0) return null;
 
   return (
-    // ResponsiveContainer ilk render'da 0px döner; sabit yükseklik CLS'i keser
     <div style={{ height: yukseklik }}>
       <ResponsiveContainer width="100%" height="100%">
-        {/* right: son X etiketinin yarısı kart kenarından taşıyordu */}
         <LineChart data={[...veri]} margin={{ top: 4, right: 14, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--grafik-izgara)" />
           <XAxis
@@ -105,8 +91,6 @@ export function CiftCizgi({ veri, yukseklik = GRAFIK_YUKSEKLIK }: CiftCizgiProps
               name={s.ad}
               stroke={s.renk}
               strokeWidth={2}
-              // Reel seri kesikli: renk körlüğünde iki çizgi yalnızca renkle
-              // ayrılmasın (HIG: "Avoid relying solely on color").
               strokeDasharray={s.anahtar === "reel" ? "5 4" : undefined}
               dot={false}
               activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--bg-card)" }}

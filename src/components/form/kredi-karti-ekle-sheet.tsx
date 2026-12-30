@@ -15,30 +15,7 @@ import { bugunIso } from "@/lib/bicimle";
 import { paraKurusa } from "@/lib/para-girisi";
 import { ayGunSayisi, gunEkle, isoYap } from "@/lib/takvim";
 
-/**
- * Kredi kartı ekle — üç adım: **banka → kart bilgileri → ekstre**.
- * Tam spesifikasyon: `../../../../03-urun/akislar/ekle-akislari.md` §4.5.
- *
- * 🔴 BU AKIŞ HİÇ YOKTU. Taksonomide `kredi_karti` tipi, şemada
- * `kredi_karti_detay` tablosu duruyordu ama kullanıcıya ulaşan bir yol yoktu;
- * dolayısıyla Gider'de "kartla ödedim" de denemiyordu.
- *
- * ⚠️ KESİM GÜNÜ VE SON ÖDEME GÜNÜ kullanıcının saydığı alanlar arasında yoktu
- * ama zorunlu: "kredi kartı seçersen ekstreye eklenir" sözü kesim günü olmadan
- * hesaplanamaz — hangi harcamanın hangi ekstreye gireceğini o gün belirliyor.
- * Son ödeme günü varsayılanı **kesim + 10** (TR'de yaygın), değiştirilebilir.
- *
- * ⚠️ ASGARİ ORAN SORULMUYOR — limitten türetiliyor (BDDK: <50.000 ₺ → %20,
- * ≥50.000 ₺ → %40). Sorulsaydı ikinci bir doğruluk kaynağı oluşurdu.
- *
- * ✅ KAYIT GERÇEK. `krediKartiOlustur()` üç satır yazıyor: `hesaplar` (tip
- * `kredi_karti`), `kredi_karti_detay` ve sıfır borçlu açılış snapshot'ı
- * (`features/hesaplar/actions.ts`).
- *
- * ⚠️ SON KULLANMA KAYDEDİLMİYOR: şemada karşılığı olan bir kolon yok
- * (ekle-akislari.md §7). Alan formda duruyor — kullanıcı kartına bakıp
- * yazabiliyor — ama hiçbir yere gitmiyor. Kolon eklenene kadar durum bu.
- */
+/** Add credit card: bank, card details, statement. */
 
 const BANKA_SECENEKLERI: readonly SecimSecenegi<string>[] = BANKALAR.map((b) => ({
   deger: b.anahtar,
@@ -50,16 +27,8 @@ const GUNLER: readonly SecmeSecenegi[] = Array.from({ length: 31 }, (_, i) => ({
   etiket: String(i + 1),
 }));
 
-/** TR'de yaygın: son ödeme kesimden bu kadar TAKVİM günü sonra. */
 const SON_ODEME_ARALIGI = 10;
 
-/**
- * Son ödeme günü önerisi: bu ayın kesim gününe 10 takvim günü eklenmiş gün.
- *
- * 🔴 (29 Eyl 2026, kart testi) Eskiden her ay 31 gün sayılıyordu: Eylül'de
- * 26'sında kesilen kartın ödemesi 6 Ekim iken "5" öneriliyordu. Kesim ayın
- * son gününü aşıyorsa (31 → Eylül'de 30) o son güne çekiliyor.
- */
 function varsayilanSonOdeme(kesim: string): string {
   const [yil = 2000, ay = 1] = bugunIso().split("-").map(Number);
   const kesimGunu = Math.min(Number(kesim), ayGunSayisi(yil, ay));
@@ -74,8 +43,6 @@ export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () 
   const [kartOnaylandi, setKartOnaylandi] = useState(false);
   const [kesimGunu, setKesimGunu] = useState("1");
   const [sonOdemeGunu, setSonOdemeGunu] = useState(varsayilanSonOdeme("1"));
-  /* Son kullanma ve not artık kontrollü: kaydediliyorlar, DOM'dan okunmayı
-     bekleyemezler. Alan boş kalabilir — kartın tarihi zorunlu değil. */
   const [sonKullanma, setSonKullanma] = useState("");
   const [not, setNot] = useState("");
 
@@ -84,23 +51,15 @@ export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () 
 
   const bankaSec = (b: string) => {
     setBanka(b);
-    /* Kart adı boşsa bankanın adını öner: çoğu kullanıcı kartını zaten
-       bankasının adıyla anıyor. Yazdıysa dokunma. */
     if (kartAdi.trim() === "") setKartAdi(bankaAdi(b));
     setAktif(2);
   };
 
-  /* Kesim günü değişince son ödeme günü onunla birlikte kayar. Kullanıcı
-     sonradan elle değiştirebilir; iki alanı da sıfırdan doldurtmak, %90 durumda
-     birbirinden türeyen bir şeyi iki kez sormak olurdu. */
   const kesimSec = (g: string) => {
     setKesimGunu(g);
     setSonOdemeGunu(varsayilanSonOdeme(g));
   };
 
-  /* 2. adım tek dokunuşluk bir seçim değil, üç alanlık bir form — bu yüzden
-     kendi "Devam"ı var. Seçim adımları kendiliğinden ilerliyor, form adımları
-     ilerlemiyor: kullanıcı yazmayı ne zaman bitirdiğini yalnızca kendisi bilir. */
   const kartOnayla = () => {
     setKartOnaylandi(true);
     setAktif(3);
@@ -109,15 +68,7 @@ export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () 
   const kartHazir = kartAdi.trim() !== "" && limit.trim() !== "";
   const hazir = banka !== null && kartHazir;
 
-  /**
-   * Kaydeder ve ancak başarılı olursa kapatır.
-   *
-   * Hata gelirse sheet AÇIK kalıyor: bu sheet kapanınca unmount oluyor
-   * (`layout/aksiyon-sheet.tsx`), yani kapatmak doldurulan üç adımı çöpe atmak
-   * olurdu. Hata girdinin yanında durmalı.
-   */
   const kaydet = async () => {
-    /* `hazir` butonu zaten kilitliyor; bu dal tip daraltması için. */
     if (!hazir || banka === null) return;
 
     setKaydediliyor(true);
@@ -178,11 +129,7 @@ export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () 
               />
 
               <div className="flex gap-3">
-                {/* Etikette "(₺)" YOK — işaret alanın kendi sağında. */}
                 <ParaGirdi etiket="Limit" deger={limit} degistir={setLimit} className="flex-1" />
-                {/* type="month": kartın üstündeki AA/YY'nin native karşılığı.
-                    Gün sorulmuyor — kart ayın son günü akşamına kadar geçerli;
-                    çevirme sunucuda (`actions.ts › ayinSonGunu`). */}
                 <Girdi
                   etiket="Son kullanma"
                   type="month"
@@ -248,8 +195,6 @@ export function KrediKartiEkleSheet({ acik, kapat }: { acik: boolean; kapat: () 
       </Sihirbaz>
 
       <div className="pt-4">
-        {/* Hata butonun ÜSTÜNDE: kullanıcının gözü butondan sonuca inerken
-            oraya düşüyor. `role="alert"` ekran okuyucuya da anında iletiyor. */}
         {hata !== null && (
           <p role="alert" className="mb-3 text-footnote text-[var(--red-metin)]">
             {hata}

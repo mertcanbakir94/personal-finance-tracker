@@ -6,10 +6,7 @@ interface GirdiProps extends InputHTMLAttributes<HTMLInputElement> {
   hata?: string;
 }
 
-/**
- * Girdi gövdesinin ortak sınıfları — `SifreGirdi` gibi varyantlar bunu paylaşır
- * ki geometri tek yerde dursun.
- */
+/** Base classes shared by the input variants. */
 export const GIRDI_SINIF = [
   "block w-full text-[var(--label)] placeholder:text-[var(--label-3)]",
   "h-11 rounded-ios-md bg-[var(--fill-3)] px-4 text-[17px]",
@@ -18,11 +15,6 @@ export const GIRDI_SINIF = [
   "focus-visible:outline-2 focus-visible:outline-[var(--blue)]",
 ].join(" ");
 
-/**
- * Form girdisi.
- * 44px yükseklik, min 16px font — altında iOS Safari alana odaklanınca sayfayı
- * otomatik yakınlaştırır. Ölçü her genişlikte aynı.
- */
 export function Girdi({ etiket, hata, id, className, ...rest }: GirdiProps) {
   const otoId = useId();
   const girdiId = id ?? otoId;

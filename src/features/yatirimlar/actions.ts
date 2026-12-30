@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-/* Aynı kolonun (`hesaplar.ad`) sınırı — ikinci bir kopya tutmak yerine
-   tek doğruluk kaynağından alınıyor. */
+/* Same limit as the `hesaplar.ad` column. */
 import { EN_UZUN_AD } from "@/features/hesaplar/tipler";
 import { bugunIso, tarihUzun } from "@/lib/bicimle";
 import { oturumProfili } from "@/lib/kimlik";
@@ -19,61 +18,31 @@ import {
   type YatirimHesabi,
 } from "./tipler";
 
-/**
- * Yatırım YAZMA — hisse ve fon pozisyonu ekleme.
- *
- * 🔴 SERVICE-ROLE YOK. Kullanıcının kendi oturumu kullanılıyor; `hesaplar` ve
- * `yatirim_islemleri` üzerindeki `sahibi_hepsi`, `enstrumanlar` üzerindeki
- * `katalogdan_ekleme` politikaları satırı zaten açıyor (AGENTS §10).
- *
- * 🔴 `user_id` İSTEMCİDEN ALINMIYOR — `YatirimGirdisi`de böyle bir alan yok,
- * değer `oturumProfili()`den geliyor (`hesaplar/actions.ts` ile aynı gerekçe).
- *
- * 🔴 SEMBOL KATALOGDAN DOĞRULANIYOR. Arayüzdeki "katalog dışı kod kabul
- * edilmez" kuralı burada da var, üstelik veritabanında bir kez daha
- * (`20260812140000_enstruman_ekleme_politikasi.sql`). Uydurma bir sembolle
- * pozisyon açılsaydı fiyat cron'u onu bulamaz, pozisyon sessizce fiyatsız
- * kalırdı.
- */
+/** Investment writes. Uses the user's own session, so RLS applies. */
 
 const YETKISIZ = "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
 
-/** Yatırım hesabı sayılan tipler — `config/taksonomi.ts › GRUP_TIPLERI`. */
 const YATIRIM_HESAP_TIPLERI = ["hisse", "yatirim_fonu"] as const;
 
 const OLCEK = 10n ** BigInt(MIKTAR_ONDALIK);
 
-/**
- * Yeni pozisyon Özet'i, Portföy'ü ve Enstrümanlar ayarını aynı anda
- * değiştiriyor — dar bir `revalidatePath("/portfoy")` yetmez.
- */
+/** Revalidates the whole tree, because a position affects several pages. */
 const tazele = () => revalidatePath("/", "layout");
 
-/** Kuruş metni: yalnızca rakam, en fazla 13 hane (`hesaplar/actions.ts` eşiği). */
 function mikroCoz(metin: string): bigint | null {
-  /* 18 hane = 1e12 ₺ tavanı. Eskiden 13'tü ve kuruş içindi; mikro-lira dört
-     basamak daha uzun, sınır olduğu yerde kalsaydı 100 bin ₺ üstü her fiyat
-     sessizce reddedilirdi. */
   if (!/^\d{1,18}$/.test(metin)) return null;
   return BigInt(metin);
 }
 
 const EN_FAZLA_OLCEKLI = BigInt(EN_FAZLA_MIKTAR) * OLCEK;
 
-/**
- * Adet metnini 8 ondalıklı tamsayıya ölçekler (`numeric(20,8)` çözünürlüğü).
- *
- * 🔴 Türkçe yazım okunuyor — "1.000" bin adet (`para.ts › adetMetniniCoz`).
- * Eski `Number(metin.replace(",", "."))` onu 1 adet kaydediyordu, üstelik
- * float'tan geçtiği için 8. ondalıkta yuvarlama yapabiliyordu.
- */
+/** Scales a quantity to an integer with 8 decimals, matching `numeric(20,8)`. */
 function miktarCoz(metin: string): bigint | null {
   const olcekli = adetMetniniCoz(metin);
   if (olcekli === null || olcekli <= 0n || olcekli > EN_FAZLA_OLCEKLI) return null;
   return olcekli;
 }
 
-/** Ölçekli tamsayı → `numeric` metni. Değer kolona float'tan geçmeden gider. */
 function miktarMetni(olcekli: bigint): string {
   const negatif = olcekli < 0n;
   const mutlak = negatif ? -olcekli : olcekli;
@@ -82,19 +51,12 @@ function miktarMetni(olcekli: bigint): string {
 }
 
 /**
- * Tarih doğrulaması — biçim, takvimde var olan gün, gelecek değil. Hata
- * metnini döndürür; geçerliyse `null`.
- *
- * 🔴 İLERİ TARİH REDDEDİLİYOR (29 Eyl 2026). Kabul ediliyordu: ileri tarihli
- * alış bugünün pozisyonunda görünmüyor, değer serisi de o güne kadar
- * saymıyordu — kullanıcı "kaydettim ama yok" görüyordu. "Bugün" Türkiye günü
- * (`bugunIso`); sunucu UTC'de, 00:00–03:00 arası `toISOString()` dünü verirdi.
+ * Validates format, existence and that the date is not in the future. Returns the error message
+ * or `null`.
  */
 function tarihHatasi(iso: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Tarih geçersiz.";
   const gun = new Date(`${iso}T00:00:00Z`);
-  /* "2026-02-31" ayrıştırmadan geçiyor (3 Mart'a kayıyor); geri çevirip
-     karşılaştırmak takvimde olmayan günü yakalıyor. */
   if (Number.isNaN(gun.getTime()) || gun.toISOString().slice(0, 10) !== iso) {
     return "Tarih geçersiz.";
   }
@@ -102,41 +64,19 @@ function tarihHatasi(iso: string): string | null {
   return null;
 }
 
-/**
- * `ölçekli adet × birim fiyat` → KURUŞ, yarım yukarı yuvarlanmış.
- *
- * Adet 1e-8, fiyat 1e-6 ₺ ⇒ çarpım 1e-14 ₺; kuruş 1e-2 ₺ olduğuna göre bölen
- * 1e12. Ara sonuç bigint kalıyor — `Number`a düşseydi bu birimin çözdüğü
- * yuvarlama sorunu geri gelirdi.
- */
+/** Scaled quantity × unit price in kuruş, rounded half up. */
 const NAKIT_BOLEN = 1_000_000_000_000n;
 function nakitTutari(olcekliMiktar: bigint, mikroFiyat: bigint): bigint {
   return (olcekliMiktar * mikroFiyat + NAKIT_BOLEN / 2n) / NAKIT_BOLEN;
 }
 
-/** Mikro-lira → kuruş (temettü toplamı için) — yarım yukarı. */
 const mikrodanKurusa = (mikro: bigint): bigint => (mikro + 5_000n) / 10_000n;
 
 type Db = Awaited<ReturnType<typeof supabaseSunucu>>;
 
-/**
- * Doğrulamaya eklenen satır, aynı gün aynı yönün SONUNA düşsün: "~" (0x7E)
- * her ISO zaman damgasından ("2026-…") sonra sıralanıyor.
- */
 const YENI_SATIR_SIRASI = "~";
 
-/**
- * Değişiklikten sonra (hesap, enstrüman) defterinde eldeki adet herhangi bir
- * noktada eksiye düşüyor mu — düşüyorsa kullanıcıya gösterilecek hata.
- *
- * 🔴 NEDEN SUNUCUDA (29 Eyl 2026). Elde olmayanı satmak engellenmiyordu: A
- * hesabında duran hisse B hesabından "satılabiliyordu". Türetim fazlayı
- * sessizce yutuyor (`defter.ts`), yani kayıt yazılıyor ama hiçbir rakamı
- * değiştirmiyordu — kullanıcı sattığını sanıyordu.
- *
- * Tek gün değil TÜM yürüyüş kontrol ediliyor: geçmişe tarihli bir satış ya da
- * silinen bir alış, SONRAKİ bir satışı karşılıksız bırakabilir.
- */
+/** Whether the change would make the held quantity negative at any point. */
 async function adetYetiyorMu(
   db: Db,
   hesapId: string,
@@ -185,15 +125,8 @@ async function adetYetiyorMu(
 }
 
 /**
- * Sembolün `enstrumanlar` satırını bulur, yoksa katalogdan doğurur.
- *
- * Katalogda olmayan sembol için `null` döner — insert denenmez bile. Denese
- * `katalogdan_ekleme` politikası zaten reddederdi; erken dönmek kullanıcıya
- * anlamlı bir mesaj verebilmek için.
- *
- * `olustur: false` (satış): hiç tutulmamış bir sembol takibe ALINMAZ — satış
- * zaten reddedilecek, araya doğan `enstrumanlar` satırı fiyat cron'una boşuna
- * bir sembol eklerdi.
+ * Finds the symbol in `enstrumanlar` or creates it from the catalogue. Returns `null` for
+ * unknown symbols.
  */
 async function enstrumanIdBul(
   db: Db,
@@ -230,14 +163,6 @@ async function enstrumanIdBul(
     .select("id")
     .single();
 
-  /*
-   * 🔴 BU DAL "katalogda yok" DEĞİL. İlk sürüm ikisini de `null` döndürüyordu
-   * ve çağıran ikisine de "Bu sembol katalogda yok" diyordu — katalogda DURAN
-   * bir sembol için (TUPRS, 12 Ağu 2026) tamamen yanıltıcı bir mesaj çıktı.
-   * Buraya düşmenin gerçek sebebi neredeyse her zaman `enstrumanlar` üzerindeki
-   * `katalogdan_ekleme` insert politikasının uygulanmamış olması
-   * (`20260812140000_enstruman_ekleme_politikasi.sql`).
-   */
   if (error || !yeni) {
     return {
       hata: "Sembol takibe alınamadı — veritabanı izni eksik görünüyor. enstruman_ekleme_politikasi migration'ı uygulandı mı?",
@@ -247,13 +172,8 @@ async function enstrumanIdBul(
 }
 
 /**
- * Yatırım kaydedilebilecek hesaplar.
- *
- * Server Action olarak duruyor çünkü çağıran sheet bir istemci bileşeni ve
- * yalnızca açıldığında bu listeye ihtiyaç duyuyor; sayfaya prop olarak
- * threadlemek üç ayrı ekranı (Özet, Portföy, Cüzdan) bu veriyi taşımaya
- * zorlardı. `user_id` filtresi YOK — kapsamı `hesaplar` üzerindeki
- * `sahibi_hepsi` RLS politikası çiziyor (`hesaplar/sorgular.ts` ile aynı).
+ * Accounts that can hold investments. A Server Action, because it is loaded when the sheet
+ * opens.
  */
 export async function yatirimHesaplariniGetir(): Promise<YatirimHesabi[]> {
   const profil = await oturumProfili();
@@ -270,18 +190,7 @@ export async function yatirimHesaplariniGetir(): Promise<YatirimHesabi[]> {
   return data ?? [];
 }
 
-/**
- * Akış içinde yatırım hesabı açar.
- *
- * 🔴 `hesaplar/actions.ts › hesapOlustur` KULLANILMIYOR: o fonksiyon `tip`
- * almıyor, her zaman `vadesiz` açıyor ve nakit için `bakiye_snapshotlari`
- * satırı yazıyor. Yatırım hesabı nakit tutmaz — pozisyon tutar; sıfır tutarlı
- * bir snapshot yazmak Özet'teki net serveti yanlış beslerdi.
- *
- * Kurum (aracı kurum) SORULMUYOR: `kurum_anahtari` nullable ve bu akışta
- * kullanıcıyı ikinci bir seçime zorlamanın karşılığı yok. Ayarlar'dan
- * sonradan girilebilir.
- */
+/** Creates an investment account from within the flow. */
 export async function yatirimHesabiOlustur(
   ad: string,
   sinif: YatirimGirdisi["sinif"],
@@ -301,10 +210,7 @@ export async function yatirimHesabiOlustur(
       ad: temiz,
       tip: sinif === "tefas_fon" ? "yatirim_fonu" : "hisse",
       para_birimi: "TRY",
-      /* Yatırım hesabının değeri pozisyonlardan türer, açılış bakiyesinden
-         değil — bu yüzden 0 ve snapshot yazılmıyor. */
       acilis_bakiyesi: 0,
-      /* Türkiye günü: `toISOString()` UTC'ydi, gece 00:00–03:00 arası dünü yazıyordu. */
       acilis_tarihi: bugunIso(),
       net_degere_dahil: true,
       fiziksel_mi: false,
@@ -318,29 +224,12 @@ export async function yatirimHesabiOlustur(
   return { id: data.id };
 }
 
-/**
- * Lot kaydını GERÇEKTEN siler — ters kayıt yazmaz (12 Ağu 2026 kullanıcı kararı).
- *
- * 🔴 NEDEN TERS KAYIT DEĞİL: bu bir muhasebe defteri değil, kişisel takip.
- * Silme "yanlış girdim, düzeltiyorum" demek. Ters kayıt denetim izi bırakırdı
- * ama lot listesini iki katına çıkarır, "10 aldım / 10 iptal" satırlarıyla
- * kullanıcıyı yorardı. Proje zaten çift kayıtlı muhasebeyi arayüzden bilerek
- * gizliyor (AGENTS §7).
- *
- * ⚠️ Silinen lot ağırlıklı ortalama maliyeti yeniden hesaplatır — pozisyon
- * her okumada lotlardan yeniden türetildiği için bu kendiliğinden oluyor,
- * ayrıca bir düzeltme kaydı gerekmiyor.
- *
- * 🔴 SATIŞ SİLME DEĞİLDİR: satış `yatirimKaydet` ile `satis` tipinde bir kayıt
- * doğurur, geçmişte kalır ve K/Z'yi realize eder. İkisini karıştırma.
- */
+/** Deletes a lot instead of writing a reversing entry. */
 export async function yatirimSil(islemId: string): Promise<EylemSonucu> {
   const profil = await oturumProfili();
   if (!profil) return { hata: YETKISIZ };
 
   const db = await supabaseSunucu();
-  /* `user_id` süzmesi YOK — kapsamı `sahibi_hepsi` RLS politikası çiziyor.
-     Başkasının satırı sorguya hiç girmiyor, silinecek satır bulunamaz. */
   const { data: kayit, error: okumaHatasi } = await db
     .from("yatirim_islemleri")
     .select("hesap_id, enstruman_id, miktar_delta")
@@ -349,8 +238,6 @@ export async function yatirimSil(islemId: string): Promise<EylemSonucu> {
   if (okumaHatasi) return { hata: "Kayıt okunamadı. Tekrar dene." };
   if (!kayit) return { hata: "Kayıt bulunamadı." };
 
-  /* Alışı silmek sonraki bir satışı karşılıksız bırakabilir. Satış ya da
-     temettü silmek eldeki adedi azaltmaz; kontrol gerekmiyor. */
   if (adetOlcekle(kayit.miktar_delta) > 0n) {
     const yetersiz = await adetYetiyorMu(db, kayit.hesap_id, kayit.enstruman_id, {
       cikar: islemId,
@@ -365,13 +252,7 @@ export async function yatirimSil(islemId: string): Promise<EylemSonucu> {
   return {};
 }
 
-/**
- * Var olan lotu günceller.
- *
- * 🔴 SEMBOL VE HESAP DEĞİŞTİRİLEMEZ: ikisi de kaydın kimliğini belirliyor.
- * Yanlış sembole girilmiş bir lotu düzenlemek yerine silip yeniden eklemek
- * doğru — aksi hâlde iki farklı pozisyonun geçmişi tek satırda karışırdı.
- */
+/** Updates a lot. The symbol and the account cannot be changed. */
 export async function yatirimGuncelle(
   islemId: string,
   girdi: Pick<YatirimGirdisi, "islem" | "tarih" | "miktarMetni" | "mikroMetni" | "notMetni">,
@@ -404,8 +285,6 @@ export async function yatirimGuncelle(
   if (okumaHatasi) return { hata: "Kayıt okunamadı. Tekrar dene." };
   if (!kayit) return { hata: "Kayıt bulunamadı." };
 
-  /* Düzenleme eski satırı çıkarıp yenisini koymak demek: alışın adedini
-     küçültmek, tarihini ileri almak ya da satışa çevirmek eldekini aşabilir. */
   const yetersiz = await adetYetiyorMu(db, kayit.hesap_id, kayit.enstruman_id, {
     cikar: islemId,
     ekle: { tarih: girdi.tarih, olcekli: yon * olcekliMiktar },
@@ -420,9 +299,6 @@ export async function yatirimGuncelle(
       miktar_delta: miktarMetni(yon * olcekliMiktar),
       nakit_delta: Number(girdi.islem === "alis" ? -nakit : nakit),
       birim_fiyat: temettu ? null : fiyatMetni(mikro),
-      /* 🔴 Not GÖNDERİLMEDİYSE DOKUNULMAZ. Eski hâl `null` yazıyordu ve not
-         alanı olmayan düzenleme formu her kayıtta açıklamayı siliyordu. Boş
-         metin ise bilinçli silme — o `null` olur. */
       ...(girdi.notMetni === undefined ? {} : { not_metni: girdi.notMetni.trim() || null }),
     })
     .eq("id", islemId);
@@ -432,24 +308,10 @@ export async function yatirimGuncelle(
   return {};
 }
 
-/**
- * Var olan bir pozisyondan SATIŞ kaydeder.
- *
- * 🔴 SİLMEKTEN FARKI: satış bir düzeltme değil, gerçekleşmiş bir olay. Kayıt
- * geçmişte KALIR, adedi düşürür ve K/Z'yi realize eder — `sorgular.ts`teki
- * türetim satışta kalan maliyeti oranla azaltıyor, birim maliyet değişmiyor
- * (ağırlıklı ortalamanın tanımı).
- *
- * 🔴 HESAP KAYNAK LOTTAN OKUNUYOR, kullanıcıya tekrar sorulmuyor. Sattığın
- * şey zaten belirli bir hesapta duruyor; oradan çıkması gerekiyor. Kullanıcıya
- * hesap seçtirmek, yanlış hesaba satış yazma ihtimali açardı.
- */
+/** Records a sale of an existing position. The lots stay in the history. */
 export async function yatirimSat(
   kaynakIslemId: string,
-  /* Ad `miktarMetni` DEĞİL: aynı adlı yardımcı fonksiyonu gölgeleyip
-     `miktarMetni(-olcekliMiktar)` çağrısını kırıyordu. */
   satilanAdet: string,
-  /** Birim satış fiyatı — MİKRO-LİRA (`lib/para.ts › BirimFiyat`). */
   satisMikrosu: string,
   tarih: string,
 ): Promise<EylemSonucu> {
@@ -484,7 +346,6 @@ export async function yatirimSat(
     enstruman_id: kaynak.enstruman_id,
     tarih,
     tip: "satis",
-    /* Adet EKSİ, nakit ARTI: pozisyondan çıkıyor, cebe giriyor. */
     miktar_delta: miktarMetni(-olcekliMiktar),
     nakit_delta: Number(nakitTutari(olcekliMiktar, mikro)),
     birim_fiyat: fiyatMetni(mikro),
@@ -514,17 +375,12 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
 
   const db = await supabaseSunucu();
 
-  /* Hesap doğrulaması: RLS zaten başkasının hesabını göstermiyor, burada
-     yalnızca "yatırım hesabı mı" kontrolü kalıyor. Gider hesabına hisse
-     yazmak sessizce kabul edilseydi pozisyon Portföy'de hiç görünmezdi. */
   const { data: hesap } = await db
     .from("hesaplar")
     .select("id, tip")
     .eq("id", girdi.hesapId)
     .maybeSingle();
   if (!hesap) return { hata: "Hesap bulunamadı." };
-  /* `includes` tuple'ın dar tipini dayatıyor; kontrol edilen değer ise tüm
-     hesap tiplerinden biri olabilir — karşılaştırma için genişletiliyor. */
   if (!(YATIRIM_HESAP_TIPLERI as readonly string[]).includes(hesap.tip)) {
     return { hata: "Bu hesap tipine yatırım kaydedilemez. Hisse ya da fon hesabı seç." };
   }
@@ -533,7 +389,6 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
   const enstruman = await enstrumanIdBul(db, girdi, !satis);
   if ("hata" in enstruman) return { hata: enstruman.hata };
 
-  /* Satış SEÇİLEN hesaptan düşüyor — orada o tarihte yeterli adet olmalı. */
   if (satis) {
     const yetersiz = await adetYetiyorMu(db, girdi.hesapId, enstruman.id, {
       ekle: { tarih: girdi.tarih, olcekli: -olcekliMiktar },
@@ -551,7 +406,6 @@ export async function yatirimKaydet(girdi: YatirimGirdisi): Promise<EylemSonucu>
     tarih: girdi.tarih,
     tip: girdi.islem,
     miktar_delta: miktarMetni(yon * olcekliMiktar),
-    /* Alışta nakit ÇIKAR (negatif), satış ve temettüde GİRER. */
     nakit_delta: Number(girdi.islem === "alis" ? -nakit : nakit),
     birim_fiyat: temettu ? null : fiyatMetni(mikro),
     not_metni: girdi.notMetni?.trim() || null,

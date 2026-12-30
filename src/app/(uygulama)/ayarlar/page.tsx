@@ -9,11 +9,7 @@ import { CikisSatiri, GenelBolum, ProfilKarti } from "./genel-kontroller";
 
 export const metadata = { title: "Ayarlar" };
 
-/**
- * Çıkış — Server Action olmak zorunda: oturum çerezi sunucuda temizlenir.
- * Layout'takinin ikizi ama oradaki `Kabuk`'a bağlı ve bu sayfaya prop olarak
- * inmiyor, o yüzden burada ikinci kez tanımlanıyor.
- */
+/** Sign-out must be a Server Action because the session cookie is cleared on the server. */
 async function cikisYap() {
   "use server";
   const supabase = await supabaseSunucu();
@@ -21,7 +17,6 @@ async function cikisYap() {
   redirect("/giris");
 }
 
-/** Satır ikonu — 28'lik renkli yuvarlak kare, içinde 16px beyaz glif. */
 function Tile({ ikon, renk }: { ikon: IkonAdi; renk: string }) {
   return (
     <span
@@ -34,17 +29,7 @@ function Tile({ ikon, renk }: { ikon: IkonAdi; renk: string }) {
   );
 }
 
-/**
- * Ayarlar hub'ı — iOS inset grouped liste.
- *
- * 🔴 Bölümler `config/navigasyon.ts`'ten geliyor, burada elle yazılmıyor.
- * Sürüm kapısı (`gelir`) ve yönetici kapısı (`yoneticiye`) orada tek yerde
- * duruyor; ekran yalnızca çiziyor. Aksi hâlde bir satırı bir sürüme açmak iki
- * dosyayı senkron tutmayı gerektirir, biri de er geç unutulurdu.
- *
- * Sıra Apple'ın Ayarlar'ıyla aynı mantıkta: önce **kim**, sonra **nasıl
- * görünsün**, sonra **veriler**, en sonda **hesaptan çıkış**.
- */
+/** Settings hub. The sections come from `config/navigasyon.ts`. */
 export default async function AyarlarSayfasi() {
   const profil = await oturumProfili();
   if (!profil) redirect("/giris");
@@ -78,11 +63,6 @@ export default async function AyarlarSayfasi() {
 
         <CikisSatiri cikisYap={cikisYap} />
 
-        {/*
-          Sürüm bilgisi en altta, sessiz. Apple'ın Ayarlar → Genel →
-          Hakkında'sındaki gibi: aranmadıkça göze girmez ama bir sorun
-          bildirilirken ilk sorulan şey budur.
-        */}
         <p className="pb-2 text-center text-footnote text-[var(--label-3)]">
           finance.mertcanbakir.com · Faz 1 tasarım önizlemesi
         </p>
