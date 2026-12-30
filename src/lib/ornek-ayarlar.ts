@@ -1,0 +1,173 @@
+/** Synthetic sample data for the settings pages. */
+
+/** Price source, shown to the user. */
+export type FiyatKaynagi = "bist" | "tefas" | "tcmb" | "ons" | "manuel";
+
+export const KAYNAK_ADI: Record<FiyatKaynagi, string> = {
+  bist: "BIST kapanış",
+  tefas: "TEFAS",
+  tcmb: "TCMB EVDS",
+  ons: "Ons piyasası",
+  manuel: "Manuel giriş",
+};
+
+export interface Enstruman {
+  sembol: string;
+  ad: string;
+  sinif: "hisse" | "fon" | "altin" | "doviz";
+  kaynak: FiyatKaynagi;
+  kullanim: number;
+  sonFiyatTarihi: string | null;
+  takipte: boolean;
+}
+
+export const enstrumanlar: readonly Enstruman[] = [
+  {
+    sembol: "XAU",
+    ad: "Gram altın",
+    sinif: "altin",
+    kaynak: "ons",
+    kullanim: 1,
+    sonFiyatTarihi: "2026-08-07",
+    takipte: true,
+  },
+  {
+    sembol: "USD",
+    ad: "Amerikan doları",
+    sinif: "doviz",
+    kaynak: "tcmb",
+    kullanim: 2,
+    sonFiyatTarihi: null,
+    takipte: true,
+  },
+  {
+    sembol: "EUR",
+    ad: "Euro",
+    sinif: "doviz",
+    kaynak: "tcmb",
+    kullanim: 1,
+    sonFiyatTarihi: "2026-08-07",
+    takipte: true,
+  },
+  {
+    sembol: "THYAO",
+    ad: "Türk Hava Yolları",
+    sinif: "hisse",
+    kaynak: "bist",
+    kullanim: 1,
+    sonFiyatTarihi: "2026-08-07",
+    takipte: true,
+  },
+  {
+    sembol: "TUPRS",
+    ad: "Tüpraş",
+    sinif: "hisse",
+    kaynak: "bist",
+    kullanim: 1,
+    sonFiyatTarihi: "2026-08-07",
+    takipte: true,
+  },
+  {
+    sembol: "AFT",
+    ad: "Ak Portföy Teknoloji",
+    sinif: "fon",
+    kaynak: "tefas",
+    kullanim: 1,
+    sonFiyatTarihi: "2026-08-06",
+    takipte: true,
+  },
+  {
+    sembol: "GARAN",
+    ad: "Garanti BBVA",
+    sinif: "hisse",
+    kaynak: "bist",
+    kullanim: 0,
+    sonFiyatTarihi: "2026-05-14",
+    takipte: false,
+  },
+];
+
+export const SINIF_ADI: Record<Enstruman["sinif"], string> = {
+  hisse: "Hisse",
+  fon: "Fon",
+  altin: "Değerli maden",
+  doviz: "Döviz",
+};
+
+export interface Oturum {
+  id: string;
+  cihaz: string;
+  tarayici: string;
+  /** Approximate location based on the IP address. */
+  konum: string;
+  sonGorulme: string;
+  buCihaz: boolean;
+}
+
+export const oturumlar: readonly Oturum[] = [
+  {
+    id: "o-1",
+    cihaz: "MacBook Pro",
+    tarayici: "Safari 26",
+    konum: "İstanbul, TR",
+    sonGorulme: "2026-08-08T22:04:00+03:00",
+    buCihaz: true,
+  },
+  {
+    id: "o-2",
+    cihaz: "iPhone 17 Pro",
+    tarayici: "Safari",
+    konum: "İstanbul, TR",
+    sonGorulme: "2026-08-08T08:41:00+03:00",
+    buCihaz: false,
+  },
+  {
+    id: "o-3",
+    cihaz: "Windows PC",
+    tarayici: "Chrome 141",
+    konum: "Ankara, TR",
+    sonGorulme: "2026-07-29T13:17:00+03:00",
+    buCihaz: false,
+  },
+];
+
+export interface CronKaydi {
+  ad: string;
+  tarife: string;
+  sonCalisma: string | null;
+  durum: "basarili" | "kismi" | "hata";
+  sonuc: string;
+}
+
+export const cronKayitlari: readonly CronKaydi[] = [
+  {
+    ad: "Günlük fiyat çekimi",
+    tarife: "Hafta içi 19:30",
+    sonCalisma: "2026-08-07T19:30:00+03:00",
+    durum: "kismi",
+    sonuc: "6 sembolden 5'i güncellendi — USD/TRY alınamadı",
+  },
+  {
+    ad: "TÜFE güncellemesi",
+    tarife: "Her ayın 3'ü 10:00",
+    sonCalisma: "2026-08-03T10:00:00+03:00",
+    durum: "basarili",
+    sonuc: "Temmuz verisi işlendi",
+  },
+  {
+    ad: "Günlük yedek",
+    tarife: "Her gece 03:00",
+    sonCalisma: "2026-08-08T03:00:00+03:00",
+    durum: "basarili",
+    sonuc: "Anlık görüntü alındı",
+  },
+];
+
+/** Base currency options. They change how totals are displayed, not the stored records. */
+export const PARA_BIRIMLERI = [
+  { deger: "TRY", etiket: "₺ TL" },
+  { deger: "USD", etiket: "$ USD" },
+  { deger: "EUR", etiket: "€ EUR" },
+] as const;
+
+export type ParaBirimi = (typeof PARA_BIRIMLERI)[number]["deger"];

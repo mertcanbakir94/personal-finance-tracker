@@ -1,0 +1,83 @@
+"use client";
+
+import { Anahtar } from "@/components/ui/anahtar";
+import { Secme, type SecmeSecenegi } from "@/components/ui/secme";
+
+/** "Repeat every month" control for income and expenses. */
+
+export const SON_GUN = "son";
+
+const SON_RAKAM_EKI: Record<string, string> = {
+  "1": "'inde",
+  "2": "'sinde",
+  "3": "'ünde",
+  "4": "'ünde",
+  "5": "'inde",
+  "6": "'sında",
+  "7": "'sinde",
+  "8": "'inde",
+  "9": "'unda",
+};
+
+const ONLUK_EKI: Record<string, string> = {
+  "10": "'unda",
+  "20": "'sinde",
+  "30": "'unda",
+};
+
+export function ayinGunuMetni(gun: string): string {
+  if (gun === SON_GUN) return "son gününde";
+  const onluk = ONLUK_EKI[gun];
+  if (onluk) return `${gun}${onluk}`;
+  const sonRakam = gun.slice(-1);
+  return `${gun}${SON_RAKAM_EKI[sonRakam] ?? "'inde"}`;
+}
+
+const GUN_SECENEKLERI: readonly SecmeSecenegi[] = [
+  ...Array.from({ length: 31 }, (_, i) => ({
+    deger: String(i + 1),
+    etiket: String(i + 1),
+  })),
+  { deger: SON_GUN, etiket: "Ayın son günü" },
+];
+
+const KISA_AY_RISKI = new Set(["29", "30", "31"]);
+
+interface TekrarProps {
+  acik: boolean;
+  degistir: (acik: boolean) => void;
+  gun: string;
+  gunDegistir: (gun: string) => void;
+  fiil?: string;
+}
+
+export function Tekrar({ acik, degistir, gun, gunDegistir, fiil = "kaydedilir" }: TekrarProps) {
+  return (
+    <div className="rounded-ios-md bg-[var(--fill-3)] p-3.5">
+      <div className="flex min-h-11 items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-subhead font-[590]">Her ay tekrarla</span>
+          <span className="block text-footnote text-[var(--label-2)]">
+            Kira, fatura, maaş — bir kez gir, her ay yazılsın
+          </span>
+        </span>
+        <Anahtar acik={acik} degistir={degistir} etiket="Her ay tekrarla" />
+      </div>
+
+      {acik && (
+        <div className="adim-giris mt-3">
+          <Secme
+            etiket="Ayın kaçında?"
+            secenekler={GUN_SECENEKLERI}
+            deger={gun}
+            degistir={gunDegistir}
+          />
+          <p className="mt-2 text-footnote text-[var(--label-2)]">
+            Her ayın {ayinGunuMetni(gun)} otomatik {fiil}. Tutar değişirse düzeltebilirsin.
+            {KISA_AY_RISKI.has(gun) && " Kısa aylarda ayın son günü kaydedilir."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

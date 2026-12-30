@@ -1,0 +1,119 @@
+import { Ikon } from "@/components/ikon";
+import { Sayfa } from "@/components/layout/sayfa";
+import { AracIpucu } from "@/components/ui/arac-ipucu";
+import { BosDurum } from "@/components/ui/bos-durum";
+import { ListeGrup, ListeSatir } from "@/components/ui/liste";
+import { Rozet } from "@/components/ui/rozet";
+import { hesapVarMi } from "@/features/hesaplar/sorgular";
+import { sifirlanacakOzet } from "@/features/veri/sorgular";
+import { gorelizaman, tarihUzun } from "@/lib/bicimle";
+import { oturumProfili } from "@/lib/kimlik";
+import { type CronKaydi, cronKayitlari } from "@/lib/ornek-ayarlar";
+import { type TazelikSatiri, tazelik } from "@/lib/ornek-veri";
+import { ornekVeriGorunur } from "@/lib/ornek-veri-kapisi";
+import { DisaAktarKarti } from "./disa-aktar-karti";
+import { SifirlaKarti } from "./sifirla-karti";
+
+export const metadata = { title: "Veri" };
+
+type RozetTasarimi = { ton: "pozitif" | "uyari" | "negatif"; etiket: string };
+
+const TAZELIK_ROZETI: Record<TazelikSatiri["durum"], RozetTasarimi> = {
+  taze: { ton: "pozitif", etiket: "Güncel" },
+  bayat: { ton: "uyari", etiket: "Bayat" },
+  eksik: { ton: "negatif", etiket: "Eksik" },
+};
+
+const CRON_ROZETI: Record<CronKaydi["durum"], RozetTasarimi> = {
+  basarili: { ton: "pozitif", etiket: "Başarılı" },
+  kismi: { ton: "uyari", etiket: "Kısmi" },
+  hata: { ton: "negatif", etiket: "Hata" },
+};
+
+/** Data page: export, data freshness, job status and reset. */
+export default async function VeriAyarlariSayfasi() {
+  const [profil, gercekHesapVar, sifirlamaOzeti] = await Promise.all([
+    oturumProfili(),
+    hesapVarMi(),
+    sifirlanacakOzet(),
+  ]);
+  const ornekVeri = ornekVeriGorunur(profil?.rol, gercekHesapVar);
+  const gorunenTazelik = ornekVeri ? tazelik : [];
+  const gorunenCron = ornekVeri ? cronKayitlari : [];
+
+  return (
+    <Sayfa baslik="Veri" geri={{ href: "/ayarlar", etiket: "Ayarlar" }} ekleButonu={false}>
+      <div className="flex flex-col gap-6">
+        <DisaAktarKarti />
+
+        <ListeGrup
+          baslik="Veri tazeliği"
+          dipnot="Her sınıfın fiyatı farklı kaynaktan ve farklı sıklıkta gelir. Hafta sonu kapalı bir piyasanın verisi bayat görünür — bu bir arıza değil."
+        >
+          {gorunenTazelik.length === 0 && (
+            <BosDurum
+              ikon={<Ikon ad="clock" boy={40} />}
+              baslik="İzlenen fiyat yok"
+              aciklama="Bir yatırım eklediğinde her varlık sınıfının fiyat tarihi burada ayrı ayrı takip edilir."
+            />
+          )}
+          {gorunenTazelik.map((satir) => {
+            const rozet = TAZELIK_ROZETI[satir.durum];
+            return (
+              <ListeSatir
+                key={satir.sinif}
+                chevronlu={false}
+                sag={
+                  <>
+                    {satir.durum !== "taze" && <AracIpucu ton="uyari" metin={satir.aciklama} />}
+                    <Rozet ton={rozet.ton}>{rozet.etiket}</Rozet>
+                  </>
+                }
+              >
+                <span className="block text-body">{satir.sinif}</span>
+                <span className="block text-footnote text-[var(--label-2)]">
+                  {satir.sonGuncelleme === null
+                    ? satir.aciklama
+                    : `${gorelizaman(satir.sonGuncelleme)} · ${satir.aciklama}`}
+                </span>
+              </ListeSatir>
+            );
+          })}
+        </ListeGrup>
+
+        <ListeGrup
+          baslik="Otomatik işler"
+          dipnot="Fiyatlar ve enflasyon verisi zamanlanmış işlerle çekilir. Bir iş kısmi kalırsa eksik sembolü Fiyatlar ekranından elle girebilirsin."
+        >
+          {gorunenCron.length === 0 && (
+            <BosDurum
+              ikon={<Ikon ad="refresh" boy={40} />}
+              baslik="Çalışan iş yok"
+              aciklama="Fiyat çekimi izlenen bir sembol olduğunda başlar. İlk yatırımını ekledikten sonra iş kayıtları burada görünür."
+            />
+          )}
+          {gorunenCron.map((is) => {
+            const rozet = CRON_ROZETI[is.durum];
+            return (
+              <ListeSatir
+                key={is.ad}
+                chevronlu={false}
+                sag={<Rozet ton={rozet.ton}>{rozet.etiket}</Rozet>}
+              >
+                <span className="block text-body">{is.ad}</span>
+                <span className="block text-footnote text-[var(--label-2)]">
+                  {is.tarife} · son çalışma{" "}
+                  {is.sonCalisma === null ? "yok" : tarihUzun(is.sonCalisma)}
+                </span>
+                <span className="block text-footnote text-[var(--label-3)]">{is.sonuc}</span>
+              </ListeSatir>
+            );
+          })}
+        </ListeGrup>
+
+        {/* The reset card is hidden from non-admins. The action itself also checks permissions on the server. */}
+        {profil?.rol === "admin" && <SifirlaKarti ozet={sifirlamaOzeti} />}
+      </div>
+    </Sayfa>
+  );
+}

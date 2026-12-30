@@ -1,0 +1,62 @@
+name: Fetch prices
+
+# Turkey is UTC+3 all year round, with no daylight saving time.
+# Avoid scheduling on the hour: GitHub Actions queues are congested then.
+# GitHub never retries a missed run, so the script is idempotent and fills the gaps of the last
+# 30 days on every run.
+on:
+  schedule:
+    - cron: "30 16 * * 1-5"   # 19:30 TRT, after the BIST close and the TCMB rates
+    - cron: "7 8 * * 1-5"     # 11:07 TRT, TEFAS fund prices for the previous day
+    - cron: "40 6 * * 0"      # Sun 09:40 TRT, instrument catalogue
+  workflow_dispatch:
+    inputs:
+      gorev:
+        description: "Which job to run"
+        required: false
+        default: "hepsi"
+        type: choice
+        options: [hepsi, piyasa, tefas, katalog]
+
+concurrency:
+  group: fiyat-cek
+  cancel-in-progress: false
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    # TEFAS rate limiting triggers waits of 45 s and 135 s, so a full catalogue run can take
+    # about 10 minutes.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+
+      - name: Select job
+        id: gorev
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ad=${{ inputs.gorev }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "7 8 * * 1-5" ]; then
+            echo "ad=tefas" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "40 6 * * 0" ]; then
+            echo "ad=katalog" >> "$GITHUB_OUTPUT"
+          else
+            echo "ad=piyasa" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The catalogue job refreshes the symbol search list and does not fetch prices.
+      - if: steps.gorev.outputs.ad == 'katalog'
+        run: npm run katalog:guncelle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - if: steps.gorev.outputs.ad != 'katalog'
+        run: npm run fiyat:cek -- --gorev=${{ steps.gorev.outputs.ad }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}

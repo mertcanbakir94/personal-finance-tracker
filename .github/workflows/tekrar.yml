@@ -1,0 +1,26 @@
+name: Recurring transactions
+
+# Writes the due months of recurring income and expenses (scripts/tekrar-uret.ts). The script is
+# idempotent and catches up on missed days.
+on:
+  schedule:
+    - cron: "20 3 * * *" # 06:20 TRT
+  workflow_dispatch:
+
+concurrency:
+  group: tekrar
+  cancel-in-progress: false
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run tekrar:uret
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

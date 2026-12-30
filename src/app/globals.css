@@ -1,0 +1,431 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg-grouped);
+    color: var(--label);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--text-body--letter-spacing);
+    -webkit-font-smoothing: antialiased;
+    font-synthesis-weight: none; /* prevents synthetic bold */
+    overscroll-behavior-y: contain;
+    overflow-x: clip;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button {
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override component animations */
+      animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override component transitions */
+      transition-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the accessibility reset must override smooth scrolling */
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+@utility glass-nav {
+  background: var(--tab-panel);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-ust),
+    inset 0 -1px 0 0 var(--glass-rim-alt),
+    inset 0 0 0 0.5px var(--glass-rim-yan),
+    0 8px 15px rgb(0 0 0 / 0.12);
+}
+
+@utility scroll-edge-ust {
+  background: color-mix(in srgb, var(--bg-grouped) 84%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(112%);
+  backdrop-filter: blur(28px) saturate(112%);
+
+  will-change: opacity;
+  contain: paint;
+
+  --bant-kuyruk: 28px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--bant-kuyruk)),
+    rgb(0 0 0 / 0.7) calc(100% - var(--bant-kuyruk) * 0.64),
+    rgb(0 0 0 / 0.28) calc(100% - var(--bant-kuyruk) * 0.28),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--bant-kuyruk)),
+    rgb(0 0 0 / 0.7) calc(100% - var(--bant-kuyruk) * 0.64),
+    rgb(0 0 0 / 0.28) calc(100% - var(--bant-kuyruk) * 0.28),
+    transparent 100%
+  );
+}
+
+@utility avatar-gorsel {
+  background-image: var(--avatar-gorsel, none);
+  background-size: cover;
+  background-position: center;
+}
+
+[data-avatar] .avatar-bas-harf {
+  visibility: hidden;
+}
+
+@keyframes sheet-yukari {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@utility sheet-giris {
+  animation: sheet-yukari var(--sure-sheet) var(--ease-ios);
+}
+
+@utility sheet-perde {
+  &::backdrop {
+    background: rgb(0 0 0 / var(--perde, 0.4));
+  }
+}
+
+@utility uyari-katman {
+  opacity: 0;
+  transform: scale(1.08);
+  transition:
+    opacity var(--sure-normal) var(--ease-ios),
+    transform var(--sure-normal) var(--ease-ios),
+    overlay var(--sure-normal) allow-discrete,
+    display var(--sure-normal) allow-discrete;
+
+  &[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @starting-style {
+    &[open] {
+      opacity: 0;
+      transform: scale(1.08);
+    }
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0);
+    transition:
+      background-color var(--sure-normal) var(--ease-ios),
+      overlay var(--sure-normal) allow-discrete,
+      display var(--sure-normal) allow-discrete;
+  }
+
+  &[open]::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  @starting-style {
+    &[open]::backdrop {
+      background: rgb(0 0 0 / 0);
+    }
+  }
+}
+
+@keyframes adim-belir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility adim-giris {
+  animation: adim-belir var(--sure-normal) var(--ease-ios);
+}
+
+@keyframes acilir-belir {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@utility acilir-giris {
+  transform-origin: var(--cipa-x, 50%) top;
+  animation: acilir-belir var(--sure-hizli) var(--ease-ios);
+}
+
+@keyframes bildirim-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bildirim-belir {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bildirim-omur {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bildirim-giris {
+  animation:
+    bildirim-in var(--sure-normal) var(--ease-ios) both,
+    bildirim-omur var(--bildirim-sure, 4000ms) linear var(--sure-normal) 1 forwards;
+}
+
+.bildirim-yigin:hover .bildirim-giris,
+.bildirim-yigin:focus-within .bildirim-giris {
+  animation-play-state: running, paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bildirim-giris {
+    animation-name: bildirim-belir, bildirim-omur;
+    /* biome-ignore lint/complexity/noImportantStyles: the reset above shortens all animations; the notification timer must keep its duration */
+    animation-duration: var(--sure-hizli), var(--bildirim-sure, 4000ms) !important;
+    animation-delay: 0ms, var(--sure-hizli);
+    animation-timing-function: linear, linear;
+    animation-fill-mode: both, forwards;
+    animation-iteration-count: 1, 1;
+  }
+}
+
+.tema-koyu-goster {
+  display: none;
+}
+:root[data-tema="koyu"] .tema-koyu-goster {
+  display: block;
+}
+:root[data-tema="koyu"] .tema-acik-goster {
+  display: none;
+}
+:root[data-tema="koyu"] .tema-knob {
+  transform: translateX(14px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) .tema-koyu-goster {
+    display: block;
+  }
+  :root:not([data-tema]) .tema-acik-goster {
+    display: none;
+  }
+  :root:not([data-tema]) .tema-knob {
+    transform: translateX(14px);
+  }
+}
+
+:root:has(.giris-zemin) {
+  background: #827164;
+}
+:root[data-tema="koyu"]:has(.giris-zemin) {
+  background: #1f1f31;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]):has(.giris-zemin) {
+    background: #1f1f31;
+  }
+}
+
+body:has(.giris-zemin) {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: transparent;
+  touch-action: manipulation;
+}
+
+.giris-zemin::before {
+  content: "";
+  position: fixed;
+  top: calc(-1 * env(safe-area-inset-top, 0px));
+  right: calc(-1 * env(safe-area-inset-right, 0px));
+  bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+  left: calc(-1 * env(safe-area-inset-left, 0px));
+  z-index: -1;
+  background-image: url("/gorsel/mobile-light.jpg");
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.06);
+  transform-origin: center;
+}
+:root[data-tema="koyu"] .giris-zemin::before {
+  background-image: url("/gorsel/mobile-dark.jpg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) .giris-zemin::before {
+    background-image: url("/gorsel/mobile-dark.jpg");
+  }
+}
+@media (width >= 768px) {
+  .giris-zemin::before {
+    background-image: url("/gorsel/desktop-light.jpg");
+  }
+  :root[data-tema="koyu"] .giris-zemin::before {
+    background-image: url("/gorsel/desktop-dark.jpg");
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema]) .giris-zemin::before {
+      background-image: url("/gorsel/desktop-dark.jpg");
+    }
+  }
+}
+
+@media (height < 480px) {
+  .giris-kart {
+    padding: 1rem;
+  }
+  .giris-kart .giris-baslik-kap {
+    margin-bottom: 1rem;
+  }
+  .giris-kart .giris-marka {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .giris-kart .giris-marka svg {
+    width: 20px;
+    height: 20px;
+  }
+  .giris-kart .giris-alt-baslik {
+    display: none;
+  }
+  .giris-tema {
+    display: none;
+  }
+}
+
+.kaydirma-gostergesi {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color var(--sure-normal) ease;
+}
+
+.kaydirma-gostergesi[data-kaydiriliyor] {
+  scrollbar-color: var(--label-3) transparent;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar {
+  width: 6px;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kaydirma-gostergesi::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color var(--sure-normal) ease;
+}
+
+.kaydirma-gostergesi[data-kaydiriliyor]::-webkit-scrollbar-thumb {
+  background: var(--label-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kaydirma-gostergesi,
+  .kaydirma-gostergesi::-webkit-scrollbar-thumb {
+    transition: none;
+  }
+}
+
+@utility sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 8px 15px rgb(0 0 0 / 0.12);
+  }
+
+  .scroll-edge-ust {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass,
+  .glass-medium,
+  .glass-nav {
+    background: var(--glass-opak);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    outline: 1px solid var(--kontur-guclu);
+    outline-offset: -1px;
+  }
+
+  .scroll-edge-ust {
+    background: var(--bg-grouped);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root {
+    --separator: var(--kontur-guclu);
+    --separator-v: var(--kontur-guclu);
+    --label-2: var(--label);
+    --label-3: var(--label);
+  }
+}
